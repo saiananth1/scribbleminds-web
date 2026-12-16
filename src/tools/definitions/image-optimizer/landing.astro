@@ -2,43 +2,46 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose a picture under Choose file(s) to open it.",
-  "Set Quality, 72 by default, knowing 101 clamps to 100 and 0 to 1.",
-  "Select Image Optimizer and download the same-size WebP.",
-];
+const { marketing, slug } = Astro.props;
+
 const optimizerChoices = [
   {
-    situation: 'Photo that must load faster',
-    advice: 'Keep the default Quality 72 and compare small lettering with the original. Lower it while edges stay crisp — dimensions and alpha never change, only the encoding.',
+    situation: 'The Saved column shows +X% or very little reduction',
+    advice: 'Try lowering Quality from 72 toward 55–65, or check whether a huge resolution is driving file weight. Downscaling pixel dimensions first shrinks WebP bytes faster than aggressive quality drops.',
+    next: { label: 'Reduce pixel dimensions in Resize Image', href: '/image-tools/resize-image/' },
   },
   {
-    situation: 'File must fit an exact byte limit',
-    advice: 'The optimizer has no byte ceiling; it only applies your Quality. When a portal states a maximum, fit the file against that number instead.',
-    next: { label: 'Fit one image under a byte limit', href: '/image-tools/compress-image/' },
+    situation: 'Need an exact file-size limit in KB or JPG compatibility',
+    advice: 'Image Optimizer always outputs WebP at your Quality percentage. When an upload portal caps size at 250 KB or refuses .webp uploads, target exact bytes in JPG or WebP instead.',
+    next: { label: 'Hit a strict byte cap in Compress Image', href: '/image-tools/compress-image/' },
   },
   {
-    situation: 'Picture is also too many pixels',
-    advice: 'Shrinking Quality cannot fix oversized dimensions. Reduce the pixel size first, then optimize the smaller file for the lightest result.',
-    next: { label: 'Resize the image first', href: '/image-tools/resize-image/' },
+    situation: 'Optimizing a whole folder of up to 20 images',
+    advice: 'Image Optimizer processes one file per run. Use Batch Compress with Format set to webp when you want to optimize up to 20 files into a single ZIP.',
+    next: { label: 'Optimize up to 20 files in Batch Compress', href: '/image-tools/batch-compress/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="optimize-gradient-72">
-    <h2 id="optimize-gradient-72" tabindex="-1">Example: 64 × 64 gradient to WebP at Quality 72</h2>
-    <p>A 64 × 64 gradient PNG with a transparent strip and one half-transparent pixel downloads as <strong>probe-gradient.webp</strong> at exactly 64 × 64. The confirmation reads “Optimized 1 image(s) to WebP at 72% quality.” with a savings row, and the transparent areas keep their alpha.</p>
-    <p>Quality input is forgiving: 101 clamps to 100, 0 clamps to 1, and 72.6 rounds to 73 with the used percent reported. An undecodable file shows an alert with no download, so compare lettering against the original before accepting a smaller file.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="optimizer-example">
+    <h2 id="optimizer-example" tabindex="-1">Example: Optimizing a 64 × 64 px transparent PNG at Quality 72</h2>
+    <p>Running a 64 × 64 px RGBA gradient PNG containing a fully transparent strip and a 50%-transparent pixel at default <strong>Quality: 72</strong> outputs <code>&lt;name&gt;.webp</code> at <strong>64 × 64</strong> while keeping both full and partial alpha transparency intact. The panel displays <code>Optimized 1 image(s) to WebP at 72% quality.</code> alongside the <strong>Original / Compressed / Saved</strong> table.</p>
+    <p>Quality rounds decimals and clamps inputs between 1 and 100 (0 becomes 1%; 72.6 becomes 73%; 101 becomes 100%), and max canvas area is 40 megapixels. Note that WebKit-based browsers that lack HTML canvas WebP encoding can emit PNG bytes inside the <code>.webp</code> download, so check the Saved column before shipping.</p>
   </section>
+
   <ToolGuideOptions
-    id="optimizer-compress-or-resize"
-    title="Optimizer, Compress, or Resize?"
-    intro="Lighten encoding here; enforce byte ceilings or pixel sizes elsewhere."
+    id="optimizer-next-choices"
+    title="When to adjust Quality, resize, or switch tools"
+    intro="Check the Saved column after each run to balance visual sharpness and file weight."
     options={optimizerChoices}
   />
 </ToolLandingGuide>

@@ -1,21 +1,47 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Select your date of birth.",
-  "Select Calculate Age.",
-  "Check your age in years, months and days, alongside the totals in days and weeks.",
+const { marketing, slug } = Astro.props;
+
+const ageFollowUps = [
+  {
+    situation: 'Find age or span between two specific calendar dates',
+    advice: 'Age Calculator always compares Date of birth against today in UTC. To check age on a fixed past or future target date, compare both dates directly.',
+    next: { label: 'Compare two fixed dates', href: '/utilities-tools/date-difference/' },
+  },
+  {
+    situation: 'Locate a 10,000-day or 20,000-day birthday milestone',
+    advice: 'Once you see your Total Days lived, add a round number of calendar days to your Date of birth to get the exact milestone ISO date.',
+    next: { label: 'Add days to a birth date', href: '/utilities-tools/add-days/' },
+  },
+  {
+    situation: 'Include exact birth hours and minutes',
+    advice: 'Age Calculator works strictly from midnight UTC without a time-of-day field. Use a timestamp duration check when hours and minutes matter.',
+    next: { label: 'Measure date-time duration', href: '/utilities-tools/duration-calculator/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">How the date affects the result</h2>
-    <p>Someone born on 15 March 1990 was 36 years, 2 months and 5 days old on 20 May 2026. The weeks and days show the whole time since birth, not just the part left after counting years.</p>
-    <p>The calculator uses today’s date in UTC. Around midnight, that may differ from your local date.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="age-example-heading">
+    <h2 id="age-example-heading" tabindex="-1">Example: 15 March 1990 measured on 20 May 2026</h2>
+    <p>When today in UTC is <strong>2026-05-20</strong>, a birth date of <strong>1990-03-15</strong> returns <strong>36 years, 2 months, 5 days</strong> (<strong>36y 2m 5d</strong>), <strong>13,215 Total Days</strong>, and <strong>1,887 Total Weeks</strong>. Total Days and Total Weeks measure cumulative time since birth rather than remainders.</p>
+    <p>For a 29 February birth date such as <strong>2000-02-29</strong> in a non-leap year, <strong>2026-02-28</strong> reads <strong>25y 11m 30d</strong> and the 26th year completes on <strong>2026-03-01</strong>. Today is read in UTC—which can differ near local midnight—and future dates yield negative values instead of an error.</p>
   </section>
+
+  <ToolGuideOptions
+    id="age-related-tasks"
+    title="When you need a different date calculation"
+    intro="Age Calculator measures only from Date of birth to today in UTC. Switch tools for fixed cutoff dates, milestones, or exact hours."
+    options={ageFollowUps}
+  />
 </ToolLandingGuide>

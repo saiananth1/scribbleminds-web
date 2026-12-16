@@ -1,0 +1,166 @@
+<div class="sci" data-sci>
+  <section class="sci-help" aria-label="Expression helpers">
+    <p class="sci-note">
+      <strong>Angles are in radians.</strong>
+      For degrees, wrap the number like <code>(30*pi/180)</code> or tap the
+      <code>*pi/180</code> key after a degree value. Tap a key to insert it at
+      the cursor, then press <strong>Scientific Calculator</strong> to evaluate.
+    </p>
+    <div class="sci-keys" role="toolbar" aria-label="Insert functions and symbols into the expression">
+      <div class="sci-group" role="group" aria-label="Trigonometry">
+        <span class="sci-group-label" aria-hidden="true">Trig</span>
+        <button type="button" data-sci-insert="sin(" aria-label="Insert sine">sin(</button>
+        <button type="button" data-sci-insert="cos(" aria-label="Insert cosine">cos(</button>
+        <button type="button" data-sci-insert="tan(" aria-label="Insert tangent">tan(</button>
+        <button type="button" data-sci-insert="asin(" aria-label="Insert inverse sine">asin(</button>
+        <button type="button" data-sci-insert="acos(" aria-label="Insert inverse cosine">acos(</button>
+        <button type="button" data-sci-insert="atan(" aria-label="Insert inverse tangent">atan(</button>
+      </div>
+      <div class="sci-group" role="group" aria-label="Logs, powers and roots">
+        <span class="sci-group-label" aria-hidden="true">Log / power</span>
+        <button type="button" data-sci-insert="sqrt(" aria-label="Insert square root">sqrt(</button>
+        <button type="button" data-sci-insert="log(" aria-label="Insert base-ten logarithm">log(</button>
+        <button type="button" data-sci-insert="ln(" aria-label="Insert natural logarithm">ln(</button>
+        <button type="button" data-sci-insert="abs(" aria-label="Insert absolute value">abs(</button>
+        <button type="button" data-sci-insert="exp(" aria-label="Insert exponential">exp(</button>
+        <button type="button" data-sci-insert="^" aria-label="Insert power operator">^</button>
+      </div>
+      <div class="sci-group" role="group" aria-label="Constants and symbols">
+        <span class="sci-group-label" aria-hidden="true">Symbols</span>
+        <button type="button" data-sci-insert="pi" aria-label="Insert pi constant">pi</button>
+        <button type="button" data-sci-insert="e" aria-label="Insert e constant">e</button>
+        <button type="button" data-sci-insert="(" aria-label="Insert opening parenthesis">(</button>
+        <button type="button" data-sci-insert=")" aria-label="Insert closing parenthesis">)</button>
+        <button type="button" data-sci-insert="*" aria-label="Insert multiply">*</button>
+        <button type="button" data-sci-insert="/" aria-label="Insert divide">/</button>
+        <button type="button" data-sci-insert="%" aria-label="Insert remainder">%</button>
+        <button type="button" data-sci-insert="*pi/180" aria-label="Insert degrees to radians conversion">*pi/180</button>
+      </div>
+    </div>
+    <div class="sci-examples" aria-label="Try an example expression">
+      <span class="sci-examples-label" id="sci-examples-label">Try:</span>
+      <button type="button" data-sci-example="sqrt(144)+sin(pi/2)" aria-describedby="sci-examples-label">sqrt(144)+sin(pi/2) = 13</button>
+      <button type="button" data-sci-example="log(100)+ln(e^3)" aria-describedby="sci-examples-label">log(100)+ln(e^3) = 5</button>
+      <button type="button" data-sci-example="2*(3+4)^2/7" aria-describedby="sci-examples-label">2*(3+4)^2/7 = 14</button>
+    </div>
+    <p class="visually-hidden" data-sci-status aria-live="polite"></p>
+  </section>
+  <slot />
+</div>
+<script>
+  for (const root of document.querySelectorAll('[data-sci]')) {
+    const box = root.querySelector('form textarea[data-wb-field]');
+    if (!(box instanceof HTMLTextAreaElement)) continue;
+    const status = root.querySelector('[data-sci-status]');
+    const say = (message: string) => {
+      if (status) status.textContent = message;
+    };
+    const insertAtCursor = (snippet: string) => {
+      const start = box.selectionStart ?? box.value.length;
+      const end = box.selectionEnd ?? box.value.length;
+      box.value = box.value.slice(0, start) + snippet + box.value.slice(end);
+      const caret = start + snippet.length;
+      box.focus();
+      try { box.setSelectionRange(caret, caret); } catch { /* older engines */ }
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      say(`Inserted ${snippet}.`);
+    };
+    root.querySelectorAll('[data-sci-insert]').forEach((key) => {
+      if (!(key instanceof HTMLButtonElement)) return;
+      key.addEventListener('click', () => insertAtCursor(key.dataset.sciInsert ?? ''));
+    });
+    root.querySelectorAll('[data-sci-example]').forEach((chip) => {
+      if (!(chip instanceof HTMLButtonElement)) return;
+      chip.addEventListener('click', () => {
+        box.value = chip.dataset.sciExample ?? '';
+        box.focus();
+        try { box.setSelectionRange(box.value.length, box.value.length); } catch { /* older engines */ }
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        say(`Example loaded: ${box.value}. Press Scientific Calculator to evaluate.`);
+      });
+    });
+  }
+</script>
+<style>
+  .sci { display: block; min-inline-size: 0; }
+  .sci-help {
+    display: grid;
+    gap: 10px;
+    margin-block-end: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    border-radius: 12px;
+  }
+  .sci-note {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .sci-note code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    background: var(--hover);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+  .sci-keys { display: grid; gap: 8px; }
+  .sci-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .sci-group-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-inline-end: 2px;
+  }
+  .sci-group button,
+  .sci-examples button {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    min-block-size: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--canvas);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .sci-group button:hover,
+  .sci-examples button:hover {
+    border-color: var(--primary);
+    background: var(--hover);
+  }
+  .sci-group button:focus-visible,
+  .sci-examples button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .sci-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .sci-examples-label { font-size: 0.875rem; color: var(--muted); }
+  .sci-examples button { min-block-size: 36px; font-size: 0.8125rem; }
+  /* Expression readability for this tool only; anchored to this wrapper. */
+  .sci :global(textarea[data-wb-field]) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

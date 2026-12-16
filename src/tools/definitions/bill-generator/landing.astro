@@ -12,36 +12,39 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const billChoices = [
   {
-    situation: 'You charge by the hour, not per item',
-    advice: 'List Task | hours rows under one hourly rate so each line multiplies hours by that rate automatically.',
-    next: { label: 'Bill hours with Timesheet to Invoice', href: '/business-tools/invoice-hours/' },
+    situation: 'You need business/customer names, another currency, or PDF printing',
+    advice: 'Simple Bill Generator outputs plain-text dollar totals only. Use a full document builder when you need From/To headers, custom currency codes, and Print / Save as PDF.',
+    next: { label: 'Issue a printable receipt with Receipt Generator', href: '/business-tools/receipt-generator/' },
   },
   {
-    situation: 'Payment already arrived',
-    advice: 'Record merchant and payer names with currency and tax lines to document money received rather than money owed.',
-    next: { label: 'Confirm payment with Receipt Generator', href: '/business-tools/receipt-generator/' },
+    situation: 'You are billing project hours at a flat hourly rate',
+    advice: 'Enter Task | Hours rows once and multiply every entry by a single dollar rate instead of repeating unit prices.',
+    next: { label: 'Bill hours × rate with Timesheet to Invoice', href: '/business-tools/invoice-hours/' },
   },
   {
-    situation: 'You need a formal invoice with business headers',
-    advice: 'Add merchant, customer, and currency headers with the full invoice generator instead of this quick bill.',
-    next: { label: 'Draft invoices with Invoice Generator', href: '/business-tools/invoice-generator/' },
+    situation: 'You need to extract tax already included in a gross price',
+    advice: 'Add tax to a net amount or strip included VAT/GST out of a tax-inclusive price before typing unit prices.',
+    next: { label: 'Extract included tax with VAT / GST Calculator', href: '/business-tools/vat-calculator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="bill-generator-line-example">
-    <h2 id="bill-generator-line-example" tabindex="-1">Example: five items total USD 16.20 with tax</h2>
-    <p>Entering <code>Tissue box | 2 | 4.50</code> and <code>Soap | 3 | 2.00</code> at the default Tax rate of 8% sums a USD 15.00 subtotal, adds USD 1.20 of tax, and reports a bill total of USD 16.20. The <code>bill.txt</code> download keeps padded rows plus Subtotal, Tax (8.0%), and TOTAL lines for your files.</p>
-    <p>Names default to Item, missing quantities count as 1, missing prices count as 0, and negatives clamp to zero before the subtotal. Blank lines are skipped, but an empty run still writes USD 0.00 totals, so enter at least one priced line first.</p>
+  <section class="guide-tip" aria-labelledby="bill-syntax-example">
+    <h2 id="bill-syntax-example" tabindex="-1">Example: Item | Qty | Price lines with 8% tax</h2>
+    <p>Leaving <strong>Tax rate (%)</strong> at the default <strong>8</strong> and pasting these three rows into <strong>Line items</strong> produces a complete dollar calculation:</p>
+    <pre><code>Ceramic mug | 2 | 14.50
+Gift wrap | 1 | 3.00
+Shipping | | 6.00</code></pre>
+    <p>Line 1 totals <strong>$29.00</strong> (x2), Line 2 totals <strong>$3.00</strong> (x1), and Line 3 defaults its blank quantity to <strong>x1</strong> for <strong>$6.00</strong>, giving <strong>Subtotal: $38.00</strong>, <strong>Tax (8.0%): $3.04</strong>, and <strong>TOTAL: $41.04</strong>. Remember that <code>0</code> in the quantity column also resolves to <code>x1</code>, blank lines are ignored, and results export via <strong>Copy output</strong> or <code>bill.txt</code>.</p>
   </section>
 
   <ToolGuideOptions
-    id="bill-generator-choices"
-    title="Billing hourly work, items, or paid receipts"
-    intro="Use this bill for priced items; switch when the charge is hourly or already paid."
-    options={settingChoices}
+    id="bill-document-choices"
+    title="Pick the right billing document"
+    intro="Stay with Simple Bill Generator for fast dollar scratch bills, or switch when you need customer headers, hourly rates, or reverse tax math."
+    options={billChoices}
   />
 </ToolLandingGuide>

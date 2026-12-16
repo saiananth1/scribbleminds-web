@@ -12,35 +12,58 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const rsaChoices = [
   {
-    situation: 'Everyday encryption and testing',
-    advice: 'Stay with 2048 — the fastest option, accepted almost everywhere RSA-OAEP is used.',
+    situation: 'Standard RSA compatibility with fast generation',
+    advice: 'Keep the default 2048 in Key size (bits). It computes quickly, produces a 294-byte SPKI public key and 1218-byte PKCS#8 private key, and fits most TLS or API test fixtures.',
   },
   {
-    situation: 'Policies demanding larger moduli',
-    advice: 'Choose 3072 or 4096 when a counterpart requires it, and allow extra time for the run to finish.',
-    next: { label: 'Compare with an SSH-format key', href: '/developer-tools/ssh-key-generator/' },
+    situation: 'Long-lived asymmetric encryption keys',
+    advice: 'Enter 3072 or 4096 for a larger security margin. Expect a brief browser pause at 4096 bits while the prime factors are generated.',
   },
   {
-    situation: 'Storing the private block',
-    advice: 'Save the PRIVATE KEY block in a manager or restricted file and share only the PUBLIC KEY block; closing the tab discards both.',
-    next: { label: 'Make a key pair for signing with Key Pair Generator', href: '/developer-tools/key-pair-generator/' },
+    situation: 'Need an OpenSSH public key line or ECDSA P-256 JWK',
+    advice: 'Use SSH Key Generator for OpenSSH ecdsa-sha2-nistp256 keys, or Key Pair Generator when a service expects ECDSA P-256 keys in JWK format.',
+    next: { label: 'Generate an OpenSSH ECDSA key', href: '/developer-tools/ssh-key-generator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="rsa-pem-output">
-    <h2 id="rsa-pem-output" tabindex="-1">What the PEM output contains</h2>
-    <p>A 2048-bit run prints an RSA-2048 OAEP (SHA-256) heading, a PUBLIC KEY block in SPKI form, and a PRIVATE KEY block in PKCS#8 form, plus a download named rsa-2048.pem. Larger sizes only change the modulus and output length.</p>
-    <p>Only 2048, 3072, and 4096 are accepted; any other number quietly falls back to 2048, so confirm the heading shows the size you wanted. Generation runs longer at 4096.</p>
+  <section class="guide-tip" aria-labelledby="rsa-pem-layout">
+    <h2 id="rsa-pem-layout" tabindex="-1">What the combined .pem output contains</h2>
+    <p>Every run creates a fresh <code>RSA-OAEP</code> key pair (<code>SHA-256</code>, exponent <code>65537</code>) and places both PEM blocks in the same output and download file (such as <code>rsa-2048.pem</code>):</p>
+    <pre class="rsa-pre"><code>{`RSA-2048 OAEP (SHA-256) key pair
+
+Public key:
+-----BEGIN PUBLIC KEY-----
+... (SPKI DER, Base64 wrapped at 64 chars) ...
+-----END PUBLIC KEY-----
+
+Private key — keep secret:
+-----BEGIN PRIVATE KEY-----
+... (unencrypted PKCS#8 DER) ...
+-----END PRIVATE KEY-----`}</code></pre>
+    <p>Always split the file before sending the public key to another party—never share the <code>BEGIN PRIVATE KEY</code> block, and protect it at rest because PKCS#8 output is unencrypted.</p>
   </section>
 
   <ToolGuideOptions
-    id="rsa-which-size"
-    title="Which key size should you generate?"
-    intro="Balance compatibility, policy, and generation time."
-    options={settingChoices}
+    id="choose-rsa-key-size"
+    title="Choosing RSA key size or another key format"
+    intro="Pick 2048, 3072, or 4096 bits for RSA-OAEP encryption, or switch tools if your target expects OpenSSH or ECDSA formats."
+    options={rsaChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .rsa-pre {
+    margin-block: 16px;
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    font-size: .875rem;
+    line-height: 1.55;
+  }
+</style>

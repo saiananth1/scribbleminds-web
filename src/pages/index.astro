@@ -27,17 +27,13 @@ const searchIndex = tools.map((tool) => ({
   terms: tool.copy.en.searchTerms.join(' '),
 }));
 const searchIndexJson = JSON.stringify(searchIndex);
-const quickTools = ['merge-pdf', 'compress-pdf', 'heic-to-jpg', 'word-count']
-  .map((slug) => bySlug.get(slug))
-  .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
-const directoryCounts = new Map(toolCategories.map((category) => [category, tools.filter((tool) => tool.category === category).length]));
 ---
 <SiteLayout title={text.title} description={text.description} path="/">
   <div class="catalog-hero-band">
     <header class="container catalog-heading catalog-hero">
       <CatalogArtwork />
       <div class="finder">
-        <h1>{text.heading(tools.length)}{' '}<span>{text.accent}<svg aria-hidden="true" viewBox="0 0 260 16" preserveAspectRatio="none">
+        <h1>{text.heading}{' '}<span>{text.accent}<svg aria-hidden="true" viewBox="0 0 260 16" preserveAspectRatio="none">
           <path d="M4 13Q115 -3 254 10" stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round" />
         </svg></span></h1>
         <p class="catalog-lead">{text.lead}</p>
@@ -45,25 +41,15 @@ const directoryCounts = new Map(toolCategories.map((category) => [category, tool
           <label class="visually-hidden" for="catalog-search">{text.search}</label>
           <div class="search-field">
             <Icon name="search" size={30} />
-            <input id="catalog-search" type="search" placeholder={text.searchPlaceholder(tools.length)} autocomplete="off" aria-controls="search-grid" aria-keyshortcuts="/" />
+            <input id="catalog-search" type="search" placeholder={text.searchPlaceholder} autocomplete="off" aria-controls="search-grid" aria-keyshortcuts="/" />
             <button type="reset" hidden>Clear</button>
             <kbd aria-hidden="true">/</kbd>
           </div>
         </form>
-        <p class="hero-chips">
-          <span aria-hidden="true">Try:</span>
-          {quickTools.map((tool) => <a href={toolPath(tool, defaultLocale)}>{tool.copy.en.title}</a>)}
-        </p>
       </div>
     </header>
   </div>
   <div class="container catalog-page catalog-home">
-    <ul class="hero-facts" data-directories aria-label="At a glance">
-      <li><strong>{tools.length}</strong> tools</li>
-      <li><strong>{toolCategories.length}</strong> categories</li>
-      <li>PDF · Image · Text · Data · Developer</li>
-      <li>Phone, tablet &amp; desktop</li>
-    </ul>
     <section class="tool-results" aria-labelledby="search-results-title">
       <div class="filters" role="group" aria-label="Filter tools" hidden>
         <button data-filter="" aria-pressed="true"><Icon name="trending" size={20} />Popular</button>
@@ -100,7 +86,6 @@ const directoryCounts = new Map(toolCategories.map((category) => [category, tool
             <CategoryGlyph category={category} />
             <div>
               <h3>{categories[category].title}</h3>
-              <span class="directory-count">{directoryCounts.get(category)} tools</span>
             </div>
             <Icon name="arrow" size={20} />
           </a>
@@ -212,7 +197,7 @@ const directoryCounts = new Map(toolCategories.map((category) => [category, tool
       currentMatches = entries.filter(entry => scope === 'saved' ? saved.has(entry.slug) : entry.category === scope);
     }
     heading.textContent = searching ? text.results : scope === 'saved' ? text.saved : scope;
-    status.textContent = searching ? text.matchCount(currentMatches.length) : String(currentMatches.length);
+    status.textContent = '';
     empty.hidden = currentMatches.length > 0;
     empty.textContent = searching ? text.noResults : text.noSaved;
     grid.replaceChildren();

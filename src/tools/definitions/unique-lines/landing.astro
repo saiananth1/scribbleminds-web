@@ -12,42 +12,70 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const dedupeChoices = [
+const dedupeSteps = [
   {
-    situation: 'Mailing lists or ballots where every row should appear once',
-    advice: 'Leave Case-insensitive comparison off so only identical rows collapse. The first spelling stays and later copies drop.',
+    situation: 'Duplicates differ only by leading or trailing spaces',
+    advice: 'Because comparison checks exact characters without trimming, "Lisbon " and "Lisbon" count as distinct lines. Strip stray spaces before deduplicating.',
+    next: { label: 'Trim line ends with Trim Whitespace', href: '/text-tools/trim-whitespace/' },
   },
   {
-    situation: 'Log files mixing ERROR and error after case changes',
-    advice: 'Tick Case-insensitive comparison so lines differing only in capitals collapse into whichever row appeared first.',
-    next: { label: 'Sort the cleaned list A to Z', href: '/text-tools/sort-lines/' },
+    situation: 'Need the final unique lines sorted alphabetically',
+    advice: 'Remove Duplicate Lines never reorders surviving entries. Paste the output into Sort Lines afterward when you want A–Z or Z–A ordering.',
+    next: { label: 'Sort unique lines A–Z', href: '/text-tools/sort-lines/' },
   },
   {
-    situation: 'Blank rows or indented rows surviving the pass',
-    advice: 'Empty lines dedupe but one blank remains, and trailing spaces keep rows distinct. Strip blanks before deduping lists.',
-    next: { label: 'Delete blank lines first', href: '/text-tools/remove-empty-lines/' },
+    situation: 'Comparing exact casing vs. mixed capitalization',
+    advice: 'Leave Case-insensitive comparison off to preserve distinct casings like Beta and beta, or turn it on so the first occurrence wins.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="unique-lines-example">
-    <h2 id="unique-lines-example" tabindex="-1">Example: Lisbon, Porto, and a blank row</h2>
-    <p>Paste this five-line list with the checkbox off:</p>
-    <pre><code>Lisbon
-Porto
-Lisbon
-lisbon
-
-Porto</code></pre>
-    <p>The tool reports <strong>Kept 4 unique lines (removed 2 duplicate(s))</strong> and returns <code>Lisbon</code>, <code>Porto</code>, <code>lisbon</code>, and the single blank row. Tick <strong>Case-insensitive comparison</strong> and the same paste keeps only 3 lines, because <code>lisbon</code> now matches <code>Lisbon</code> while the survivor keeps its original capitals.</p>
-    <p>Two details catch people out: a repeated blank line still counts as a duplicate, and <code>Porto</code> with a trailing space is a different row from <code>Porto</code>. Matching is exact unless the checkbox is on.</p>
+  <section class="ul-guide guide-tip" aria-labelledby="unique-lines-example">
+    <h2 id="unique-lines-example" tabindex="-1">How case matching changes deduplicated lists</h2>
+    <p>Duplicate rows are dropped from top to bottom while the surviving lines remain in their original order:</p>
+    <div class="ul-example">
+      <p class="ul-example-label">Lines to deduplicate</p>
+      <pre><code>alpha
+Beta
+alpha
+beta</code></pre>
+      <p class="ul-example-label">Exact match vs. Case-insensitive</p>
+      <pre><code>Default (off):      Case-insensitive (on):
+alpha               alpha
+Beta                Beta
+beta</code></pre>
+    </div>
+    <p>With <strong>Case-insensitive comparison</strong> off, <code>Kept 3 unique lines (removed 1 duplicate(s)).</code> removes only the second <code>alpha</code>. Turning it on reduces the list to <strong>2 unique lines</strong> because <code>Beta</code> already claimed that word in line 2. Empty lines also keep only their first occurrence, and empty input reports <code>1 unique lines</code> because splitting returns one blank line.</p>
   </section>
 
   <ToolGuideOptions
     id="unique-lines-decisions"
-    title="Choosing strict or lenient matching"
-    intro="Decide whether near-identical rows should collapse before you copy the result."
-    options={dedupeChoices}
+    title="Preparing and sorting deduplicated lists"
+    intro="Handle whitespace mismatches and post-dedupe ordering without losing the first entry you want to keep."
+    options={dedupeSteps}
   />
 </ToolLandingGuide>
+
+<style>
+  .ul-example {
+    display: grid;
+    gap: 8px 20px;
+    margin-block: 20px;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ul-example-label { font-weight: 600; }
+  .ul-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+  @media (min-width: 640px) {
+    .ul-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ul-example-label { grid-row: 1; }
+  }
+</style>

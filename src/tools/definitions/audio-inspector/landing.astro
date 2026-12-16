@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props { slug: string; marketing: ToolMarketingContent }
@@ -10,12 +11,36 @@ const howToSteps = [
   "Press Audio Inspector to read the current file again.",
   "Read the status line and the Property Value result table.",
 ];
+const levelOptions = [
+  {
+    situation: 'Peak reads 1.0000 or the summary says clipping',
+    advice: 'The loudest samples hit full scale, so any boost will distort. Lower the level first, then inspect the file again.',
+    next: { label: 'Lower the level with Audio Volume', href: '/media-tools/audio-volume/' },
+  },
+  {
+    situation: 'Peak and RMS read 0.0000',
+    advice: 'The file decoded as pure silence. Check the recording or export before trimming pauses or joining it with other audio.',
+    next: { label: 'Cut pauses with Remove Silence', href: '/media-tools/remove-silence/' },
+  },
+  {
+    situation: 'Levels look healthy and you need a section',
+    advice: 'Use the exact duration and channel count to set start and end points, or to confirm files match before merging them.',
+    next: { label: 'Cut a section with Audio Trim', href: '/media-tools/audio-trim/' },
+  },
+];
 ---
 
 <ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
   <section class="guide-tip" aria-labelledby="guide-tip">
     <h2 id="guide-tip" tabindex="-1">Read duration, peak and format details</h2>
-    <p>For example, a stereo WAV shows its filename, duration, peak level and a table of sample rate, channels and format details. It is useful before converting or joining, when you need exact numbers.</p>
+    <p>For example, a stereo WAV shows its filename, duration, peak level and a table of sample rate, channels and format details. It is useful before converting or joining, when you need exact numbers. After each run, a level summary above the results translates peak, RMS and loudness into plain words.</p>
     <p>This page produces no download and changes nothing. If a file will not decode, check that it is undamaged and playable in your browser first.</p>
   </section>
+
+  <ToolGuideOptions
+    id="audio-inspector-levels"
+    title="Act on the numbers"
+    intro="Peak is the loudest instant, RMS the average energy, and dBFS loudness how hot the file reads overall."
+    options={levelOptions}
+  />
 </ToolLandingGuide>

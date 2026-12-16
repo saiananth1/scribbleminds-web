@@ -2,42 +2,46 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose the image files to convert in one run.",
-  "Set Format to PNG, JPG, or WebP and Quality, 85 by default.",
-  "Select Batch Convert and download the single file or the ZIP.",
-];
-const targetChoices = [
+const { marketing, slug } = Astro.props;
+
+const convertChoices = [
   {
-    situation: 'Artwork that needs transparency',
-    advice: 'Choose PNG or WebP output. A transparent icon corner stays transparent in both, while JPG would fill it — and dimensions never change in any target.',
+    situation: 'Want a per-file size savings table while shrinking files',
+    advice: 'Batch Convert and Batch Compress share the same encoder, but Batch Compress adds an Original / Compressed / Saved table and defaults to jpg at Quality 70.',
+    next: { label: 'Track byte savings in Batch Compress', href: '/image-tools/batch-compress/' },
   },
   {
-    situation: 'Photos that must weigh less',
-    advice: 'Choose JPG at a moderate Quality to normalize camera uploads into small files. When shrinking matters more than normalizing, a dedicated batch shrinker reports per-file savings.',
-    next: { label: 'Shrink a batch with savings table', href: '/image-tools/batch-compress/' },
+    situation: 'Need to resize dimensions and convert in one batch',
+    advice: 'Batch Convert keeps every picture at its original pixel width and height. Switch to Batch Images when you also want to set a shared target width alongside WebP, PNG, or JPG conversion.',
+    next: { label: 'Resize and convert in Batch Images', href: '/image-tools/batch-images/' },
   },
   {
-    situation: 'Unsupported or odd input formats',
-    advice: 'HEIC, AVIF, BMP, TIFF, ICO, and SVG inputs all decode the same way, but a picture past the 40-megapixel canvas cap stops the run before any partial download.',
+    situation: 'Converting animated GIFs, multi-page TIFFs, or camera RAW',
+    advice: 'Canvas batch conversion exports single still frames and skips RAW camera files like CR2 or DNG. Use dedicated single-format converters when animation timing or RAW demosaicing matters.',
+    next: { label: 'Convert transparent PNGs to JPG', href: '/image-tools/png-to-jpg/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="convert-mixed-to-webp">
-    <h2 id="convert-mixed-to-webp" tabindex="-1">Example: JPG, PNG, and WebP into one WebP ZIP</h2>
-    <p>Selecting a 240 × 120 sunset JPG, a 160 × 160 transparent icon PNG, and a 200 × 100 WebP diagram with <strong>Format</strong> WebP and <strong>Quality</strong> 85 downloads <strong>converted-images.zip</strong> holding sunset.webp, icon-alpha.webp, and diagram.webp. The icon keeps its transparent corner and every file keeps its dimensions.</p>
-    <p>One chosen file downloads alone instead of in a ZIP. A single undecodable file stops the run with no partial files, 21 files fail instead of trimming to 20, and engines that cannot encode WebP fall back to PNG bytes under the same name.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="batch-convert-example">
+    <h2 id="batch-convert-example" tabindex="-1">Example: Converting JPG, transparent PNG, and WebP to WebP</h2>
+    <p>Drop <code>sunset.jpg</code> (240 × 120), transparent <code>icon-alpha.png</code> (160 × 160), and <code>diagram.webp</code> (200 × 100) into <strong>Choose file(s)</strong>, set <strong>Format</strong> to <strong>webp</strong> and <strong>Quality</strong> to <strong>85</strong>, and run <strong>Batch Convert</strong>. Multi-file runs bundle <code>sunset.webp</code>, <code>icon-alpha.webp</code>, and <code>diagram.webp</code> into <code>converted-images.zip</code> at unchanged pixel sizes, keeping transparent corners on the PNG icon.</p>
+    <p>Uploading a single image downloads that converted file directly without a ZIP. Up to 20 files up to 40 megapixels each are supported per batch; choosing 21+ files or including one corrupted image cancels the entire run, and exporting transparent graphics to JPG leaves transparent pixels dark.</p>
   </section>
+
   <ToolGuideOptions
-    id="which-batch-format"
-    title="Which output format for the batch?"
-    intro="Convert normalizes formats; compression shrinks weight. Pick the goal first."
-    options={targetChoices}
+    id="batch-convert-choices"
+    title="Choosing format, batch limits, or a specialized converter"
+    intro="Keep transparent assets in PNG or WebP, and split oversized batches into runs of 20 files."
+    options={convertChoices}
   />
 </ToolLandingGuide>

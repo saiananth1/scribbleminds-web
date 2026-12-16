@@ -4,54 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'CSV Studio — Trim Cells & Drop Duplicates',
-      description: 'Clean pasted CSV or TSV by trimming cell edges and dropping exact repeat rows. Review the counts line and copy the result or download cleaned.csv.',
+      title: 'CSV Studio — Trim Cell Edges & Deduplicate',
+      description: 'Trim leading and trailing spaces from CSV cells, keep internal spacing intact, remove exact duplicate rows, and download cleaned.csv.',
     },
     marketing: {
-      subtitle: 'Trim cell edges, drop exact repeat rows keeping the first copy, and download the cleaned comma-separated file.',
-      howToHeading: 'Trim cells and drop repeat rows',
+      subtitle: 'Trim outer cell whitespace without altering internal spacing, drop exact duplicate rows, and export clean comma CSV.',
+      howToHeading: 'Trim and deduplicate CSV in CSV Studio',
       howToSteps: [
-        'Paste rows into Input text, or use Import file (optional) for a .csv, .tsv, or .txt file.',
-        'Select CSV Studio to trim every cell edge and drop exact repeats, keeping the first copy.',
-        'Read the counts line, then copy the result or download cleaned.csv.',
+        'Paste rows into Input text or choose Import file (optional) for a .csv, .tsv, or .txt file.',
+        'Select CSV Studio to trim cell edges and remove exact repeat rows (file import runs immediately).',
+        'Check the Studio clean row counts and table preview, then select Copy output or Download.',
       ],
       features: [
         {
           icon: 'scissors',
-          title: 'Edge trimming without collapsing',
-          body: 'Removes leading and trailing spaces from each cell while keeping inner spacing exactly, so triple-spaced names never merge.',
+          title: 'Outer trim, inner spaces kept',
+          body: 'Strips spaces and a leading BOM from cell edges while keeping double spaces and line breaks inside values unchanged.',
         },
         {
-          icon: 'copy',
-          title: 'First copy kept, later repeats dropped',
-          body: 'Compares trimmed rows case-sensitively and keeps the first occurrence, so Ana, ana, and ANA all survive as separate records.',
+          icon: 'check',
+          title: 'Always-on exact deduplication',
+          body: 'Compares trimmed rows case-sensitively across every column and keeps only the first occurrence in original order.',
         },
         {
-          icon: 'download',
-          title: 'Counts line plus cleaned.csv',
-          body: 'Shows Studio clean counts such as 4 to 3 data rows, and offers Copy output plus a cleaned.csv download of the full text.',
+          icon: 'eye',
+          title: 'Dual table and CSV preview',
+          body: 'Displays the first 50 rows as a table alongside formatted comma CSV text, with full Copy output and cleaned.csv download.',
         },
       ],
       faqsHeading: 'CSV Studio questions',
       faqs: [
         {
           question: 'How is CSV Studio different from CSV Cleaner?',
-          answer: 'Studio trims cell edges and always drops repeats, while Cleaner also collapses inner whitespace and lets you switch duplicate removal off. Use Studio for quick trims and Cleaner when padded variants should merge.',
+          answer: 'CSV Studio trims only the edges of each cell and always deduplicates, preserving intentional double spaces or multi-line notes inside quotes. CSV Cleaner collapses internal whitespace runs to single spaces and lets you toggle duplicate removal off.',
         },
         {
-          question: 'Why did my blank lines disappear?',
-          answer: 'Lines with no visible characters are dropped by the parser before cleaning, and comma-only lines parse to zero rows. The counts line only covers rows that remain.',
+          question: 'Why did two rows with the same name not deduplicate?',
+          answer: 'Matching checks every column in the row and is case-sensitive. Ana Ruiz and ana Ruiz stay separate, and rows differing in city, score, or internal spacing also remain distinct.',
         },
         {
-          question: 'Does Studio change my delimiter?',
-          answer: 'The delimiter is detected from the first line and output is always comma-separated CSV. Semicolon or tab input converts automatically with quoting preserved.',
+          question: 'Are repeated header lines or blank rows removed?',
+          answer: 'Yes. Blank and delimiter-only rows are dropped during parsing, and any later line matching an earlier row (including the header) is removed as a duplicate.',
         },
         {
-          question: 'Is a repeated header line kept?',
-          answer: 'No. There is no header exemption: a repeated header row counts as a duplicate and only the first copy is kept.',
+          question: 'Why does the preview table stop at 50 rows?',
+          answer: 'The table view renders the first 50 rows and the text box shortens after 600 lines or 120,000 characters to stay fast, while Copy output and Download cleaned.csv always export all rows.',
         },
       ],
-      relatedSlugs: ['csv-cleaner', 'csv-formatter', 'csv-validator'],
+      relatedSlugs: ['csv-cleaner', 'csv-sort-filter', 'csv-formatter'],
     },
   },
 };

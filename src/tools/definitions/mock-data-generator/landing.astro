@@ -14,38 +14,49 @@ const { marketing, slug } = Astro.props;
 
 const formatChoices = [
   {
-    situation: 'Seeding a database table directly',
-    advice: 'Pick Format SQL to emit one INSERT INTO users statement per row. SQL reports Generated N mock INSERT(s). with no download, so copy the statements into your migration or console.',
-    next: { label: 'Convert existing JSON rows to SQL', href: '/data-tools/json-to-sql/' },
+    situation: 'API fixtures or spreadsheet downloads',
+    advice: 'Use json to get a 2-space array with mock-data.json download, or csv for headered rows with mock-data.csv download.',
   },
   {
-    situation: 'Needing typed objects in code',
-    advice: 'Pick Format typescript for an exported User interface plus a users array. Like SQL, it is a copy-only code view with a typed-row meta line and no download link.',
+    situation: 'SQL inserts for a custom table name',
+    advice: 'The built-in sql output always targets INSERT INTO users. Export as JSON first and pass it to the SQL converter when you need another table name.',
+    next: { label: 'Customize table names in JSON to SQL INSERT', href: '/data-tools/json-to-sql/' },
   },
   {
-    situation: 'Only a plain CSV file is required',
-    advice: 'Pick Format csv, or keep Count and Seed and rebuild here when a colleague needs the identical rows as mock-data.csv instead of JSON.',
-    next: { label: 'Generate the CSV-only variant', href: '/data-tools/mock-csv/' },
+    situation: 'Infer TypeScript types from real payloads',
+    advice: 'The typescript mode writes a fixed User interface. Use the dedicated type generator when inferring nested interfaces from your own JSON.',
+    next: { label: 'Infer custom types in JSON to TypeScript', href: '/data-tools/json-to-typescript/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="mock-data-example">
-    <h2 id="mock-data-example" tabindex="-1">Example: one seed in JSON, SQL, and TypeScript</h2>
-    <p>Count 2 with Seed 42 builds the same two person records in every format. SQL prints them as insert statements with the meta <code>Generated 2 mock INSERT(s).</code>:</p>
+    <h2 id="mock-data-example" tabindex="-1">Example: Seed 42 across JSON and SQL</h2>
+    <p>Keeping <strong>Seed</strong> at <strong>42</strong> and <strong>Count</strong> at <strong>2</strong> emits identical fields as you switch <strong>Format</strong> from <strong>json</strong> to <strong>sql</strong>:</p>
     <div class="mdg-example">
-      <p class="mdg-label">SQL output (copy-only)</p>
-      <pre><code>INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (1, 'Frank Johnson', 'frank.johnson@mail.org', 'New York', 581.51, 'true', '2026-02-07');
-INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (2, 'Rosa Moreau', 'rosa.moreau@corp.net', 'Seoul', 854.67, 'true', '2026-02-14');</code></pre>
+      <p class="mdg-label">JSON format (mock-data.json)</p>
+      <pre><code>[
+  &#123;
+    "id": 1,
+    "name": "Frank Johnson",
+    "email": "frank.johnson@mail.org",
+    "city": "New York",
+    "amount": 581.51,
+    "active": "true",
+    "created_at": "2026-02-07"
+  &#125;
+]</code></pre>
+      <p class="mdg-label">SQL format (Copy output)</p>
+      <pre><code>INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (1, 'Frank Johnson', 'frank.johnson@mail.org', 'New York', 581.51, 'true', '2026-02-07');</code></pre>
     </div>
-    <p>The JSON view wraps the same rows in a 2-space array downloadable as <code>mock-data.json</code>, while TypeScript prepends an exported <code>User</code> interface. Active stays the string <code>'true'</code> in every format, and an unrecognized Format value falls back to JSON. Switch formats with an unchanged seed to compare renderings of identical records.</p>
+    <p>Start with a small <strong>Count</strong> such as 2 or 10 to inspect the seven fixed columns, then switch <strong>Format</strong> with the same <strong>Seed</strong> so fixtures stay aligned across JSON, CSV, SQL, and TypeScript. Note that <code>active</code> is a string (<code>"true"</code> or <code>"false"</code>), and SQL or TypeScript modes offer <strong>Copy output</strong> without a file download.</p>
   </section>
 
   <ToolGuideOptions
-    id="mock-data-format-choice"
-    title="Pick the output format for the job"
-    intro="Rows build once from Count and Seed; Format only changes how those rows print."
+    id="mock-data-format-guide"
+    title="Choose the right output format for your test"
+    intro="All four Format choices share the same seeded records, with distinct syntax and download behavior."
     options={formatChoices}
   />
 </ToolLandingGuide>
@@ -66,5 +77,9 @@ INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (2,
     overflow: auto;
     font-size: .875rem;
     line-height: 1.6;
+  }
+  @media (min-width: 640px) {
+    .mdg-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mdg-label { grid-row: 1; }
   }
 </style>

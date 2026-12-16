@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Mock CSV Generator — Seeded Test Rows to CSV',
-      description: 'Generate seeded CSV rows with id, name, email, city, amount, and dates. Replay any Seed, clamp Count 1–500, and download mock-data.csv.',
+      title: 'Mock CSV Generator — Seeded Test Datasets',
+      description: 'Generate 1 to 500 repeatable test CSV rows with id, name, email, city, amount, active, and created_at fields using a seed, then download mock-data.csv.',
     },
     marketing: {
-      subtitle: 'Build repeatable CSV test tables with Count and Seed controls, then copy the text or download the mock-data.csv file.',
-      howToHeading: 'Generate repeatable mock CSV rows',
+      subtitle: 'Build 1 to 500 synthetic user rows in CSV format with a reproducible seed and download mock-data.csv.',
+      howToHeading: 'Generate seeded mock CSV rows',
       howToSteps: [
-        'Set Count on the landing stage, then select Mock CSV Generator to open the workspace and reveal Seed.',
-        'Adjust Count from 1 to 500 and Seed, keeping Seed unchanged whenever you want identical rows.',
-        'Select Mock CSV Generator to rebuild, then copy the text or download mock-data.csv.',
+        'Enter the number of rows under Count (1 to 500, starting at 10).',
+        'Select Mock CSV Generator to reveal Seed, then keep 42 or enter another integer seed.',
+        'Inspect the comma-separated table, then select Copy output or download mock-data.csv.',
       ],
       features: [
         {
-          icon: 'grid',
-          title: 'Fixed seven-column person schema',
-          body: 'Every run writes id, name, email, city, amount, active, and created_at columns built from a seeded name, domain, and city pool.',
+          icon: 'sliders',
+          title: 'Repeatable linear congruential seed',
+          body: 'Reuse the same Count and Seed to regenerate identical CSV rows across test runs; change Seed for new values.',
         },
         {
-          icon: 'rotate',
-          title: 'Same seed replays identical rows',
-          body: 'Re-running an identical Count and Seed pair returns byte-identical text, so a test table can be rebuilt exactly.',
+          icon: 'grid',
+          title: 'Fixed seven-column user dataset',
+          body: 'Outputs id, name, email, city, amount, active, and created_at fields in comma-delimited CSV with LF line endings.',
         },
         {
           icon: 'download',
-          title: 'Count clamps with a stable download',
-          body: 'Count rounds and clamps to 1–500 rows, Seed 0 falls back to 42, and every CSV run offers mock-data.csv.',
+          title: 'Direct mock-data.csv download',
+          body: 'Copies full output via Copy output or exports mock-data.csv without trailing line feeds.',
         },
       ],
       faqsHeading: 'Mock CSV Generator questions',
       faqs: [
         {
-          question: 'Why did Seed 0 produce the same rows as Seed 42?',
-          answer: 'The processor treats a zero seed as missing and falls back to 42, so Count 2 with Seed 0 replays the first two Seed 42 rows with the meta Generated 2 mock row(s) (seed 42).',
+          question: 'Why did Seed 0 or Count 0 fall back to defaults?',
+          answer: 'The processor substitutes 10 when Count is 0 or blank and substitutes 42 when Seed is 0 or blank. Negative counts clamp to 1, counts above 500 clamp to 500, and fractional inputs round to the nearest integer.',
         },
         {
-          question: 'Do the created_at dates change when I rerun the same seed?',
-          answer: 'No. Dates are fixed 2026 values drawn by the seeded generator, such as 2026-02-07 and 2026-02-14 for Count 3 Seed 42. Every replay with the same Count and Seed returns the same dates.',
+          question: 'Can I customize column names or add extra fields?',
+          answer: 'No. Every batch uses the fixed seven-column user schema: id, name, email, city, amount, active, and created_at. Use Mock Data Generator when you want those same seeded rows formatted as JSON, SQL INSERT statements, or TypeScript.',
         },
         {
-          question: 'What happens with an out-of-range or blank Count?',
-          answer: 'Counts above 500 clamp to 500 rows, negatives clamp to 1, and a blank Count falls back to 10. The meta line always reports the applied count and seed.',
+          question: 'What value ranges appear in amount, active, and created_at?',
+          answer: 'Amounts span 10.00 to 999.99 rounded to two decimals, active outputs true or false strings, and created_at produces 2026-MM-DD dates with days from 01 to 28.',
         },
       ],
-      relatedSlugs: ['mock-data-generator', 'mock-json', 'csv-validator'],
+      relatedSlugs: ['mock-data-generator', 'mock-json', 'csv-delimiter-converter'],
     },
   },
 };

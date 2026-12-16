@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'TSV to CSV Converter — Tabs to Comma Rows',
-      description: 'Convert tab-separated TSV into quoted comma CSV for strict importers. Blank rows drop, edge spaces stay, and Copy output takes the text.',
+      title: 'TSV to CSV Converter — Quoted Comma Output',
+      description: 'Convert tab-separated TSV spreadsheets or .tsv files into RFC-4180 comma-separated CSV that automatically quotes embedded commas and line breaks.',
     },
     marketing: {
-      subtitle: 'Paste tab-separated rows or import a .tsv file to get comma-separated CSV with quotes added only where commas demand them.',
-      howToHeading: 'Convert tab-separated rows to CSV',
+      subtitle: 'Convert pasted spreadsheet tabs or .tsv files into comma-separated CSV rows with automatic quoting for embedded commas.',
+      howToHeading: 'Convert TSV data into quoted CSV',
       howToSteps: [
-        'Paste rows into TSV input, or choose Or import TSV file to load a .tsv or .txt file.',
-        'Select Convert to CSV to parse on tabs and re-quote cells that hold commas.',
-        'Copy the result with Copy output and import it where comma-separated rows are required.',
+        'Paste tab-separated rows into TSV input, or use Or import TSV file to load a .tsv or .txt file.',
+        'Select Convert to CSV to parse tab columns and quote cells containing commas, quotes, or newlines.',
+        'Check the 100-row table preview, then copy the comma-separated output with Copy output.',
       ],
       features: [
         {
-          icon: 'grid',
-          title: 'Tab parsing without separator guessing',
-          body: 'The input delimiter stays fixed on tabs, so commas and semicolons inside cells never trigger a column split.',
-        },
-        {
           icon: 'convert',
-          title: 'Commas quoted only where CSV needs them',
-          body: 'Cells holding commas, quotes, or newlines gain quotes with doubled escapes, while plain tabs and pipes write bare.',
+          title: 'Strict tab-delimited input parsing',
+          body: 'Treats tab characters exclusively as column boundaries so unquoted commas inside TSV cells stay grouped together.',
         },
         {
           icon: 'check',
-          title: 'Blank rows drop, spacing stays verbatim',
-          body: 'Completely blank rows drop and CRLF normalizes to LF, while edge spaces, ragged widths, and codes like 00123 stay unchanged.',
+          title: 'RFC-4180 quoting for comma CSV',
+          body: 'Wraps fields containing commas, double quotes, or newlines in quotes while leaving plain cells unquoted.',
+        },
+        {
+          icon: 'grid',
+          title: 'Cell spaces and leading zeros kept',
+          body: 'Skips completely empty lines and converts CRLF to LF while keeping internal spaces and codes like 00123.',
         },
       ],
       faqsHeading: 'TSV to CSV Converter questions',
       faqs: [
         {
-          question: 'Why does the CSV output still contain a tab character?',
-          answer: 'Quoting triggers only for commas, double quotes, and newlines, so a tab preserved inside a quoted TSV cell writes back as a literal tab. Split that cell before converting if the importer rejects embedded tabs.',
+          question: 'Why did an unquoted cell with a comma get wrapped in double quotes?',
+          answer: 'In tab-separated input, a cell such as Reyes, Amelia needs no quotes because tabs divide columns. In comma-separated CSV, that comma would split one cell into two columns, so the converter wraps "Reyes, Amelia" in quotes automatically.',
         },
         {
-          question: 'How are quoted TSV fields with commas handled?',
-          answer: 'A quoted field such as "Ana, Maria" parses as one cell, then gains CSV quotes because the comma is now the active delimiter. Fields holding only pipes or semicolons write bare without quotes.',
+          question: 'Why did pasting comma or semicolon text produce a single column?',
+          answer: 'TSV to CSV Converter always parses input using a tab delimiter rather than auto-detecting commas or semicolons. Use CSV Delimiter Converter when your source rows are separated by commas, semicolons, or pipes.',
         },
         {
-          question: 'Do I need to pick the input separator first?',
-          answer: 'No. Unlike CSV to TSV, this tool skips delimiter detection and always splits on tabs. Paste or import the TSV, select Convert to CSV, and check the Converted N row(s). meta for the parsed row count.',
+          question: 'Does Convert to CSV trim whitespace or flag uneven columns?',
+          answer: 'No. It removes completely blank rows and normalizes CRLF to LF while keeping spaces around cell values and uneven row widths intact. Run CSV Validator to inspect ragged rows or CSV Formatter to trim edges.',
         },
       ],
-      relatedSlugs: ['csv-to-tsv', 'csv-delimiter-converter', 'csv-to-json'],
+      relatedSlugs: ['csv-to-tsv', 'csv-delimiter-converter', 'csv-validator'],
     },
   },
 };

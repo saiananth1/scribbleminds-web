@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'HEIC to PNG — Lossless Copy for Editing',
-      description: 'Convert a still iPhone HEIC photo to PNG with lossless quality. Full dimensions are kept for editing, though files usually run larger than HEIC.',
+      title: 'HEIC to PNG Converter — Lossless iPhone Export',
+      description: 'Save iPhone HEIC photos as lossless 8-bit sRGB PNG on your device. Apply camera rotation upright, remove GPS tags, and fit optional pixel bounds.',
     },
     marketing: {
-      subtitle: 'Convert iPhone and iPad HEIC photos to PNG. Keep the original dimensions or set a new size before saving.',
-      howToHeading: 'Convert an iPhone HEIC photo losslessly',
+      subtitle: 'Save a still iPhone HEIC photo as a lossless PNG for editing, screenshots, or PNG-only forms.',
+      howToHeading: 'Convert an iPhone HEIC photo to PNG',
       howToSteps: [
-        'Choose one still HEIC or HEIF photo up to 16 MB and 4,096 px per side.',
-        'Leave Width (px) and Height (px) blank for full dimensions, or set them to fit inside smaller bounds.',
-        'Select Convert HEIC to PNG, then download the lossless image and compare its size with any limit.',
+        'Click Choose HEIC to load a still .heic or .heif photo up to 16 MB.',
+        'Leave Width (px) and Height (px) blank for full size, or set bounds to scale down proportionally.',
+        'Select Convert HEIC to PNG and click Download image after the PNG finishes building.',
       ],
       features: [
         {
-          icon: 'convert',
-          title: 'Lossless pixels for editing',
-          body: 'The primary still photo decodes once into PNG without another lossy pass, so later edits and re-saves lose nothing further.',
+          icon: 'check',
+          title: 'Lossless pixel storage for editing',
+          body: 'Writes decoded 8-bit sRGB pixels without JPEG compression artifacts, keeping colors stable across repeated editor saves.',
         },
         {
-          icon: 'layers',
-          title: 'Only the still photo travels',
-          body: 'Depth maps, HDR gain maps, Live Photo motion, and sequences stay behind; a single 8-bit sRGB frame is exported.',
+          icon: 'rotate',
+          title: 'Upright orientation with stripped metadata',
+          body: 'Applies rotation tags before removing EXIF GPS data, camera details, and embedded ICC color profiles.',
         },
         {
-          icon: 'shield',
-          title: 'Location data stays behind',
-          body: 'GPS coordinates, camera details, and color profiles are stripped from the PNG, so sharing it reveals nothing about where it was taken.',
+          icon: 'sliders',
+          title: 'Proportional width and height bounds',
+          body: 'Enter Width (px) or Height (px) to shrink large phone shots cleanly before saving the final PNG.',
         },
       ],
       faqsHeading: 'HEIC to PNG questions',
       faqs: [
         {
-          question: 'Do Live Photos or HDR extras carry into the PNG?',
-          answer: 'No. Only the primary still photo exports as 8-bit sRGB. Depth maps, gain maps, motion, and burst sequences are discarded, and HEVC sequences are refused with a still-image message.',
+          question: 'Why does a 1 MB HEIC photo grow to nearly 7 MB as a PNG?',
+          answer: 'HEIC packs 12 million camera pixels using modern HEVC compression, whereas PNG stores the full RGB bitmap losslessly. Use HEIC to JPG instead unless a workflow specifically requires lossless PNG.',
         },
         {
-          question: 'Will the PNG be larger than my HEIC?',
-          answer: 'Usually much larger. HEIC uses efficient HEVC compression while PNG stores every pixel losslessly. A 4032 × 3024 photo converts at full size but can reach several megabytes, so compare the download with any byte limit.',
+          question: 'Does converting HEIC to PNG create a transparent background?',
+          answer: 'No. Primary iPhone HEIC photos are opaque, so the resulting PNG has an opaque background too. Run Remove Image Background on the exported PNG if you need a cutout.',
         },
         {
-          question: 'Does the PNG stay upright and keep its location?',
-          answer: 'Recorded orientation is applied to the pixels during decoding, so portrait shots export upright. GPS coordinates, camera details, and color profiles are stripped from the PNG.',
+          question: 'What happens to Live Photos, portrait depth maps, or burst sequences?',
+          answer: 'Only the primary still frame converts; depth maps and Apple HDR gain maps are discarded. Sequence brands such as hevc or avis trigger a still-image validation error.',
         },
       ],
-      relatedSlugs: ['heic-to-jpg', 'remove-image-background', 'compress-image'],
+      relatedSlugs: ['heic-to-jpg', 'remove-image-background', 'resize-image'],
     },
   },
 };

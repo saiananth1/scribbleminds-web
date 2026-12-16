@@ -4,54 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'WebP to PNG — Keep Transparency Lossless',
-      description: 'Convert a still WebP or the first frame of an animation to PNG. Alpha transparency is preserved with lossless compression at the same dimensions.',
+      title: 'WebP to PNG Converter — Keep Alpha Transparency',
+      description: 'Decode still or animated WebP files into lossless 8-bit sRGB PNG with full alpha transparency kept. Resize proportionally and strip embedded metadata.',
     },
     marketing: {
-      subtitle: 'Save a still WebP or the first frame of an animation as a PNG image. Keep the original size or resize it before downloading.',
-      howToHeading: 'Convert a WebP to a PNG still',
+      subtitle: 'Turn a WebP graphic into a universally supported PNG while keeping transparent and semi-transparent edges intact.',
+      howToHeading: 'Convert a WebP image to PNG',
       howToSteps: [
-        'Choose one WebP up to 16 MB and 4,096 px per side; animations convert from the first frame.',
-        'Leave Width (px) and Height (px) blank for full size, or set one to fit proportionally smaller.',
-        'Select Convert WebP to PNG, then download the image and check transparency.',
+        'Click Choose WebP to load a still or animated .webp file up to 16 MB.',
+        'Leave Width (px) and Height (px) blank for the original size, or enter bounds to resize proportionally.',
+        'Select Convert WebP to PNG and click Download image when the preview appears.',
       ],
       features: [
         {
           icon: 'layers',
-          title: 'Full alpha survives the trip',
-          body: 'Half-transparent and fully transparent WebP pixels decode exactly, including soft edges, and land in the PNG unchanged.',
+          title: 'Preserves 8-bit alpha transparency',
+          body: 'Keeps cutouts, drop shadows, and semi-transparent pixels intact from both lossless and lossy WebP files.',
         },
         {
-          icon: 'scissors',
-          title: 'Animation becomes a still frame',
-          body: 'Only the first displayed frame of an animated WebP is saved. Convert to GIF instead when motion must survive.',
+          icon: 'eye',
+          title: 'Coalesces multi-frame WebP cleanly',
+          body: 'Rebuilds animated WebP frames before exporting the first displayed picture at full clarity when a still PNG is needed.',
         },
         {
-          icon: 'shield',
-          title: 'Clean 8-bit sRGB pixels',
-          body: 'ICC profiles map into standard sRGB and embedded metadata is stripped, so colors stay consistent across viewers.',
+          icon: 'sliders',
+          title: 'Optional proportional pixel bounds',
+          body: 'Fits Width (px) or Height (px) inside your target dimensions using Lanczos scaling without stretching the artwork.',
         },
       ],
       faqsHeading: 'WebP to PNG questions',
       faqs: [
         {
-          question: 'What happens to an animated WebP?',
-          answer: 'Only the first displayed frame is saved as a still PNG. Frame timing and looping are discarded. Convert to GIF instead when the animation must keep playing.',
+          question: 'What happens when I upload an animated WebP?',
+          answer: 'Because PNG outputs here are single still images, the converter coalesces the frames and exports only the first displayed frame. Use WebP to GIF if you need to keep motion.',
         },
         {
-          question: 'Does transparency survive the conversion?',
-          answer: 'Yes. Opaque, half-transparent, and fully transparent pixels decode exactly and land in the PNG unchanged, so soft edges and cutouts stay intact.',
+          question: 'Does converting a lossy WebP to PNG improve image sharpness?',
+          answer: 'No. PNG stores the decoded WebP pixels losslessly from that point onward, preserving transparency and preventing new blur on future edits, without restoring lost detail.',
         },
         {
-          question: 'Why is the PNG bigger than my WebP?',
-          answer: 'WebP compresses aggressively while PNG stores every pixel losslessly. A 64 × 32 picture that fits in 80 bytes as WebP can need 133 bytes as PNG. Use Compress image afterward for a smaller lossy file.',
-        },
-        {
-          question: 'What are the size limits?',
-          answer: 'Files up to 16 MB convert with at most 4,096 pixels per side and 12.5 megapixels. Animated files support up to 48 frames and 12 million pixels across full-size frames.',
+          question: 'Why is the exported PNG larger than my original WebP?',
+          answer: 'WebP often compresses photographic scenes and web graphics more aggressively than lossless PNG. Consider compressing or using JPG when transparency is unnecessary.',
         },
       ],
-      relatedSlugs: ['webp-to-jpg', 'png-to-webp', 'compress-image'],
+      relatedSlugs: ['webp-to-jpg', 'webp-to-gif', 'png-to-webp'],
     },
   },
 };

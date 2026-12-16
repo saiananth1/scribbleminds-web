@@ -1,0 +1,211 @@
+<div class="bconv" data-bconv>
+  
+  <slot />
+<section class="tool-interface-prehero bconv-helper" aria-labelledby="bconv-helper-title">
+    <h2 class="bconv-title" id="bconv-helper-title">Plan one format for the whole batch</h2>
+    <p class="bconv-lead">Every file leaves with the same extension and its original dimensions. Confirm delivery and transparency before you select Batch Convert. Files stay in this browser.</p>
+    <div class="bconv-grid">
+      <div class="bconv-block">
+        <h3 class="bconv-sub">Batch delivery</h3>
+        <p class="bconv-line" data-bconv-plan aria-live="polite">Choose image files to preview delivery.</p>
+        <p class="bconv-fine">One file downloads alone under its own name. Two to twenty files arrive as converted-images.zip. Twenty-one files stop the run instead of trimming, one undecodable file stops the whole batch with no partial files, and any picture past the 40-megapixel canvas cap is refused.</p>
+      </div>
+      <div class="bconv-block">
+        <h3 class="bconv-sub">Format effect</h3>
+        <p class="bconv-line" data-bconv-format aria-live="polite">PNG keeps transparency at Quality 85.</p>
+        <p class="bconv-fine">JPG has no alpha channel and fills see-through corners. Quality rounds to 1 to 100 and shapes JPG and WebP; PNG ignores it but still needs a value. On engines that cannot encode WebP the file keeps the .webp name with PNG bytes.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (() => {
+    const formatBytes = (n: number): string => {
+      if (!Number.isFinite(n) || n < 0) return '0 B';
+      if (n < 1024) return `${n} B`;
+      if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / 1048576).toFixed(2)} MB`;
+    };
+    const stemOf = (name: string): string => {
+      const idx = name.lastIndexOf('.');
+      return idx > 0 ? name.slice(0, idx) : name;
+    };
+    const currentFormat = (select: HTMLSelectElement | null): string => {
+      if (select instanceof HTMLSelectElement) {
+        const v = select.value;
+        if (v === 'jpg' || v === 'webp' || v === 'png') return v;
+      }
+      return 'png';
+    };
+    for (const root of document.querySelectorAll<HTMLElement>('[data-bconv]')) {
+      if (root.dataset.bconvReady) continue;
+      const form = root.querySelector('form[data-workbench-tool]');
+      if (!(form instanceof HTMLFormElement)) continue;
+      let slug = '';
+      try {
+        slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug || '';
+      } catch {
+        slug = '';
+      }
+      if (slug !== 'batch-convert') continue;
+      root.dataset.bconvReady = 'true';
+      const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+      const formatSelect = form.querySelector<HTMLSelectElement>('select[name="format"]');
+      const qualityInput = form.querySelector<HTMLInputElement>('input[name="quality"]');
+      const dropZone = form.querySelector<HTMLElement>('[data-wb-drop]');
+      const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+      const planEl = root.querySelector<HTMLElement>('[data-bconv-plan]');
+      const formatEl = root.querySelector<HTMLElement>('[data-bconv-format]');
+      if (!(fileInput instanceof HTMLInputElement)) continue;
+      if (!(planEl instanceof HTMLElement)) continue;
+      if (!(formatEl instanceof HTMLElement)) continue;
+      let lastDrop: File[] | null = null;
+      const getFiles = (): File[] => {
+        if (fileInput.files && fileInput.files.length > 0) return Array.from(fileInput.files);
+        if (lastDrop && lastDrop.length > 0) return lastDrop;
+        return [];
+      };
+      const qualityInfo = (): { q: number; note: string } => {
+        const raw = qualityInput instanceof HTMLInputElement ? qualityInput.value : '85';
+        const trimmed = raw.trim();
+        if (trimmed === '') return { q: 85, note: 'Quality is empty, the run uses 85.' };
+        const n = Number(trimmed);
+        if (!Number.isFinite(n)) return { q: 85, note: `Quality ${trimmed} is not a number, the run uses 85.` };
+        const clamped = Math.max(1, Math.min(100, Math.round(n)));
+        if (clamped !== n) return { q: clamped, note: `Quality ${trimmed} runs as ${clamped}.` };
+        return { q: clamped, note: '' };
+      };
+      const updatePlan = (): void => {
+        const files = getFiles();
+        const count = files.length;
+        if (count === 0) {
+          planEl.textContent = 'Choose image files to preview delivery.';
+          return;
+        }
+        const total = files.reduce((sum: number, f: File) => sum + f.size, 0);
+        const sizeText = formatBytes(total);
+        const fmt = currentFormat(formatSelect instanceof HTMLSelectElement ? formatSelect : null);
+        if (count === 1) {
+          const name = files[0].name;
+          planEl.textContent = `1 file staged (${sizeText}) — ${stemOf(name)}.${fmt} downloads alone, no ZIP. Dimensions stay original.`;
+          return;
+        }
+        if (count <= 20) {
+          planEl.textContent = `${count} files staged (${sizeText}) — converted-images.zip with ${count} .${fmt} entries. One undecodable file stops the whole batch with no partial files.`;
+          return;
+        }
+        planEl.textContent = `${count} files staged (${sizeText}) — only the first 20 decode, so this run stops with no download. Split into groups of 20 or fewer.`;
+      };
+      const updateFormat = (): void => {
+        const fmt = currentFormat(formatSelect instanceof HTMLSelectElement ? formatSelect : null);
+        const info = qualityInfo();
+        const base = fmt === 'png'
+          ? `PNG at Quality ${info.q} keeps transparency and original dimensions. Quality does not change PNG bytes but is still required.`
+          : fmt === 'jpg'
+            ? `JPG at Quality ${info.q} drops transparency — see-through corners fill. Best for photos that must weigh less.`
+            : `WebP at Quality ${info.q} keeps transparency in a smaller file. On engines without WebP encoding the download keeps the .webp name with PNG bytes.`;
+        formatEl.textContent = info.note ? `${base} ${info.note}` : base;
+      };
+      const update = (): void => {
+        updatePlan();
+        updateFormat();
+      };
+      fileInput.addEventListener('change', () => {
+        lastDrop = null;
+        update();
+      });
+      if (dropZone instanceof HTMLElement) {
+        dropZone.addEventListener('drop', (e: DragEvent) => {
+          const list = e.dataTransfer ? e.dataTransfer.files : null;
+          if (list && list.length > 0) lastDrop = Array.from(list);
+          else lastDrop = null;
+          update();
+        });
+      }
+      if (formatSelect instanceof HTMLSelectElement) {
+        formatSelect.addEventListener('change', update);
+        formatSelect.addEventListener('input', update);
+      }
+      if (qualityInput instanceof HTMLInputElement) {
+        qualityInput.addEventListener('input', update);
+        qualityInput.addEventListener('change', update);
+      }
+      if (clearBtn instanceof HTMLElement) {
+        clearBtn.addEventListener('click', () => {
+          window.setTimeout(() => {
+            lastDrop = null;
+            update();
+          }, 0);
+        });
+      }
+      update();
+    }
+  })();
+</script>
+<style>
+  .bconv {
+    display: contents;
+  }
+  .bconv-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .bconv-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bconv-lead {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    max-inline-size: 70ch;
+  }
+  .bconv-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .bconv-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .bconv-block {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .bconv-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bconv-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .bconv-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

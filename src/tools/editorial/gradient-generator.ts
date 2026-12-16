@@ -4,45 +4,45 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'CSS Gradient Generator — Linear & Radial',
-      description: 'Build a two-color linear or radial CSS gradient from start and end colors plus an angle, and copy the background declaration for your stylesheet.',
+      title: 'CSS Gradient Generator — Linear & Radial CSS',
+      description: 'Build two-color linear-gradient and radial-gradient CSS background declarations with live swatch preview, rounded degree angles, and one-click copy.',
     },
     marketing: {
-      subtitle: 'Choose start and end colors, set the angle, and pick linear or radial to copy a ready background line.',
-      howToHeading: 'Generate a two-color gradient',
+      subtitle: 'Pick start and end colors, set an angle or radial mode, and copy a clean CSS background declaration with live preview.',
+      howToHeading: 'Build a CSS gradient declaration',
       howToSteps: [
-        'Set Start color and End color, starting at #2251ff and #00a9f4.',
-        'Set Angle (deg) and choose Linear or Radial under Gradient type.',
-        'Select Generate Gradient and copy the CSS background declaration.',
+        'Choose Start color and select Generate Gradient to reveal all controls.',
+        'Set End color, Angle (deg), and Gradient type (Linear or Radial).',
+        'Preview the swatch and select Copy output to copy the CSS line.',
       ],
       features: [
         {
-          icon: 'spark',
-          title: 'Angle-aware linear output',
-          body: 'Writes linear-gradient() with the angle in whole degrees; clearing the Angle field sends 0deg rather than restoring 135.',
+          icon: 'eye',
+          title: 'Live 96px gradient swatch',
+          body: 'Previews the linear or circular radial transition above the generated CSS declaration on every change.',
         },
         {
-          icon: 'eye',
-          title: 'Live swatch beside the code',
-          body: 'Renders one preview swatch next to the declaration so you can confirm the blend before pasting it into a stylesheet.',
+          icon: 'sliders',
+          title: 'Whole-degree linear angles',
+          body: 'Rounds fractional degree values to integers in Linear mode and omits the angle cleanly in Radial mode.',
         },
       ],
-      faqsHeading: 'Gradient Generator questions',
+      faqsHeading: 'CSS Gradient Generator questions',
       faqs: [
         {
-          question: 'Does the angle affect radial gradients?',
-          answer: 'No. Radial output is always radial-gradient(circle, start, end) with the angle omitted, even at the 360 maximum.',
+          question: 'Why does Angle (deg) have no effect in Radial mode?',
+          answer: 'Radial mode always generates radial-gradient(circle, start, end) with no angle parameter. Switch Gradient type back to Linear to apply your rounded degree angle.',
         },
         {
-          question: 'Can I add a third stop or a conic gradient?',
-          answer: 'No. The tool writes exactly two bare color stops with no positions and offers only linear and radial types.',
+          question: 'What happens if I clear the Angle (deg) input?',
+          answer: 'An empty Angle (deg) field submits as zero rather than falling back to 135, so Linear mode outputs 0deg until you type another number.',
         },
         {
-          question: 'What happens when I clear the Angle field?',
-          answer: 'A cleared field collects as null and reads as 0, so the next run writes linear-gradient(0deg, ...) until you type a new angle.',
+          question: 'Can I add extra color stops or percentage positions?',
+          answer: 'No. The tool emits two bare color stops with no stop percentages and only supports Linear and Radial types, so add extra stops or conic-gradient syntax manually after copying.',
         },
       ],
-      relatedSlugs: ['glassmorphism-generator', 'palette-generator', 'css-shadow-generator'],
+      relatedSlugs: ['glassmorphism-generator', 'contrast-checker', 'color-converter'],
     },
   },
 };

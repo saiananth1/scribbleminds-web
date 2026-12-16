@@ -4,55 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Annotate PDF — Highlight, Notes & Shapes',
-      description: 'Mark up an unlocked PDF up to 10 MB and 100 pages with highlights, ink strokes, sticky notes, and shapes, then save one annotated copy.',
-      heading: 'Mark up a PDF with notes and shapes',
+      title: 'Annotate PDF — Highlight, Draw, Notes & Shapes',
+      description: 'Highlight passages, draw freehand ink, place sticky notes up to 500 characters, and add shapes on unlocked PDFs, with optional form flattening.',
     },
     marketing: {
-      subtitle: 'Highlight passages, sketch ink strokes, stick a note anywhere, or point with rectangles, ellipses, and arrows on any unlocked PDF.',
-      howToHeading: 'Mark up a PDF page',
+      subtitle: 'Add translucent highlights, freehand strokes, text notes, and vector shapes to a PDF, or flatten form fields on export.',
+      howToHeading: 'Mark up pages and save',
       howToSteps: [
-        'Select Choose PDF to open one unlocked PDF up to 10 MB and 100 pages.',
-        'Pick Highlight, Draw, Note, Rectangle, Ellipse, or Arrow, set Colour and Stroke width, then click the preview to place it or drag to sketch.',
-        'Drag marks to move them, nudge with arrow keys, scale with the handle or +/− keys, then select Save PDF and Download PDF.',
+        'Select Choose PDF to open an unlocked PDF up to 10 MB and 100 pages.',
+        'Pick Highlight, Draw, Note, Rectangle, Ellipse, or Arrow, choose a Colour (plus Stroke width or Filled shape), then click or draw on the preview.',
+        'Drag marks or use arrow keys and +/− to adjust them, tick Flatten form fields on export if needed, then select Save PDF and Download PDF.',
       ],
       features: [
         {
           icon: 'pen',
-          title: 'Six mark types, one export',
-          body: 'Place translucent highlights, freehand ink in four colours, 500-character notes, plus rectangles, ellipses, and arrows, up to 200 marks per file.',
+          title: 'Six markup tools in four colours',
+          body: 'Place 45% translucent highlights, smooth ink paths, wrapped 500-character notes, rectangles, ellipses, or arrows in yellow, black, blue, or red.',
+        },
+        {
+          icon: 'layers',
+          title: 'Written into PDF page content',
+          body: 'Exports marks as vector paths and page text rather than comment popups, so every PDF reader shows them automatically.',
         },
         {
           icon: 'sliders',
-          title: 'Nudge, resize, and list',
-          body: 'Drag any mark, nudge it with arrow keys, scale with the handle or +/− keys, and find each entry in the labelled Placed annotations list.',
-        },
-        {
-          icon: 'shield',
-          title: 'Flatten fields on export',
-          body: 'Tick Flatten form fields on export to bake standard form entries into the page alongside your marks before downloading.',
+          title: 'Optional form flattening on save',
+          body: 'Tick Flatten form fields on export to bake standard form entries into the page while keeping up to 200 annotations.',
         },
       ],
       faqsHeading: 'Annotate PDF questions',
       faqs: [
         {
-          question: 'Why does Save PDF report that no marks exist?',
-          answer: 'The export needs at least one highlight, drawing, note, or shape. Place a mark on the preview first: the message reads “Add at least one highlight, drawing, note, or shape before saving.”',
+          question: 'Why do annotations appear directly on the page instead of in a comments sidebar?',
+          answer: 'Highlights, freehand ink, notes, and shapes are drawn as PDF page content rather than interactive comment annotations. Readers see every mark immediately without opening a comments panel, though reviewers cannot reply to them as comment threads.',
         },
         {
-          question: 'Why does a note refuse to place on the page?',
-          answer: 'Note mode places nothing until the Note text box holds wording. Type the note first — up to 500 characters — then click the preview where it should sit.',
+          question: 'Why does a Yellow note still show a dark border and black text?',
+          answer: 'Notes always render on a pale yellow background with dark Helvetica text for legibility. Choosing Yellow applies a black border around the note box, while Black, Blue, and Red draw a matching coloured border.',
         },
         {
-          question: 'Can reviewers reply to my notes in their reader?',
-          answer: 'No. Every mark is drawn into the page itself, so readers see highlights, ink, notes, and shapes without a comments panel, but they cannot reply to them as ordinary PDF comments.',
+          question: 'What are the limits for notes, drawings, and total annotations?',
+          answer: 'You can open one unlocked PDF up to 10 MB and 100 pages and place up to 200 annotations per export. Each Note holds up to 500 Latin characters, and each freehand stroke keeps up to 2,000 points.',
         },
         {
-          question: 'What does the flatten checkbox do to form fields?',
-          answer: 'It bakes completed standard form entries into the page permanently alongside your marks. Signature, hidden, or appearance-less fields stay interactive rather than blocking the export.',
+          question: 'What happens to form fields when Flatten form fields on export is ticked?',
+          answer: 'Standard interactive fields are flattened into permanent page graphics alongside your annotations. Signature, hidden, or appearance-less fields stay editable rather than blocking the export.',
         },
       ],
-      relatedSlugs: ['edit-pdf', 'sign-pdf', 'flatten-pdf'],
+      relatedSlugs: ['edit-pdf', 'fill-pdf-form', 'redact-pdf'],
     },
   },
 };

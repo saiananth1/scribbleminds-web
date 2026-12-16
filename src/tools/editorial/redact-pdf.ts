@@ -4,55 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Redact PDF — Burn Out Names & Numbers',
-      description: 'Draw boxes over names, numbers, and signatures on an unlocked PDF up to 10 MB and 30 pages, then export a copy where marked text is gone, not hidden.',
+      title: 'Redact PDF — Strip Text & Export Page Images',
+      description: 'Black out names, numbers, and signatures on unlocked PDFs up to 30 pages. Rebuilds every page as an image so redacted text cannot be copied.',
     },
     marketing: {
-      subtitle: 'Box a name or number on any page and export a copy built from page pictures, where nothing under a box can be copied.',
-      howToHeading: 'Black out text and verify the copy',
+      subtitle: 'Draw black boxes or enter percentage coordinates to burn sensitive details out of a PDF by rebuilding pages as images.',
+      howToHeading: 'Mark areas and rebuild pages',
       howToSteps: [
-        'Select Choose PDF to open one unlocked PDF up to 10 MB and 30 pages.',
-        'Select Draw boxes and drag over each name, number, or signature — or open Enter coordinates instead and type Left, Top, Width, and Height percentages, then Add redaction area.',
-        'Use Copy area 1 to every page for headers and footers, open Review all marks to jump to each area, then select Apply redactions.',
-        'Download the file ending in -redacted.pdf, reopen it, and search for the removed words before sending.',
+        'Select Choose PDF to open an unlocked PDF up to 10 MB and 30 pages.',
+        'Select Draw boxes to drag over private text, or open Enter coordinates instead to add Left, Top, Width, and Height percentages from the top-left corner.',
+        'Use Same box on every page for repeating headers, check Review all marks, then select Apply redactions and Download PDF.',
       ],
       features: [
         {
           icon: 'shield',
-          title: 'Gone, not hidden',
-          body: 'Applying rebuilds every page as a picture with your areas burned in black, so marked text cannot be searched, selected, or copied out.',
+          title: 'Rebuilds pages as flat images',
+          body: 'Burns black boxes into rendered page images up to 144 dpi so removed text, metadata, bookmarks, and attachments never enter the download.',
         },
         {
-          icon: 'sliders',
-          title: 'Draw or type each box',
-          body: 'Drag a box over the zoomable preview or type Left, Top, Width, and Height percentages, with Review all marks jumping to each entry.',
+          icon: 'crop',
+          title: 'Draw or enter exact coordinates',
+          body: 'Drag boxes directly on the preview or enter Left, Top, Width, and Height percentages, each at least 0.1% of the page.',
         },
         {
           icon: 'eye',
-          title: 'Check before sending',
-          body: 'Reopen the download, search for removed names, and scan headers, footers, stamps, and form fields at high zoom.',
+          title: 'Repeat and audit every mark',
+          body: 'Copy any box across all pages in one click and jump straight to each area inside Review all marks before exporting.',
         },
       ],
       faqsHeading: 'Redact PDF questions',
       faqs: [
         {
-          question: 'What is the difference between covering text and redacting it?',
-          answer: 'A black rectangle drawn in an editor only hides text visually: the words stay in the file and can still be searched or copied. Redaction here rebuilds every page as an image with your areas burned in, so the marked text is not in the exported file at all.',
+          question: 'Why is text outside the black boxes no longer selectable?',
+          answer: 'Apply redactions renders every page—marked or unmarked—into an image at 2× scale (up to 4,000 px per side and 16 megapixels), so the exported file contains no text layer anywhere. Keep the original PDF when you still need searchable text.',
         },
         {
-          question: 'Does anything outside my boxes stay selectable?',
-          answer: 'No. Every page, including pages with no marks, exports as a picture at up to 144 dpi, so no text anywhere in the copy can be selected or searched. Metadata, bookmarks, attachments, comments, links, form fields, and signatures are discarded too — keep the original for editing.',
+          question: 'Does redacting also remove metadata, links, and attachments?',
+          answer: 'Yes. The downloaded -redacted.pdf is constructed from scratch from those page images, dropping document properties, attachments, bookmarks, comments, clickable links, interactive form fields, and signatures.',
         },
         {
-          question: 'What are the file, page, and area limits?',
-          answer: 'One unlocked PDF up to 10 MB and 30 pages, with up to 100 redaction areas in total. Each area must cover at least 0.1% of the page, and at least one area is required before Apply redactions runs.',
+          question: 'Can Redact PDF find and black out a word automatically across every page?',
+          answer: 'No. Areas are placed by dragging on the preview or entering top-left percentage coordinates. Use Same box on every page when an address or ID sits in the same header or footer spot, and inspect pages where positions shift.',
         },
         {
-          question: 'Can the tool find every copy of a name for me?',
-          answer: 'No — there is no text search, so boxes are drawn or typed by position. Use Copy area 1 to every page when the detail repeats in a header or footer, then open Review all marks and use Go to on each entry to confirm none were missed.',
+          question: 'What are the page, file size, and redaction-area limits?',
+          answer: 'Open one unlocked PDF up to 10 MB and 30 pages, and mark between 1 and 100 redaction areas total. Copying an area to every page cancels before adding anything if it would exceed 100 marks.',
         },
       ],
-      relatedSlugs: ['edit-pdf', 'crop-pdf-pages', 'unlock-pdf'],
+      relatedSlugs: ['edit-pdf', 'unlock-pdf', 'compress-pdf'],
     },
   },
 };

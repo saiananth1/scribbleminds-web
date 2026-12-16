@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Add Text to Image — Size, Color & Outline',
-      description: 'Stamp words onto a photo at five anchored positions with custom color and an outline. Long lines shrink to fit and export as PNG.',
+      title: 'Add Text to Image — Position, Size & Outline',
+      description: 'Overlay bold single-line text onto a photo with five anchor positions, 2%–30% height sizing, custom hex colour, and an optional dark contrast outline.',
     },
     marketing: {
-      subtitle: 'Type Text, set Size and Color, pick a Position, and stamp the words onto the photo at full size.',
-      howToHeading: 'Stamp text onto a photo',
+      subtitle: 'Overlay bold single-line text onto any photo with custom hex colour, optional contrast outline, and five position presets.',
+      howToHeading: 'Overlay styled text on an image',
       howToSteps: [
-        'Choose an image to load it into the text workspace.',
-        'Type the words under Text, then set Size, Color, and Position.',
-        'Keep or clear Draw outline, select Add Text To Image, and download the PNG.',
+        'Choose an image file up to 40 megapixels under Choose file(s).',
+        'Enter your words in Text, then set Size, Position, Color, and Draw outline.',
+        'Select Add Text To Image, check the preview, and download the PNG.',
       ],
       features: [
         {
           icon: 'pen',
-          title: 'Five anchored positions',
-          body: 'Bottom-center, top-center, bottom-left, bottom-right, and center pin the baseline while long lines shrink to fit.',
-        },
-        {
-          icon: 'eye',
-          title: 'Readable dark outline',
-          body: 'A 65% black stroke at least 2 px thick rings light lettering by default and can be toggled off.',
+          title: 'Automatic contrast stroke',
+          body: 'Draw outline starts enabled with a dark semi-transparent border so bright lettering stays readable over busy photos.',
         },
         {
           icon: 'sliders',
-          title: 'Size clamps 2 to 30',
-          body: 'Type never drops below a 12 px floor or above half the picture height, so tiny icons stay legible.',
+          title: 'Percentage size with 12 px floor',
+          body: 'Size scales font height from 2% to 30% of image height while enforcing a 12 px minimum on small graphics.',
+        },
+        {
+          icon: 'grid',
+          title: 'Five preset anchor points',
+          body: 'Align text to bottom-center, top-center, bottom-left, bottom-right, or center while keeping uniform side margins.',
         },
       ],
-      faqsHeading: 'Add Text to Image questions',
+      faqsHeading: 'Add Text To Image questions',
       faqs: [
         {
-          question: 'Why is my text smaller than the Size I typed?',
-          answer: 'Size is a percentage of picture height clamped between 2 and 30, then forced into a 12 px floor and a half-height ceiling. Long lines also shrink to stay inside the edges.',
+          question: 'How does the Size number map to pixel height?',
+          answer: 'Size sets font height as a percentage of image height clamped between 2 and 30. The pixel size stays clamped between 12 px and half the image height.',
         },
         {
-          question: 'When should I turn off Draw outline?',
-          answer: 'Keep the outline for light text over mixed backgrounds. Switch it off when placing dark text on a light area, since the dark stroke would blur the letter edges.',
+          question: 'What happens if a long phrase is wider than the image?',
+          answer: 'The text stays on one line and automatically scales down until both ends clear the left and right edges with built-in padding.',
         },
         {
-          question: 'Does the download keep my original?',
-          answer: 'The words are burned into the exported PNG at the same dimensions, so keep the unmarked file if you may reword the text later.',
+          question: 'When should I uncheck Draw outline?',
+          answer: 'Turn off Draw outline when placing dark text on a clean white banner or whenever you want crisp flat lettering without a shadow stroke.',
         },
       ],
-      relatedSlugs: ['add-caption', 'meme-generator', 'watermark-image'],
+      relatedSlugs: ['add-caption', 'watermark-image', 'image-filters'],
     },
   },
 };

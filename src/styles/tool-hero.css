@@ -1,6 +1,15 @@
 /* Shared file picker for browser tools, PDF editors and app reset screens. */
 .tool-hero-shell { min-inline-size: 0; }
 
+/* Default (app route / no category): light panel. Category landings override via tool-hero-category.css. */
+.utility {
+  --hero-drop-bg: #f5f8ff;
+  --hero-drop-border: #7898e4;
+  --hero-drop-accent: var(--primary);
+  --hero-drop-over-bg: var(--primary-tint);
+  --hero-drop-over-border: var(--primary);
+}
+
 .tool-hero-drop {
   position: relative;
   isolation: isolate;
@@ -11,32 +20,69 @@
   min-inline-size: 0;
   min-block-size: 260px;
   padding: 36px 16px;
-  background-color: #f5f8ff;
-  border: 1.5px dashed #7898e4;
+  background-color: var(--hero-drop-bg);
+  border: 1.5px dashed var(--hero-drop-border);
   color: var(--deep-blue);
   text-align: center;
-  transition: background-color var(--ease), border-color var(--ease);
+  transition: background-color var(--ease), border-color var(--ease), box-shadow var(--ease);
 }
 
-/* Keep the working area clear, with a faint dot grid near the edges. */
-.tool-hero-drop::before,
-.wb-shell[data-wb-stage="landing"][data-wb-hero="file"] .wb-input-panel::before {
+.utility[data-landing-category] .tool-hero-drop {
+  border: none;
+  color: var(--hero-drop-fg, #ffffff);
+}
+
+/* Default: faint dot grid at the sides. */
+.utility:not([data-landing-category]) .tool-hero-drop::before,
+.utility:not([data-landing-category]) .wb-shell[data-wb-stage='landing'][data-wb-hero='file'] .wb-input-panel::before,
+.utility:not([data-landing-category]) .wb-shell[data-wb-stage='app-empty'][data-wb-hero='file'] .wb-input-panel::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
-  background: radial-gradient(var(--primary) 1px, transparent 1px) center / 20px 20px;
+  background: radial-gradient(var(--hero-drop-accent) 1px, transparent 1px) center / 20px 20px;
   mask-image: linear-gradient(to right, black, transparent 38% 62%, black);
   opacity: 0.18;
 }
 
-.tool-hero-drop:focus-within { border-color: var(--primary); }
-.tool-hero-drop[data-over] {
-  background-color: var(--primary-tint);
-  border-color: var(--primary);
+/* Smallpdf-style inset dashed frame on saturated category landings. */
+.utility[data-landing-category] .tool-hero-drop::before,
+.utility[data-landing-category] .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  z-index: 0;
+  pointer-events: none;
+  border: 1px dashed var(--hero-drop-frame-border);
+  border-radius: 4px;
+  background: var(--hero-drop-frame-bg);
+  transition: background-color var(--ease), border-color var(--ease), border-style var(--ease);
+}
+
+.utility[data-landing-category] .tool-hero-drop > * {
+  position: relative;
+  z-index: 1;
+}
+
+.utility:not([data-landing-category]) .tool-hero-drop:focus-within {
+  border-color: var(--hero-drop-over-border);
+}
+
+.utility:not([data-landing-category]) .tool-hero-drop[data-over] {
+  background-color: var(--hero-drop-over-bg);
+  border-color: var(--hero-drop-over-border);
   border-style: solid;
-  box-shadow: inset 0 0 0 2px var(--primary);
+  box-shadow: inset 0 0 0 2px var(--hero-drop-over-border);
+}
+
+.utility[data-landing-category] .tool-hero-drop[data-over]::before {
+  background: var(--hero-drop-over-frame-bg);
+  border-style: solid;
+}
+
+.utility[data-landing-category] .tool-hero-drop:focus-within::before {
+  border-style: solid;
 }
 
 .hero-drop-icon {
@@ -46,6 +92,11 @@
   color: var(--primary);
   pointer-events: none;
 }
+.utility[data-landing-category] .hero-drop-icon {
+  color: var(--hero-drop-fg, #ffffff);
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.08));
+}
+
 .hero-drop-icon > svg { inline-size: 128px; block-size: 84px; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-drop-icon { transition: transform var(--ease); }
@@ -83,6 +134,9 @@
   font-size: 0.9375rem;
   color: var(--text);
 }
+.utility[data-landing-category] .tool-hero-drop .drag-hint {
+  color: var(--hero-drop-hint, rgba(255, 255, 255, 0.92));
+}
 @media (any-pointer: fine) {
   .tool-hero-drop .drag-hint { display: inline; }
 }
@@ -118,4 +172,25 @@
   margin-block-start: 32px;
   border: 1px solid var(--line-strong);
   background: var(--canvas);
+}
+
+/* Workbench landing panel: share hero tokens (category landings use saturated strip). */
+.utility[data-landing-category] .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel {
+  background-color: var(--hero-drop-bg);
+  border: none;
+  color: var(--hero-drop-fg, #ffffff);
+}
+
+.utility[data-landing-category] .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging::before {
+  background: var(--hero-drop-over-frame-bg);
+  border-style: solid;
+}
+
+.utility[data-landing-category] .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+.utility[data-landing-category] .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-file-status {
+  color: var(--hero-drop-hint, rgba(255, 255, 255, 0.92));
 }

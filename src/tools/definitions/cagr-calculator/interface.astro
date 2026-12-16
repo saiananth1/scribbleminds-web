@@ -1,0 +1,290 @@
+<div class="cagr-frame">
+  <slot />
+</div>
+
+<style>
+  .cagr-frame {
+    display: contents;
+  }
+
+  .cagr-frame :global(.cagr-visual) {
+    display: grid;
+    gap: 8px;
+    margin-block: 4px 0;
+    min-inline-size: 0;
+  }
+
+  .cagr-frame :global(.cagr-visual-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .cagr-frame :global(.cagr-curve) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--canvas-softer);
+  }
+
+  .cagr-frame :global(.cagr-visual .is-curve) {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .cagr-frame :global(.cagr-visual .is-linear) {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+  }
+
+  .cagr-frame :global(.cagr-visual .is-dot) {
+    fill: var(--primary-pressed);
+    stroke: var(--canvas);
+    stroke-width: 1.5;
+  }
+
+  .cagr-frame :global(.cagr-visual .is-dot-end) {
+    fill: var(--ink);
+  }
+
+  .cagr-frame :global(.cagr-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    min-inline-size: 0;
+  }
+
+  .cagr-frame :global(.cagr-legend li) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  .cagr-frame :global(.cagr-swatch) {
+    inline-size: 22px;
+    block-size: 0;
+    border-top: 3px solid var(--primary);
+    flex: none;
+  }
+
+  .cagr-frame :global(.cagr-swatch.is-linear) {
+    border-top: 2px dashed var(--muted);
+  }
+
+  .cagr-frame :global(.cagr-caption) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+  }
+
+  .cagr-frame :global(.cagr-warn) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    overflow-wrap: anywhere;
+  }
+</style>
+
+<script>
+  (() => {
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const START_FLOOR = 0.01;
+    const YEARS_FLOOR = 0.1;
+    const WIDTH = 320;
+    const HEIGHT = 120;
+    const PAD = 14;
+    const SAMPLES = 40;
+
+    const trim2 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    };
+
+    const readRaw = (el: HTMLInputElement): number | null => {
+      const text = el.value.trim();
+      if (text === "") return null;
+      const v = Number(text);
+      return Number.isFinite(v) ? v : null;
+    };
+
+    const floored = (raw: number | null, floor: number): number => {
+      if (raw === null) return floor;
+      return Math.max(floor, raw);
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.cagrEnhanced === "true") return;
+      const start = form.querySelector<HTMLInputElement>('input[name="start"]');
+      const end = form.querySelector<HTMLInputElement>('input[name="end"]');
+      const years = form.querySelector<HTMLInputElement>('input[name="years"]');
+      const fields = form.querySelector(".wb-fields");
+      if (!start || !end || !years || !fields) return;
+      form.dataset.cagrEnhanced = "true";
+
+      const visual = document.createElement("div");
+      visual.className = "cagr-visual";
+
+      const label = document.createElement("p");
+      label.className = "cagr-visual-label";
+      label.textContent = "Growth path (smoothed exponential)";
+      visual.append(label);
+
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("viewBox", "0 0 " + WIDTH + " " + HEIGHT);
+      svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("cagr-curve");
+      const linearPath = document.createElementNS(SVG_NS, "path");
+      linearPath.classList.add("is-linear");
+      const curvePath = document.createElementNS(SVG_NS, "path");
+      curvePath.classList.add("is-curve");
+      const dotStart = document.createElementNS(SVG_NS, "circle");
+      dotStart.setAttribute("r", "4");
+      dotStart.classList.add("is-dot");
+      const dotEnd = document.createElementNS(SVG_NS, "circle");
+      dotEnd.setAttribute("r", "4");
+      dotEnd.classList.add("is-dot", "is-dot-end");
+      svg.append(linearPath, curvePath, dotStart, dotEnd);
+      visual.append(svg);
+
+      const legend = document.createElement("ul");
+      legend.className = "cagr-legend";
+      const defs: Array<[string, string]> = [
+        ["is-curve", "Smoothed compounding"],
+        ["is-linear", "Straight-line split"],
+      ];
+      for (const [cls, text] of defs) {
+        const li = document.createElement("li");
+        const sw = document.createElement("span");
+        sw.className = "cagr-swatch " + cls;
+        sw.setAttribute("aria-hidden", "true");
+        li.append(sw, document.createTextNode(text));
+        legend.append(li);
+      }
+      visual.append(legend);
+
+      const caption = document.createElement("p");
+      caption.className = "cagr-caption";
+      caption.setAttribute("aria-live", "polite");
+      visual.append(caption);
+
+      const warn = document.createElement("p");
+      warn.className = "cagr-warn";
+      warn.hidden = true;
+      visual.append(warn);
+
+      fields.after(visual);
+
+      const update = (): void => {
+        const startRaw = readRaw(start);
+        const endRaw = readRaw(end);
+        const yearsRaw = readRaw(years);
+        const s = floored(startRaw, START_FLOOR);
+        const e = floored(endRaw, START_FLOOR);
+        const y = floored(yearsRaw, YEARS_FLOOR);
+        const multiple = e / s;
+        const rate = Math.pow(multiple, 1 / y) - 1;
+        const cagr = rate * 100;
+        const total = (multiple - 1) * 100;
+        const linear = total / y;
+
+        const lo = Math.min(s, e);
+        const hi = Math.max(s, e);
+        const span = hi - lo;
+        const xAt = (i: number): string => (PAD + (i / SAMPLES) * (WIDTH - PAD * 2)).toFixed(1);
+        const yAt = (v: number): string => {
+          const clamped = span === 0 ? 0.5 : (Math.min(hi, Math.max(lo, v)) - lo) / span;
+          return (HEIGHT - PAD - clamped * (HEIGHT - PAD * 2)).toFixed(1);
+        };
+
+        let curve = "";
+        for (let i = 0; i <= SAMPLES; i += 1) {
+          const t = (i / SAMPLES) * y;
+          const v = s * Math.pow(1 + rate, t);
+          curve += (i === 0 ? "M" : "L") + xAt(i) + " " + yAt(v);
+        }
+        curvePath.setAttribute("d", curve);
+        linearPath.setAttribute("d", "M" + xAt(0) + " " + yAt(s) + "L" + xAt(SAMPLES) + " " + yAt(e));
+        dotStart.setAttribute("cx", xAt(0));
+        dotStart.setAttribute("cy", yAt(s));
+        dotEnd.setAttribute("cx", xAt(SAMPLES));
+        dotEnd.setAttribute("cy", yAt(e));
+
+        const multText = multiple.toFixed(2) + "×";
+        const totalText = (total >= 0 ? "+" : "") + trim2(total) + "%";
+        const cagrText = trim2(cagr) + "%/yr";
+        let sentence = multText + " overall (" + totalText + ") at " + cagrText + " smoothed.";
+        if (cagr > 0) {
+          const doubling = Math.LN2 / Math.log(1 + rate);
+          sentence += " A straight-line split would read " + trim2(linear) + "%/yr; doubling takes ≈" + doubling.toFixed(1) + "y (rule-of-72 ≈" + (72 / cagr).toFixed(1) + "y).";
+        } else if (cagr < 0) {
+          const halving = Math.log(0.5) / Math.log(1 + rate);
+          sentence += " Halving takes ≈" + halving.toFixed(1) + "y. The rate smooths the whole span and hides movement between the two balances.";
+        } else {
+          sentence += " The smoothed rate only reflects the two endpoints.";
+        }
+        caption.textContent = sentence;
+
+        const notes: Array<string> = [];
+        if (startRaw === null || startRaw < START_FLOOR || endRaw === null || endRaw < START_FLOOR) {
+          notes.push("A blank, zero, or negative balance is floored to 0.01.");
+        }
+        if (yearsRaw === null || yearsRaw < YEARS_FLOOR) {
+          notes.push("Years is floored to 0.1, which explodes the rate. Enter the full period with decimals (for example, 2.5).");
+        }
+        if (Math.abs(cagr) >= 100) {
+          notes.push("Extreme rate from a very short period or a floored input. Verify Years before quoting it.");
+        }
+        warn.hidden = notes.length === 0;
+        warn.textContent = notes.join(" ");
+      };
+
+      start.addEventListener("input", update);
+      end.addEventListener("input", update);
+      years.addEventListener("input", update);
+      form.addEventListener("submit", update);
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "cagr-calculator") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

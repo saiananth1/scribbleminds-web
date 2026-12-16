@@ -12,40 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const workflowChoices = [
   {
-    situation: 'One brand color to reuse',
-    advice: 'Convert it here and copy the HEX, RGB, or HSL row straight into your tokens or stylesheet.',
+    situation: 'Converting CSS values from code or tokens',
+    advice: 'Paste shorthand like #09f or rgb(15, 118, 110) directly. The converter expands shorthand hex, outputs uppercase #0F766E, RGB, and rounded HSL (hsl(175, 77%, 26%)), and tests white and black contrast.',
   },
   {
-    situation: 'Text on a custom background',
-    advice: 'Conversion alone cannot judge the pairing. Enter both colors in the pair checker and read the 4.5:1 row for body text.',
-    next: { label: 'Check any pair with Contrast Checker', href: '/design-tools/contrast-checker/' },
+    situation: 'Checking text on a colored card or tinted surface',
+    advice: 'White and black rows only cover pure #FFFFFF and #000000 at 4.5:1. Switch to two color pickers whenever your background is off-white, dark slate, or tinted.',
+    next: { label: 'Compare two custom colors in Contrast Checker', href: '/design-tools/contrast-checker/' },
   },
   {
-    situation: 'A refused value like teal or hsl()',
-    advice: 'Rewrite it as 6-digit HEX or rgb(r, g, b). Names, hsl() text, and 8-digit hex with alpha never convert.',
+    situation: 'Building a gradient or tonal ramp from the converted hex',
+    advice: 'Copy the normalized 6-digit hex to pair two colors in a background blend or generate 100–900 custom properties.',
+    next: { label: 'Blend two hex stops in CSS Gradient Generator', href: '/design-tools/gradient-generator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="color-convert-example">
-    <h2 id="color-convert-example" tabindex="-1">Example: #2251ff in three formats plus contrast</h2>
-    <p>Typing #2251ff reports HEX #2251FF, rgb(34, 81, 255), and hsl(227, 100%, 57%). The contrast rows read 5.69:1 against white (WCAG AA Pass) and 3.69:1 against black (Fail AA).</p>
-    <p>Those labels describe only the two fixed pairings, not a finished page. An empty field converts as #2251ff rather than refusing.</p>
+  <section class="guide-tip" aria-labelledby="color-conversion-example">
+    <h2 id="color-conversion-example" tabindex="-1">Example: converting #2251ff across formats</h2>
+    <p>Entering <code>#2251ff</code> (or <code>rgb(34, 81, 255)</code>) outputs uppercase HEX <code>#2251FF</code>, RGB <code>rgb(34, 81, 255)</code>, and rounded HSL <code>hsl(227, 100%, 57%)</code>. Its relative luminance scores <strong>5.69:1 (WCAG AA Pass)</strong> against <code>#FFFFFF</code> and <strong>3.69:1 (Fail AA)</strong> against <code>#000000</code>.</p>
+    <p>If a pasted value is an 8-digit hex with alpha, a CSS color name like <code>red</code>, or an <code>hsl()</code> string, the tool stops with “Enter a valid HEX (#2251ff) or rgb(r, g, b) color.” Note that displayed ratios round to two decimals after checking the unrounded 4.5 threshold, so a 4.496:1 color displays 4.50:1 with Fail AA.</p>
   </section>
 
   <ToolGuideOptions
-    id="convert-or-check-pair"
-    title="Convert a color or check a pair?"
-    intro="One input converts formats; two custom colors need the pair checker."
-    options={settingChoices}
+    id="color-converter-next-steps"
+    title="Decide when to convert vs. compare pairs"
+    intro="Use single-color conversion for format translation and quick white/black sanity checks."
+    options={workflowChoices}
   />
-
-  <section class="limits-guide" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Color Converter limits and refused input</h2>
-    <p>Only HEX and rgb() convert; hsl() text, color names, and 8-digit hex are refused with “Enter a valid HEX (#2251ff) or rgb(r, g, b) color.”</p>
-    <p>Contrast is always measured against fixed white and black with an unrounded 4.5 cutoff, so the same color can pass against one and fail against the other.</p>
-  </section>
 </ToolLandingGuide>

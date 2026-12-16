@@ -12,61 +12,62 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const typeChoices = [
+const profileActions = [
   {
-    situation: 'A column mixes numbers with one stray label',
-    advice: 'A column counts as number only when more than 80 percent of filled cells parse as numeric. Move the label out or blank it to flip four numbers beside one label from text to number.',
+    situation: 'High Missing counts in key columns',
+    advice: 'Check each column’s exact empty percentage alongside Filled counts to decide whether rows need defaults or filtering.',
+    next: { label: 'Check missing percentages in CSV Missing', href: '/data-tools/csv-missing/' },
   },
   {
-    situation: 'Placeholders like N/A where data is unknown',
-    advice: 'Sentinels count as filled text, not gaps, so they inflate Filled and Distinct. Replace them with blanks before analyzing when they mean unknown.',
-    next: { label: 'Count gaps per column in CSV Missing', href: '/data-tools/csv-missing/' },
+    situation: 'A numeric column shows Type: text',
+    advice: 'More than 20% non-numeric entries or placeholders such as N/A, null, or - keep the column typed as text. Sort or filter rows to locate unexpected values.',
+    next: { label: 'Sort and filter rows in CSV Sort Filter', href: '/data-tools/csv-sort-filter/' },
   },
   {
-    situation: 'Numbers look right but the import still fails',
-    advice: 'Profiling never checks row widths or repeated headers. Confirm every row matches the header count before importing.',
-    next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+    situation: 'Unexpected column names or shifted cells',
+    advice: 'Empty headers fall back to column1 and duplicate headers stay separate in the summary. Verify row widths before relying on statistics.',
+    next: { label: 'Verify row widths in CSV Validator', href: '/data-tools/csv-validator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="analyzer-guide guide-tip" aria-labelledby="analyzer-example">
-    <h2 id="analyzer-example" tabindex="-1">Example: two scores and one gap</h2>
-    <p>Each column gets a type plus fill statistics. A column is typed number only when more than four-fifths of its filled cells parse as numeric; otherwise it stays text and its summaries show dashes.</p>
-    <div class="analyzer-example">
-      <p class="analyzer-example-label">Pasted input</p>
+  <section class="ca-guide guide-tip" aria-labelledby="read-column-profile">
+    <h2 id="read-column-profile" tabindex="-1">How to read the column summary table</h2>
+    <p>Each non-empty column reports Filled, Missing, and Distinct counts, plus Min, Max, Mean, and Median when strictly over 80% of filled values are numbers. Blank or space-only cells count toward Missing, whereas placeholders like <code>N/A</code> count as filled text.</p>
+    <div class="ca-example">
+      <p class="ca-example-label">Pasted input</p>
       <pre><code>name,city,score
-Alice,Lisbon,98
-Bob,Tokyo,
-"Reyes, Amelia",Oslo,85</code></pre>
-      <p class="analyzer-example-label">Score column summary</p>
-      <pre><code>Column: score · Type: number
-Filled: 2 · Missing: 1 · Distinct: 3
-Min: 85 · Max: 98
-Mean: 91.50 · Median: 91.50</code></pre>
+"Reyes, Amelia",Lisbon,98
+Kenji Sato,Tokyo,85
+Nora Lind,Oslo,
+Kenji Sato,Tokyo,90</code></pre>
+      <p class="ca-example-label">Profile summary (3 column(s) · 4 data row(s).)</p>
+      <pre><code>name:  text   · Filled 4 · Missing 0 · Distinct 3
+city:  text   · Filled 4 · Missing 0 · Distinct 3
+score: number · Filled 3 · Missing 1 · Distinct 4
+       Min 85 · Max 98 · Mean 91.00 · Median 90.00</code></pre>
     </div>
-    <p>The quoted comma in “Reyes, Amelia” stays in one cell and does not disturb the name or city columns. The blank score counts as Missing while N/A, had it appeared, would count as filled text. The status line reads 3 column(s) · 3 data row(s), and the result is a read-only table with no copy or download control.</p>
+    <p>Notice <code>score</code> reports 4 distinct values because the empty cell counts as one distinct entry, while its mean (<code>91.00</code>) and median (<code>90.00</code>) come from the three numeric entries. Output is a diagnostic table only with no text copy or download.</p>
   </section>
-
   <ToolGuideOptions
-    id="analyzer-type-choice"
-    title="Why is a column typed text instead of number?"
-    intro="Type detection weighs filled cells only; blanks never vote, but labels do."
-    options={typeChoices}
+    id="act-on-csv-profile"
+    title="What to do after profiling your CSV"
+    intro="Follow up on missing counts, mixed text values, or shifted cells using the matching tool."
+    options={profileActions}
   />
 </ToolLandingGuide>
 
 <style>
-  .analyzer-example {
+  .ca-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .analyzer-example-label { font-weight: 600; }
-  .analyzer-example pre {
+  .ca-example-label { font-weight: 600; }
+  .ca-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -75,7 +76,7 @@ Mean: 91.50 · Median: 91.50</code></pre>
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .analyzer-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .analyzer-example-label { grid-row: 1; }
+    .ca-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ca-example-label { grid-row: 1; }
   }
 </style>

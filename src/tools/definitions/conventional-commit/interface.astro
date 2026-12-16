@@ -1,0 +1,155 @@
+---
+/*
+Live header preview for Conventional Commit Message Builder.
+Decision: the working choice is type, optional scope, breaking flag and a
+concise summary, assembled as type(scope)!: subject. The stock workflow needs
+two Format Commit runs to see the result, so this adds a read-only preview
+bound to the same controls plus type meaning and length counts. It never adds
+controls, copies, or changes the official Output.
+*/
+---
+<div class="cc-frame" data-cc-frame>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-cc-frame]');
+    if (root === null || root.dataset.ccReady === 'true') return;
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug: string = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'conventional-commit') return;
+    root.dataset.ccReady = 'true';
+    const typeEl = form.querySelector<HTMLSelectElement>('select[name="type"]');
+    const scopeEl = form.querySelector<HTMLInputElement>('input[name="scope"]');
+    const subjectEl = form.querySelector<HTMLInputElement>('input[name="subject"]');
+    const breakingEl = form.querySelector<HTMLInputElement>('input[name="breaking"]');
+    const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
+    const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+    if (typeEl === null || scopeEl === null || subjectEl === null || breakingEl === null || inputPanel === null || submitRow === null) return;
+    const TYPE_HELP: Record<string, string> = {
+      feat: 'new user-facing feature',
+      fix: 'bug fix',
+      docs: 'documentation only',
+      style: 'formatting with no logic change',
+      refactor: 'code restructuring with no behavior change',
+      perf: 'performance improvement',
+      test: 'adding or fixing tests',
+      chore: 'maintenance with no production change'
+    };
+    const live = document.createElement('div');
+    live.setAttribute('data-cc-live', '');
+    live.setAttribute('aria-live', 'polite');
+    const label = document.createElement('p');
+    label.setAttribute('data-cc-label', '');
+    label.textContent = 'Live header preview';
+    const preview = document.createElement('p');
+    preview.setAttribute('data-cc-preview', '');
+    const code = document.createElement('code');
+    code.setAttribute('data-cc-header', '');
+    preview.appendChild(code);
+    const meta = document.createElement('p');
+    meta.setAttribute('data-cc-meta', '');
+    live.appendChild(label);
+    live.appendChild(preview);
+    live.appendChild(meta);
+    inputPanel.insertBefore(live, submitRow);
+    const update = (): void => {
+      const typeValue: string = typeEl.value || 'feat';
+      const scopeValue: string = (scopeEl.value || '').trim();
+      const subjectValue: string = (subjectEl.value || '').trim();
+      const isBreaking: boolean = breakingEl.checked;
+      const help: string = TYPE_HELP[typeValue] ?? '';
+      const subjectLen: number = Array.from(subjectEl.value || '').length;
+      const scopeLen: number = Array.from(scopeEl.value || '').length;
+      const subjectCount: string = 'subject ' + String(subjectLen) + ' of 120';
+      const scopeCount: string = 'scope ' + String(scopeLen) + ' of 40';
+      if (subjectValue === '') {
+        code.textContent = 'Type a short summary above to preview the header.';
+        live.setAttribute('data-cc-state', 'empty');
+        meta.textContent = typeValue + (help !== '' ? ' · ' + help : '') + ' · ' + subjectCount + ' · ' + scopeCount;
+        return;
+      }
+      const head: string = typeValue + (scopeValue !== '' ? '(' + scopeValue + ')' : '') + (isBreaking ? '!' : '') + ': ' + subjectValue;
+      code.textContent = head;
+      const headLen: number = Array.from(head).length;
+      const parts: string[] = [];
+      parts.push(typeValue + (scopeValue !== '' ? '(' + scopeValue + ')' : '') + (isBreaking ? '!' : ''));
+      if (help !== '') parts.push(help);
+      parts.push(subjectCount);
+      parts.push(scopeCount);
+      parts.push('header ' + String(headLen) + ' chars');
+      if (isBreaking) parts.push('! marks a breaking change');
+      meta.textContent = parts.join(' · ');
+      if (isBreaking) {
+        live.setAttribute('data-cc-state', 'breaking');
+      } else {
+        live.setAttribute('data-cc-state', 'ready');
+      }
+    };
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+    form.addEventListener('submit', () => window.setTimeout(update, 0));
+    update();
+  })();
+</script>
+<style>
+  .cc-frame {
+    display: contents;
+  }
+  .cc-frame :global([data-cc-live]) {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    overflow-wrap: anywhere;
+  }
+  .cc-frame :global([data-cc-live][data-cc-state='breaking']) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+  .cc-frame :global([data-cc-label]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  .cc-frame :global([data-cc-preview]) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    min-inline-size: 0;
+  }
+  .cc-frame :global([data-cc-header]) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .cc-frame :global([data-cc-meta]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .cc-frame :global([data-cc-live][data-cc-state='breaking'] [data-cc-meta]) {
+    color: var(--ink);
+  }
+</style>

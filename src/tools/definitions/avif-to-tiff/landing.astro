@@ -15,16 +15,16 @@ const { marketing, slug } = Astro.props;
 const settingChoices = [
   {
     situation: 'Handing the image to a print vendor or an archive',
-    advice: 'Convert with both size fields blank for the full display size in one lossless page. Keep the AVIF alongside it, since the TIFF cannot restore detail the AVIF encoding already dropped.',
+    advice: 'Convert with both size fields blank for the full display size in one lossless Zip page. Transparency stays intact and tones map to 8-bit sRGB. Expect a much larger file than the AVIF, and keep the AVIF alongside it, since the TIFF cannot restore detail the AVIF encoding already dropped.',
   },
   {
     situation: 'An upload form caps the file or rejects AVIF',
-    advice: 'Type smaller Width and Height bounds to fit the export down before converting. Typed bounds scale proportionally without cropping the frame.',
+    advice: 'Type smaller Width and Height bounds to fit the export down before converting. Typed bounds scale proportionally without cropping the frame, but a TIFF still runs large, so a lossy copy often fits limits better.',
     next: { label: 'Convert AVIF to JPG instead', href: '/image-tools/avif-to-jpg/' },
   },
   {
-    situation: 'Keeping a small web copy next to the archive master',
-    advice: 'Store the TIFF as the master and hold a compressed copy for pages that need fast loads. The web copy stays small while the archive keeps full data.',
+    situation: 'Keeping a small web copy next to the print-ready copy',
+    advice: 'Keep the AVIF for pages that need fast loads and store the TIFF only for print or archive. The web copy stays small while the print copy carries the same pixels losslessly without adding detail.',
     next: { label: 'Save a small AVIF for the web', href: '/image-tools/png-to-avif/' },
   },
 ];
@@ -33,14 +33,14 @@ const settingChoices = [
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="avif-to-tiff-example">
     <h2 id="avif-to-tiff-example" tabindex="-1">Example: a web AVIF headed for a print vendor</h2>
-    <p>A designer exports a logo graphic as an AVIF for a fast page, then learns the print vendor only takes TIFF. The AVIF goes through this tool with both size fields left blank, and the download is a single losslessly compressed TIFF page at the same display size.</p>
-    <p>See-through areas around the artwork stay transparent, so the logo drops onto the vendor layout without a white box. Vivid color can shift slightly on the way through, so the designer compares the TIFF against the AVIF before approving the proof.</p>
+    <p>A designer exports a logo graphic as an AVIF for a fast page, then learns the print vendor only takes TIFF. The AVIF goes through this tool with both size fields left blank, and the download is a single losslessly compressed TIFF page at the same display size. The file usually grows much larger than the AVIF because lossless TIFF trades compact delivery for print-ready pixels.</p>
+    <p>See-through areas around the artwork stay transparent, so the logo drops onto the vendor layout without a white box. Vivid color can shift slightly when highlights map into 8-bit sRGB, and embedded details are stripped, so the designer compares the TIFF against the AVIF before approving the proof.</p>
   </section>
 
   <ToolGuideOptions
     id="avif-to-tiff-decisions"
     title="How should the AVIF become a TIFF?"
-    intro="Convert once for print or archiving; keep the AVIF for web use."
+    intro="TIFF is a lossless print intermediate: larger, widely readable, and exact to the AVIF decode. Keep the AVIF for web use."
     options={settingChoices}
   />
 </ToolLandingGuide>

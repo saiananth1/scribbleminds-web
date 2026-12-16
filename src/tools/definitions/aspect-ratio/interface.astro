@@ -1,0 +1,250 @@
+<div class="aspect-frame">
+  <slot />
+</div>
+
+<style>
+  .aspect-frame {
+    display: contents;
+  }
+
+  .aspect-frame :global(.aspect-presets) {
+    display: grid;
+    gap: 8px;
+    margin-block: 4px 0;
+    min-inline-size: 0;
+  }
+
+  .aspect-frame :global(.aspect-presets-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .aspect-frame :global(.aspect-preset-buttons) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  .aspect-frame :global(.aspect-preset) {
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+  }
+
+  .aspect-frame :global(.aspect-preset:hover) {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary-pressed);
+  }
+
+  .aspect-frame :global(.aspect-preset:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .aspect-frame :global(.aspect-figure) {
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+    margin: 4px 0 0;
+    padding: 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .aspect-frame :global(.aspect-stage) {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    min-block-size: 120px;
+    padding: 8px;
+    background: var(--canvas);
+    border: 1px dashed var(--line-strong);
+    overflow: hidden;
+  }
+
+  .aspect-frame :global(.aspect-box) {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--primary-tint);
+    border: 2px solid var(--primary);
+    max-inline-size: 100%;
+  }
+
+  .aspect-frame :global(.aspect-box-label) {
+    padding: 2px 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-pressed);
+    background: color-mix(in srgb, var(--canvas) 82%, transparent);
+    border-radius: 999px;
+    white-space: nowrap;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .aspect-frame :global(.aspect-caption) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+  }
+
+  @media (max-width: 479px) {
+    .aspect-frame :global(.aspect-preset) {
+      flex: 1 1 auto;
+      text-align: center;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const PRESETS = [
+      { label: 'Full HD 1920×1080', w: 1920, h: 1080 },
+      { label: '4K 3840×2160', w: 3840, h: 2160 },
+      { label: 'Laptop 1366×768', w: 1366, h: 768 },
+      { label: 'Photo 1200×800', w: 1200, h: 800 },
+      { label: 'Square 1080×1080', w: 1080, h: 1080 },
+      { label: 'Portrait 1080×1920', w: 1080, h: 1920 },
+    ];
+
+    const gcd = (a: number, b: number) => {
+      let x = Math.abs(Math.trunc(a));
+      let y = Math.abs(Math.trunc(b));
+      while (y !== 0) {
+        const t = x % y;
+        x = y;
+        y = t;
+      }
+      return x || 1;
+    };
+
+    const fmtInt = (n: number) => n.toLocaleString('en-US');
+
+    const toSide = (el: HTMLInputElement, fallback: number) => {
+      const raw = el.value === '' ? 0 : Number(el.value);
+      const v = Number.isFinite(raw) ? raw : fallback;
+      return Math.max(1, Math.round(v));
+    };
+
+    const init = (form: HTMLFormElement) => {
+      if (form.dataset.aspectEnhanced === 'true') return;
+      const wInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+      const hInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+      const fields = form.querySelector('.wb-fields');
+      if (!wInput || !hInput || !fields) return;
+      form.dataset.aspectEnhanced = 'true';
+
+      const group = document.createElement('div');
+      group.className = 'aspect-presets';
+      const groupLabel = document.createElement('p');
+      groupLabel.className = 'aspect-presets-label';
+      groupLabel.textContent = 'Try a common frame';
+      const btnWrap = document.createElement('div');
+      btnWrap.className = 'aspect-preset-buttons';
+      btnWrap.setAttribute('role', 'group');
+      btnWrap.setAttribute('aria-label', 'Common frame sizes');
+      PRESETS.forEach((p) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'aspect-preset';
+        b.textContent = p.label;
+        b.setAttribute('aria-label', `Set width ${p.w} by height ${p.h} pixels`);
+        b.addEventListener('click', () => {
+          wInput.value = String(p.w);
+          hInput.value = String(p.h);
+          wInput.dispatchEvent(new Event('input', { bubbles: true }));
+          hInput.dispatchEvent(new Event('input', { bubbles: true }));
+          update();
+          if (form.dataset.wbStage !== 'workspace' && typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          }
+        });
+        btnWrap.append(b);
+      });
+      group.append(groupLabel, btnWrap);
+      fields.after(group);
+
+      const figure = document.createElement('figure');
+      figure.className = 'aspect-figure';
+      const stage = document.createElement('div');
+      stage.className = 'aspect-stage';
+      const box = document.createElement('div');
+      box.className = 'aspect-box';
+      box.setAttribute('aria-hidden', 'true');
+      const boxLabel = document.createElement('span');
+      boxLabel.className = 'aspect-box-label';
+      box.append(boxLabel);
+      stage.append(box);
+      const cap = document.createElement('figcaption');
+      cap.className = 'aspect-caption';
+      figure.append(stage, cap);
+      group.after(figure);
+
+      const update = () => {
+        const w = toSide(wInput, 1920);
+        const h = toSide(hInput, 1080);
+        const d = gcd(w, h);
+        const rw = w / d;
+        const rh = h / d;
+        const dec = (w / h).toFixed(4);
+        const mp = ((w * h) / 1e6).toFixed(2);
+        const scale = Math.min(232 / w, 148 / h);
+        const dw = Math.max(10, Math.round(w * scale));
+        const dh = Math.max(10, Math.round(h * scale));
+        box.style.width = `${dw}px`;
+        box.style.height = `${dh}px`;
+        boxLabel.textContent = `${rw}:${rh}`;
+        cap.textContent = `${fmtInt(w)} × ${fmtInt(h)} · Simplified ${rw}:${rh} · ${dec} · ${mp} MP · preview proportions only`;
+        figure.setAttribute('aria-label', `Shape preview for ${w} by ${h} pixels, simplified ratio ${rw} to ${rh}`);
+      };
+
+      wInput.addEventListener('input', update);
+      hInput.addEventListener('input', update);
+      form.addEventListener('reset', () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+      if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = () => {
+      document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]').forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+          if (cfg.slug === 'aspect-ratio') init(form);
+        } catch {
+          /* keep the stock workflow usable when config parsing fails */
+        }
+      });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

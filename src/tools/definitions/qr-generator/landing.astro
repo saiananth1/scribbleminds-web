@@ -12,36 +12,36 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const qrChoices = [
   {
-    situation: 'You want guests on Wi-Fi without dictating a password',
-    advice: 'Build a WIFI: payload with network name, security type, and hidden flag instead of encoding the password as plain text.',
-    next: { label: 'Share logins with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
+    situation: 'You want guests to join a wireless router automatically',
+    advice: 'Avoid building raw WIFI strings by hand—use the dedicated form that escapes punctuation and sets the hidden-network flag.',
+    next: { label: 'Build a Wi-Fi payload with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
   },
   {
-    situation: 'You want a scannable contact card',
-    advice: 'Assemble a vCard 3.0 payload with FN, ORG, TEL, and EMAIL lines, where blank fields drop out automatically.',
-    next: { label: 'Build contact codes with Contact QR Code', href: '/utilities-tools/vcard-qr/' },
+    situation: 'You want phones to save a contact card on scan',
+    advice: 'Use structured vCard 3.0 lines instead of plain text so mobile cameras prompt to save name, phone, email, and organization.',
+    next: { label: 'Format a vCard with Contact QR Code', href: '/utilities-tools/vcard-qr/' },
   },
   {
-    situation: 'You need to check what a printed code contains',
-    advice: 'Scan the printed SVG first to confirm the payload before reprinting; the .txt download preserves the exact encoded string for comparison.',
-    next: { label: 'Decode printed codes with QR Scanner', href: '/utilities-tools/qr-scanner/' },
+    situation: 'You want to verify a generated QR code before printing',
+    advice: 'Open qr-code.txt to check the exact encoded string, or scan the downloaded graphic on screen before sending it to print.',
+    next: { label: 'Verify the QR payload with QR Scanner', href: '/utilities-tools/qr-scanner/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="qr-generator-menu-example">
-    <h2 id="qr-generator-menu-example" tabindex="-1">Example: a café menu link becomes a 29×29 code</h2>
-    <p>Pasting <code>https://www.costa-cafe.pt/menu</code> (30 UTF-8 bytes) reports <code>Generated QR (29×29, version 3)</code> with a payload preview of the first 120 characters. Download <code>qr-code.svg</code> for the window sticker and keep <code>qr-code.txt</code> so you can reprint the identical link later.</p>
-    <p>Every payload shares one ceiling: 180 UTF-8 bytes at ECC medium across versions 1 to 9. Accented letters and emoji consume several bytes each, longer text steps the symbol up a version, and empty input is refused with a message asking for text or a URL.</p>
+  <section class="guide-tip" aria-labelledby="qr-size-and-byte-limits">
+    <h2 id="qr-size-and-byte-limits" tabindex="-1">How text length changes QR version and SVG dimensions</h2>
+    <p>As your trimmed UTF-8 byte count grows, the encoder steps up from Version 1 (<strong>21 × 21</strong> modules, <strong>232 × 232 px</strong> SVG, up to 14 bytes) through Version 9 (<strong>53 × 53</strong> modules, <strong>488 × 488 px</strong> SVG, up to 180 bytes). For example, <code>hello@example.org</code> (17 bytes) builds Version 2 (<strong>25 × 25</strong> modules, <strong>264 × 264 px</strong>), while <code>https://example.org/docs/guide?v=1</code> (34 bytes) builds Version 3 (<strong>29 × 29</strong> modules, <strong>296 × 296 px</strong>).</p>
+    <p>Inputs longer than <strong>180 UTF-8 bytes</strong> stop with a length error rather than truncating your URL; shorten query parameters or omit UTM tags if needed. Output is vector SVG markup (<strong>Copy output</strong> or <code>qr-code.svg</code>) plus <code>qr-code.txt</code>—no PNG raster file or custom color picker is built in.</p>
   </section>
 
   <ToolGuideOptions
-    id="qr-generator-choices"
-    title="Which QR tool fits the job?"
-    intro="Use QR Generator for plain text and links; switch when the payload is a network login or a contact card."
-    options={settingChoices}
+    id="qr-format-decisions"
+    title="Pick the right QR code type or verify the scan"
+    intro="Use QR Generator for URLs and short text, or switch when you need structured Wi-Fi credentials, vCard contacts, or verification."
+    options={qrChoices}
   />
 </ToolLandingGuide>

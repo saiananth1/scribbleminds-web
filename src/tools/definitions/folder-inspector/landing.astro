@@ -12,36 +12,36 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const cleanupChecks = [
+const followUpChecks = [
   {
-    situation: 'Need the heaviest individual files, not folder totals',
-    advice: 'Folder Overview aggregates by folder path and extension. To rank single files largest-first with percentage shares, measure the same set there.',
-    next: { label: 'Rank files with File Size Analyzer', href: '/files-tools/file-size-analyzer/' },
+    situation: 'Need every individual file ranked instead of folder totals',
+    advice: 'Folder Overview names only the single largest file in its summary. Switch to per-file ranking to see every file sorted by size and percentage share.',
+    next: { label: 'Rank files in File Size Analyzer', href: '/files-tools/file-size-analyzer/' },
   },
   {
-    situation: 'Repeated copies are inflating a folder total',
-    advice: 'Equal names in different folders may be byte-identical. Hash the set to confirm duplicates before deleting anything yourself.',
-    next: { label: 'Find duplicates with Duplicate File Finder', href: '/files-tools/duplicate-files/' },
+    situation: 'Suspect identical exports sit in multiple folders',
+    advice: 'Count summaries do not compare contents. Hash your selected files to find exact byte-identical duplicates.',
+    next: { label: 'Check copies in Duplicate File Finder', href: '/files-tools/duplicate-files/' },
   },
   {
-    situation: 'Ready to package the counted set for sending',
-    advice: 'Once you know which folders matter, bundle the files into one stored archive without altering the originals.',
-    next: { label: 'Bundle files with ZIP Extractor', href: '/files-tools/zip-tool/' },
+    situation: 'Extension count shows an unexpected or disguised format',
+    advice: 'Verify the actual file header bytes rather than relying on the filename extension.',
+    next: { label: 'Inspect headers with File Type Detector', href: '/files-tools/file-type-detector/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="folder-count-example">
-    <h2 id="folder-count-example" tabindex="-1">Example: seven files across four folders plus readme</h2>
-    <p>Counting <code>docs/guide.txt</code> (1,200 B), <code>docs/notes.md</code> (300 B), <code>photos/family.png</code> (2,000 B), <code>photos/holiday.jpg</code> (5,000 B), <code>readme.txt</code> (200 B), <code>src/app.ts</code> (800 B), and <code>src/deep/util.ts</code> (400 B) under <code>project-tree</code> reports <code>7 file(s) · 9.7 KB total · largest holiday.jpg (4.9 KB).</code></p>
-    <p>Folder rows rank <code>project-tree/photos</code> (2 files, 6.8 KB) first, then <code>docs</code>, <code>src</code>, <code>src/deep</code>, and <code>project-tree</code> itself, followed by an extension breakdown led by <code>*.jpg</code> (4.9 KB). Files picked without folder paths collapse into one <code>(root / no folder path)</code> row with a tip to drop a folder instead; picking again replaces the set, and the table offers no downloads or delete buttons.</p>
+  <section class="guide-tip" aria-labelledby="folder-vs-root-example">
+    <h2 id="folder-vs-root-example" tabindex="-1">Example: reading folder rows and the extension breakdown</h2>
+    <p>When relative folder paths are present across a 7-file tree, the summary reads <code>7 file(s) · 9.7 KB total · largest holiday.jpg (4.9 KB).</code> Folder rows rank <code>project-tree/photos</code> (<code>2</code> files, <code>6.8 KB</code>) above <code>project-tree/docs</code> (<code>2</code> files, <code>1.5 KB</code>), followed below <code>— Extension breakdown —</code> by <code>*.jpg</code> at <code>4.9 KB</code> and <code>*.png</code> at <code>2.0 KB</code>.</p>
+    <p>When files selected via <strong>Choose files</strong> carry no folder path, every file groups under <code>(root / no folder path)</code> and the summary prints a tip noting folder paths. This overview is read-only and replaces the active selection each time you choose files.</p>
   </section>
 
   <ToolGuideOptions
-    id="choose-folder-workflow"
-    title="Choosing the right file check after counting"
-    intro="Stay with folder totals, switch to flat file ranking, or confirm duplicates before cleaning up."
-    options={cleanupChecks}
+    id="folder-follow-up-tools"
+    title="When to switch from Folder Overview to per-file checks"
+    intro="Use folder counts as a map, then inspect individual files, duplicate hashes, or file headers."
+    options={followUpChecks}
   />
 </ToolLandingGuide>

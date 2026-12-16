@@ -5,49 +5,49 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
   en: {
     seo: {
       title: 'Image Viewer — Zoom, Rotate & Compare Photos',
-      description: 'Open one or more pictures to zoom, rotate, and flip the preview while stepping through thumbnails. Viewing never alters the files.',
+      description: 'Open multiple pictures with a thumbnail strip, step through with arrow keys, zoom from 0.2× to 6×, and rotate or flip the view without editing files.',
     },
     marketing: {
-      subtitle: 'Load pictures, step through thumbnails with Prev and Next, and zoom, rotate, or flip the preview.',
-      howToHeading: 'Inspect pictures in the viewer',
+      subtitle: 'Open one or many pictures, switch shots via thumbnails or arrow keys, and zoom, rotate, or flip the preview.',
+      howToHeading: 'Inspect and switch between images',
       howToSteps: [
-        'Choose one or more pictures or drop them into the viewer.',
-        'Select a thumbnail or use Prev and Next to switch images.',
-        'Use Zoom +, Zoom −, Rotate 90°, or the flip buttons to inspect the preview.',
+        'Select Choose images or drop one or more image files into the viewer.',
+        'Pick a thumbnail or press ← Previous and Next → (or arrow keys) to switch pictures.',
+        'Use Zoom −, Zoom +, Rotate 90°, Flip horizontal, or Flip vertical to examine details.',
       ],
       features: [
         {
-          icon: 'eye',
-          title: 'Zoom from 0.2× to 6×',
-          body: 'Zoom + multiplies by 1.25 up to 6, and clicking the preview toggles between zoom 2 and 1.',
+          icon: 'search',
+          title: '0.2× to 6× stepped zoom',
+          body: 'Zoom + and Zoom − scale in 1.25× steps, and clicking the preview image toggles immediately between 1× and 2×.',
         },
         {
           icon: 'rotate',
-          title: 'Rotate and flip compose',
-          body: 'Rotate 90° steps through four angles while Flip horizontal and Flip vertical negate one scale axis each.',
+          title: 'Live rotation and axis flips',
+          body: 'Turn sideways photos in 90° steps or mirror horizontally and vertically via temporary CSS view transforms.',
         },
         {
           icon: 'grid',
-          title: 'Every switch resets the view',
-          body: 'Thumbnails, Prev, Next, and arrow keys each show a fresh 1× unrotated preview of the next picture.',
+          title: 'Wrapping thumbnail gallery',
+          body: 'Thumbnails and Left/Right arrow keys wrap around both ends and reset zoom and orientation on every switch.',
         },
       ],
       faqsHeading: 'Image Viewer questions',
       faqs: [
         {
-          question: 'Does the viewer change or save my files?',
-          answer: 'No. Zoom, rotation, and flips only rewrite the preview transform, and switching pictures resets the view. Use an editing tool to save a permanent change.',
+          question: 'Why does zoom or rotation reset when I move to another image?',
+          answer: 'Switching via thumbnails, ← Previous, Next →, or arrow keys resets zoom to 1×, rotation to 0°, and flips to normal so each image opens level.',
         },
         {
-          question: 'What happens with a non-image file?',
-          answer: 'A text file selection shows a no-images status with no counter or navigation buttons. Loading a real picture afterward restores the status, counter, and thumbnails.',
+          question: 'Does rotating or flipping in Image Viewer export a new file?',
+          answer: 'No. Controls apply CSS transforms to the preview only, and there is no Download button. Use Rotate Image or Flip Image to save rotated pixel files.',
         },
         {
-          question: 'How do I move through many pictures quickly?',
-          answer: 'Click any thumbnail to jump straight to it, or focus the controls and use the left and right arrow keys. Prev and Next wrap around at both ends.',
+          question: 'Which image formats can the viewer open?',
+          answer: 'Any image type your browser decodes natively—such as JPG, PNG, WebP, GIF, SVG, or AVIF. Non-image selections show a status message and keep the stage hidden.',
         },
       ],
-      relatedSlugs: ['image-compare', 'flip-image', 'rotate-image'],
+      relatedSlugs: ['image-compare', 'image-dimensions', 'image-filters'],
     },
   },
 };

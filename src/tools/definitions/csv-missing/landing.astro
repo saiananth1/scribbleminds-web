@@ -12,61 +12,61 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const gapChoices = [
+const missingFollowUps = [
   {
-    situation: 'One column far emptier than the rest',
-    advice: 'Start with the highest Missing % column. A 50.0% column with two gaps outranks a 5.0% column with ten, because the percentage already adjusts for column length.',
-  },
-  {
-    situation: 'Placeholders used instead of blanks',
-    advice: 'N/A, null, and dashes count as filled, so a column full of them reports 0.0% missing. Replace sentinels with blanks and run the count again when they mean unknown.',
-    next: { label: 'Profile types and distincts in CSV Analyzer', href: '/data-tools/csv-analyzer/' },
-  },
-  {
-    situation: 'Gaps clustered at row ends',
-    advice: 'Short rows may genuinely lack trailing values, or the file may be ragged. Confirm row widths first so missing end cells land in the right column.',
+    situation: 'Short rows might be shifting gaps into adjacent columns',
+    advice: 'Missing trailing cells count as Empty under the rightmost columns. Confirm every row matches the header width before trusting per-column gaps.',
     next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+  {
+    situation: 'Need numeric averages and distinct counts alongside gaps',
+    advice: 'Run the full column profiler to inspect data types, distinct values, min, max, mean, and median per column.',
+    next: { label: 'View full column stats in CSV Analyzer', href: '/data-tools/csv-analyzer/' },
+  },
+  {
+    situation: 'Columns contain N/A or null placeholders instead of blanks',
+    advice: 'Because text sentinels count as Filled here, search for those strings across rows to review or clean them separately.',
+    next: { label: 'Filter placeholder rows in CSV Sort Filter', href: '/data-tools/csv-sort-filter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="missing-guide guide-tip" aria-labelledby="missing-example">
-    <h2 id="missing-example" tabindex="-1">Example: one missing email and one missing phone</h2>
-    <p>Every column is tallied separately with Empty, Filled, and Missing % to one decimal. Blank cells, quoted empty strings, and whitespace-only cells all count as empty; labels like N/A count as filled.</p>
-    <div class="missing-example">
-      <p class="missing-example-label">Pasted input</p>
-      <pre><code>name,email,phone
-Alice,alice@example.org,555-0100
-Bob,,N/A
-"Reyes, Amelia",amelia@example.org,</code></pre>
-      <p class="missing-example-label">Gap summary</p>
-      <pre><code>2 empty cell(s) across 3 row(s).
-email: Empty 1 · Filled 2 · 33.3%
-phone: Empty 1 · Filled 2 · 33.3%
-name: Empty 0 · Filled 3 · 0.0%</code></pre>
+  <section class="cm-guide guide-tip" aria-labelledby="missing-audit-example">
+    <h2 id="missing-audit-example" tabindex="-1">What counts as an empty cell</h2>
+    <p>Empty fields (<code>,,</code>), quoted empty strings (<code>""</code>), cells containing only spaces (<code>"   "</code>), and missing trailing positions on short rows all count as Empty. Placeholders like <code>N/A</code> count as Filled.</p>
+    <div class="cm-example">
+      <p class="cm-example-label">Pasted input</p>
+      <pre><code>name,email,phone,note
+"Reyes, Amelia",hello@example.org,,ready
+Kenji Sato,,N/A,"   "
+Nora Lind,nora@example.org,</code></pre>
+      <p class="cm-example-label">Missing table (5 empty cell(s) across 3 row(s).)</p>
+      <pre><code>name  · Empty 0 · Filled 3 · Missing % 0.0%
+email · Empty 1 · Filled 2 · Missing % 33.3%
+phone · Empty 2 · Filled 1 · Missing % 66.7%
+note  · Empty 2 · Filled 1 · Missing % 66.7%</code></pre>
     </div>
-    <p>Bob has no email and the third row has no phone, while the N/A phone counts as filled rather than missing. The quoted comma in “Reyes, Amelia” stays in one cell and never shifts the counts. The result is a read-only table with no copy or download control: note the worst column, then fill defaults in your spreadsheet.</p>
+    <p>Row 3 stops after the second comma, so both <code>phone</code> and <code>note</code> record an empty cell there while <code>N/A</code> on row 2 counts as Filled. Completely blank lines drop before counting, and the output is a summary table with no CSV export.</p>
   </section>
-
   <ToolGuideOptions
-    id="missing-gap-choice"
-    title="Which gap should you fix first?"
-    intro="Sort your effort by the Missing % column, then check what the blanks actually mean."
-    options={gapChoices}
+    id="handle-missing-values"
+    title="What to do after finding missing CSV cells"
+    intro="Verify whether missing counts reflect true gaps, ragged rows, or text placeholders."
+    options={missingFollowUps}
   />
 </ToolLandingGuide>
 
 <style>
-  .missing-example {
+  .cm-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .missing-example-label { font-weight: 600; }
-  .missing-example pre {
+  .cm-example-label { font-weight: 600; }
+  .cm-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -75,7 +75,7 @@ name: Empty 0 · Filled 3 · 0.0%</code></pre>
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .missing-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .missing-example-label { grid-row: 1; }
+    .cm-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cm-example-label { grid-row: 1; }
   }
 </style>

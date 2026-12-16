@@ -2,42 +2,51 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose 1 to 10 supported files within 16 MB each and 32 MB combined.",
-  "Select Resize method and enter Width (px), Height (px), or Scale (%).",
-  "Select Bulk resize images, check each output size, and save every PNG.",
-];
-const methodChoices = [
+const { marketing, slug } = Astro.props;
+
+const batchResizeChoices = [
   {
-    situation: 'Mixed landscape and portrait photos',
-    advice: 'Choose Fit within dimensions and enter both sides as upper bounds. A 240 × 120 landscape becomes 60 × 30 and an 80 × 160 portrait becomes 30 × 60 inside the same 60 × 60 box.',
+    situation: 'Preview a single resize or pick one-off dimensions',
+    advice: 'Bulk resize applies one rule to 1–10 images without an interactive single-image preview. Switch to Resize Image when you want a preview alongside the width and height controls.',
+    next: { label: 'Preview one resize in Resize Image', href: '/image-tools/resize-image/' },
   },
   {
-    situation: 'Identical icons or grid tiles',
-    advice: 'Choose Exact dimensions only when every file must share pixel size. Exact 60 × 60 stretches both shapes above to 60 × 60, so never use it for mixed aspect ratios.',
+    situation: 'Need smaller JPG or WebP files instead of PNGs',
+    advice: 'Bulk resize always exports lossless 8-bit sRGB PNGs, which can be heavier than JPGs for camera photos. Compress the resized outputs into JPG or WebP afterward.',
+    next: { label: 'Shrink up to 20 images in Batch Compress', href: '/image-tools/batch-compress/' },
   },
   {
-    situation: 'Proportional shrink for the whole set',
-    advice: 'Choose Percentage of original and enter Scale (%), such as 50% to halve every side. When one picture needs its own preview and dimensions, resize it alone first.',
-    next: { label: 'Resize a single image precisely', href: '/image-tools/resize-image/' },
+    situation: 'Have 11 to 20 files to convert into one ZIP',
+    advice: 'Bulk resize caps at 10 inputs and lists individual PNG downloads up to 48 MiB total. Use Batch Convert or Batch Compress when you need one ZIP for up to 20 files.',
+    next: { label: 'Convert up to 20 files in Batch Convert', href: '/image-tools/batch-convert/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="batch-fit-60-box">
-    <h2 id="batch-fit-60-box" tabindex="-1">Example: three mixed photos at Fit 60 × 60</h2>
-    <p>Selecting a 240 × 120 landscape, an 80 × 160 portrait, and a 120 × 120 square with <strong>Resize method</strong> Fit and both sides at 60 downloads three PNGs: <strong>wide-landscape-resize.png</strong> at 60 × 30, <strong>tall-portrait-resize.png</strong> at 30 × 60, and <strong>square-alpha-resize.png</strong> at 60 × 60 with transparency kept.</p>
-    <p>Blank Fit dimensions abort the whole run with “Check the image settings and try again.”, while a broken.png beside a valid file warns by name and still finishes the good one. Each output gets its own Download image link — there is no ZIP step.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section slot="overview" class="landing-overview" aria-labelledby="bulk-resize-overview">
+    <h2 id="bulk-resize-overview" tabindex="-1">One shared sizing rule for up to 10 images</h2>
+    <p class="sub-lead">{marketing.subtitle}</p>
   </section>
+
+  <section class="guide-tip" aria-labelledby="bulk-resize-example">
+    <h2 id="bulk-resize-example" tabindex="-1">Example: Fit 60 × 60 px vs. Exact 60 × 60 px across mixed shapes</h2>
+    <p>Upload a <strong>240 × 120</strong> landscape, an <strong>80 × 160</strong> portrait, and a transparent <strong>120 × 120</strong> square together. Under <strong>Fit within dimensions</strong> with <strong>Width (px)</strong> and <strong>Height (px)</strong> set to <strong>60</strong>, the batch outputs three separate transparent PNGs at <strong>60 × 30</strong>, <strong>30 × 60</strong>, and <strong>60 × 60</strong> without cropping or distortion. Switching to <strong>Exact dimensions</strong> forces all three files to <strong>60 × 60</strong>, stretching the landscape and portrait shapes.</p>
+    <p>Batches accept 1 to 10 files up to 16 MiB each, 32 MiB combined input, 4,096 px per side, 12.5 megapixels, and 48 MiB total PNG downloads. If one file fails decoding or exceeds pixel limits, a warning names it while valid files still finish; leaving both Fit or Exact dimensions blank stops the entire run.</p>
+  </section>
+
   <ToolGuideOptions
-    id="fit-exact-or-scale"
-    title="Fit, Exact, or Percentage?"
-    intro="One rule covers the batch, so match it to the most varied file in the set."
-    options={methodChoices}
+    id="bulk-resize-choices"
+    title="Choosing a sizing workflow or post-resize compression"
+    intro="Pick Fit for mixed aspect ratios, or switch tools if you need JPG outputs or more than 10 images."
+    options={batchResizeChoices}
   />
 </ToolLandingGuide>

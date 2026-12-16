@@ -1,0 +1,210 @@
+<div class="qrgen" data-qrgen>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-qrgen]');
+    if (!root || root.dataset.qrgenReady) return;
+    const form = root.querySelector('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      slug = JSON.parse(form.getAttribute('data-workbench-tool') || '{}').slug || '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'qr-generator') return;
+    root.dataset.qrgenReady = 'true';
+
+    const field = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const inputPanel = form.querySelector('.wb-input-panel');
+    const submitRow = form.querySelector('.wb-submit-row');
+    const outputStage = form.querySelector('[data-wb-output]');
+    const metaEl = form.querySelector('[data-wb-meta]');
+    const clearBtn = form.querySelector('[data-wb-clear]');
+    if (!field || !inputPanel || !submitRow || !outputStage) return;
+
+    // Byte ceilings mirror src/tools/suite/qr-code.ts (ECC medium, v1-9).
+    const CAPS = [14, 26, 42, 62, 84, 106, 122, 152, 180];
+    const MAX = 180;
+    const enc = new TextEncoder();
+    const versionFor = (n: number) => {
+      for (let i = 0; i < CAPS.length; i += 1) if (n <= CAPS[i]) return i + 1;
+      return 0;
+    };
+
+    const meter = document.createElement('div');
+    meter.setAttribute('data-qrgen-meter', '');
+    meter.setAttribute('aria-live', 'polite');
+    const count = document.createElement('p');
+    count.setAttribute('data-qrgen-count', '');
+    const ladder = document.createElement('div');
+    ladder.setAttribute('data-qrgen-ladder', '');
+    ladder.setAttribute('aria-hidden', 'true');
+    const segs: HTMLSpanElement[] = [];
+    for (let i = 0; i < 9; i += 1) {
+      const s = document.createElement('span');
+      ladder.append(s);
+      segs.push(s);
+    }
+    const hint = document.createElement('p');
+    hint.setAttribute('data-qrgen-hint', '');
+    meter.append(count, ladder, hint);
+    inputPanel.insertBefore(meter, submitRow);
+
+    const update = () => {
+      // The tool trims before encoding, so predict on the trimmed payload.
+      const payload = (field.value || '').trim();
+      const bytes = enc.encode(payload).length;
+      const chars = [...payload].length;
+      const version = bytes ? versionFor(bytes) : 0;
+      if (bytes) {
+        meter.toggleAttribute('data-over', bytes > MAX);
+      } else {
+        meter.removeAttribute('data-over');
+      }
+      if (!bytes) {
+        count.textContent = 'Budget: 0 / 180 bytes · nothing to encode yet';
+        hint.textContent = 'Paste text or a link above — the meter predicts the symbol version before you run.';
+        segs.forEach((s) => s.removeAttribute('data-on'));
+        return;
+      }
+      if (!version) {
+        count.textContent = `Budget: ${bytes} / 180 bytes · ${bytes - MAX} over — will be refused`;
+        hint.textContent = 'Shorten the text or split it across codes; the tool refuses payloads over 180 bytes.';
+        segs.forEach((s) => s.setAttribute('data-on', 'over'));
+        return;
+      }
+      const size = version * 4 + 17;
+      count.textContent = `Budget: ${bytes} / 180 bytes · version ${version} (${size}×${size}) · ${chars} char${chars === 1 ? '' : 's'}`;
+      segs.forEach((s, i) => {
+        if (i < version) s.setAttribute('data-on', '');
+        else s.removeAttribute('data-on');
+      });
+      const notes = [];
+      if (/^\s*https?:\/\//i.test(payload)) notes.push('Link detected — encoded verbatim, including https://.');
+      if (bytes !== chars) notes.push('Multibyte characters present — emoji and accents cost 2–4 bytes each.');
+      if (version >= 7) notes.push('Dense symbol — print it large and test-scan before publishing.');
+      if (!notes.length) notes.push(`${MAX - bytes} bytes left before the input limit.`);
+      hint.textContent = notes.join(' ');
+    }
+
+    // The workbench renders the SVG as source text; mirror it as a scannable
+    // figure without touching the output, copy button or downloads.
+    const preview = document.createElement('figure');
+    preview.setAttribute('data-qrgen-preview', '');
+    preview.hidden = true;
+    const art = document.createElement('div');
+    art.setAttribute('data-qrgen-art', '');
+    art.setAttribute('role', 'img');
+    art.setAttribute('aria-label', 'Rendered preview of the generated QR code');
+    const cap = document.createElement('figcaption');
+    preview.append(art, cap);
+    outputStage.after(preview);
+
+    const sync = () => {
+      const pre = outputStage.querySelector('pre');
+      const svg = pre ? pre.textContent.trim() : '';
+      if (svg.indexOf('<svg') !== 0) {
+        art.replaceChildren();
+        preview.hidden = true;
+        return;
+      }
+      const image = new Image();
+      image.alt = 'Generated QR code';
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      art.replaceChildren(image);
+      const m = ((metaEl && metaEl.textContent) || '').match(/(\d+)×(\d+), version (\d+)/);
+      cap.textContent = m
+        ? `Scannable preview · ${m[1]}×${m[2]} modules, version ${m[3]} · vector SVG stays sharp at any print size.`
+        : 'Scannable preview · vector SVG stays sharp at any print size.';
+      preview.hidden = false;
+    }
+
+    form.addEventListener('input', update);
+    if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+    new MutationObserver(sync).observe(outputStage, { childList: true });
+    update();
+    sync();
+  })();
+</script>
+<style>
+  .qrgen {
+    display: contents;
+  }
+  .qrgen :global([data-qrgen-meter]) {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .qrgen :global([data-qrgen-meter] p) {
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .qrgen :global([data-qrgen-count]) {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .qrgen :global([data-qrgen-meter][data-over] [data-qrgen-count]) {
+    color: var(--error);
+    font-weight: 650;
+  }
+  .qrgen :global([data-qrgen-ladder]) {
+    display: flex;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .qrgen :global([data-qrgen-ladder] span) {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    block-size: 8px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .qrgen :global([data-qrgen-ladder] span[data-on]) {
+    background: var(--primary);
+  }
+  .qrgen :global([data-qrgen-ladder] span[data-on='over']) {
+    background: var(--error);
+  }
+  .qrgen :global([data-qrgen-hint]) {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .qrgen :global([data-qrgen-preview]) {
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+    min-inline-size: 0;
+  }
+  .qrgen :global([data-qrgen-preview][hidden]) {
+    display: none;
+  }
+  .qrgen :global([data-qrgen-art]) {
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    padding: 12px;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .qrgen :global([data-qrgen-art] img) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    max-inline-size: 260px;
+  }
+  .qrgen :global([data-qrgen-preview] figcaption) {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    text-align: center;
+    max-inline-size: 60ch;
+  }
+</style>

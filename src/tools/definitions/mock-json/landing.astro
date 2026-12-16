@@ -12,31 +12,29 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const shapeChoices = [
+const mockJsonChoices = [
   {
-    situation: 'Needing CSV, SQL, or TypeScript instead of JSON',
-    advice: 'This tool only emits a fixed JSON array with no seed or download. Rebuild the same idea with a seed and format picker when another serialization is required.',
-    next: { label: 'Generate seeded rows in four formats', href: '/data-tools/mock-data-generator/' },
+    situation: 'Need seeded names, cities, or 201–500 rows',
+    advice: 'Switch to the seeded generator when you want realistic user names, up to 500 rows, or downloadable mock-data.json and CSV files.',
+    next: { label: 'Generate seeded rows in Mock Data Generator', href: '/data-tools/mock-data-generator/' },
   },
   {
-    situation: 'Validating the array inside an editor or schema',
-    advice: 'Expect the six keys id, name, email, active, score, and created_at in that order on every record. Scores stay within 50–99 and active repeats true, true, false.',
-    next: { label: 'Check JSON syntax with JSON Formatter', href: '/developer-tools/json-formatter/' },
+    situation: 'Convert generated JSON fixtures into CSV',
+    advice: 'Mock JSON Generator offers Copy output with no download button. Paste the copied JSON array into the CSV converter for a spreadsheet table.',
+    next: { label: 'Export arrays with JSON to CSV', href: '/data-tools/json-to-csv/' },
   },
   {
-    situation: 'Generating more than a screenful of records',
-    advice: 'Counts above roughly 70 rows pass the 600-line on-screen preview cut. Copy the full array with Copy output and confirm the Generated N mock record(s). meta line.',
+    situation: 'Generate a JSON Schema from fixture records',
+    advice: 'Paste the copied JSON output into JSON Schema to infer draft 2020-12 schema properties matching integer, boolean, and date string fields.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="mock-json-example">
-    <h2 id="mock-json-example" tabindex="-1">Example: Count 3 run on a single UTC day</h2>
-    <p>Count 3 run on 2026-12-15 produces three records with the meta <code>Generated 3 mock record(s).</code> Every field follows an index formula, so only the dates depend on the run day:</p>
-    <div class="mjson-example">
-      <p class="mjson-label">JSON output (two-space indent)</p>
-      <pre><code>[
+    <h2 id="mock-json-example" tabindex="-1">Example: Count 3 deterministic output (UTC 2026-12-15)</h2>
+    <p>Every field follows a fixed index formula: <code>active</code> repeats <code>true, true, false</code>, <code>score</code> steps through integers 50–99 (50, 87, 74…), and <code>created_at</code> steps back one UTC day per record:</p>
+    <pre class="mjson-code"><code>[
   &#123;
     "id": 1,
     "name": "User 1",
@@ -62,29 +60,20 @@ const shapeChoices = [
     "created_at": "2026-12-13"
   &#125;
 ]</code></pre>
-    </div>
-    <p>The third record flips <code>active</code> to false and scores step 50, 87, 74 per the 50 + ((i × 37) % 50) rule. A rerun tomorrow keeps the same ids, names, and scores but stamps new dates, and the text ends with <code>]</code> and no trailing newline. Count clamps to 1–200 rows.</p>
+    <p>There is no seed or schema setting, and outputs above 600 lines truncate in the on-screen preview, so use <strong>Copy output</strong> when testing up to the 200-record maximum.</p>
   </section>
 
   <ToolGuideOptions
-    id="mock-json-shape-choice"
-    title="When fixed formulas beat a seeded generator"
-    intro="Reach for this tool for stable User fixtures; switch tools when the shape or serialization must change."
-    options={shapeChoices}
+    id="mock-json-next-steps"
+    title="When to switch generators or convert output"
+    intro="Mock JSON Generator fits quick 1–200 record boolean fixtures; use sibling tools for seeded fields or CSV exports."
+    options={mockJsonChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .mjson-example {
-    display: grid;
-    gap: 8px 20px;
-    margin-block: 20px;
-    min-inline-size: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .mjson-label { font-weight: 600; }
-  .mjson-example pre {
-    margin: 0;
+  .mjson-code {
+    margin: 16px 0;
     padding: 16px;
     background: var(--canvas-softer);
     overflow: auto;

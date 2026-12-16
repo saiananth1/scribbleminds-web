@@ -2,42 +2,50 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose a picture up to 16 MB and 4,096 pixels per side.",
-  "Pick Text mode with up to 100 characters or Logo image mode with a second file.",
-  "Set Text placement, Text size (%), and Watermark opacity (%), then select Watermark image.",
-];
-const markChoices = [
+const { marketing, slug } = Astro.props;
+
+const watermarkChoices = [
   {
-    situation: 'Discreet credit line',
-    advice: 'Use Text mode with a short handle, Text placement bottom, and opacity near 60%. Sky pixels stay untouched while letter interiors brighten partway toward white.',
+    situation: 'Subtle photo credit vs. crop-resistant proof',
+    advice: 'Pick Logo image in Bottom right at 15%–20% Logo size (%) and 40%–50% Watermark opacity (%) for discreet attribution. Use Text at Center with 50%–60% opacity when preventing tight edge crops matters.',
   },
   {
-    situation: 'Brand logo on client previews',
-    advice: 'Use Logo image mode with a small square mark at 20% width in the bottom-right corner and 50% opacity. The disc blends with the photo while edges stay crisp.',
+    situation: 'Need bold opaque corner text or left/right alignment',
+    advice: 'Watermark text always centres horizontally along Top, Center, or Bottom. Switch tools when you need bottom-left or bottom-right alignment at full opacity.',
+    next: { label: 'Align solid text to corners in Add Text To Image', href: '/image-tools/add-text-to-image/' },
   },
   {
-    situation: 'Heavy file that must still upload fast',
-    advice: 'Stamp the mark first, then shrink the watermarked PNG. Photos compress far better than flat graphics after export.',
-    next: { label: 'Compress the watermarked PNG', href: '/image-tools/compress-image/' },
+    situation: 'Need a compact JPG or watermarked multi-page PDF',
+    advice: 'Image watermarks export as lossless PNGs, which can be larger than camera JPGs. Convert the PNG afterward for smaller web sharing, or switch to PDF watermarking for documents.',
+    next: { label: 'Convert the PNG to JPG in PNG to JPG', href: '/image-tools/png-to-jpg/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="watermark-harbour-60">
-    <h2 id="watermark-harbour-60" tabindex="-1">Example: “Scribbleminds” at 60% on a 320 × 180 scene</h2>
-    <p>White text at <strong>Text size (%)</strong> 12, <strong>Text placement</strong> bottom, and <strong>Watermark opacity (%)</strong> 60 stamps a 34 px band across rows 139–172 and downloads <strong>harbour-scene-watermark.png</strong> at 320 × 180. A sky pixel at (10, 10) stays (200, 214, 226) while solid letter interiors reach about 167 red.</p>
-    <p>Raising opacity to 100% pushes those interiors to solid white. Logo mode without a logo file is refused with “Check the image settings and try again.”, and the mark merges permanently into the PNG — keep the unmarked original for clean reuse.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section slot="overview" class="landing-overview" aria-labelledby="watermark-overview">
+    <h2 id="watermark-overview" tabindex="-1">Text labels or corner logos at controlled opacity</h2>
+    <p class="sub-lead">{marketing.subtitle}</p>
   </section>
+
+  <section class="guide-tip" aria-labelledby="watermark-opacity-example">
+    <h2 id="watermark-opacity-example" tabindex="-1">Example: 12% text at 60% opacity vs. a 20% corner logo</h2>
+    <p>On a 320 × 180 px landscape photo, default <strong>Text size (%)</strong> of <strong>12</strong> calculates 12% of the shorter 180 px edge (21 px bold text) inside a 7 px (4%) margin. At <strong>60%</strong> opacity over dark pixels of RGB (35, 45, 58), white lettering blends to roughly red channel 167 instead of solid 255. Switching <strong>Watermark type</strong> to <strong>Logo image</strong> with <strong>Logo size (%)</strong> at 20 and 50% opacity stamps a 64 px-wide logo into the chosen corner.</p>
+    <p>Both Source image and Logo image accept JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, and TGA up to 16 MiB each (32 MiB combined, 4,096 px per side, 12.5 megapixels). Animated GIF/WebP inputs export frame 1 only, EXIF metadata is stripped, and the watermarked PNG cannot be detached later.</p>
+  </section>
+
   <ToolGuideOptions
-    id="text-or-logo-mark"
-    title="Text mark or corner logo?"
-    intro="Short text credits quietly; corner logos brand client previews."
-    options={markChoices}
+    id="watermark-placement-choices"
+    title="Choosing watermark mode, opacity, or export format"
+    intro="Match the mark style and export workflow to how the image will be shared."
+    options={watermarkChoices}
   />
 </ToolLandingGuide>

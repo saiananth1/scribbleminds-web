@@ -1,0 +1,507 @@
+<div class="cck" data-cck-root>
+  
+  <slot />
+<section class="tool-interface-prehero cck-helper" aria-labelledby="cck-title">
+    <h2 class="cck-title" id="cck-title">Read the pair before you run</h2>
+    <p class="cck-lead">The two pickers below stay in charge. This preview mirrors their exact values with the same luminance math, so borderline pairs near 4.5:1 or 3:1 are easier to judge before the official table records them.</p>
+    <div class="cck-cols">
+      <div class="cck-block">
+        <h3 class="cck-sub">Live reading sample</h3>
+        <div class="cck-preview" data-cck-preview>
+          <p class="cck-big" data-cck-big>Aa Large heading at 24px+</p>
+          <p class="cck-body" data-cck-body>Body copy at 16px. The quick brown fox jumps over the lazy dog and every letter uses this exact pair.</p>
+          <p class="cck-uirow">
+            <span class="cck-btn" data-cck-btn>Button</span>
+            <span class="cck-ring" data-cck-ring>Focus outline</span>
+          </p>
+        </div>
+        <p class="cck-live" data-cck-live aria-live="polite">Set both colors, then run for the official five-row table.</p>
+        <div class="cck-track" aria-hidden="true">
+          <span class="cck-tick cck-tick-3"></span>
+          <span class="cck-tick cck-tick-45"></span>
+          <span class="cck-tick cck-tick-7"></span>
+          <span class="cck-fill" data-cck-fill></span>
+          <span class="cck-marker" data-cck-marker></span>
+        </div>
+        <div class="cck-scale" aria-hidden="true">
+          <span>1:1</span>
+          <span>3:1</span>
+          <span>4.5:1</span>
+          <span>7:1</span>
+          <span>21:1</span>
+        </div>
+        <div class="cck-hexrow">
+          <div class="cck-hexfield">
+            <label for="cck-fg-text">Foreground hex</label>
+            <input id="cck-fg-text" data-cck-fg-text type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="#111827" />
+          </div>
+          <div class="cck-hexfield">
+            <label for="cck-bg-text">Background hex</label>
+            <input id="cck-bg-text" data-cck-bg-text type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="#ffffff" />
+          </div>
+          <button type="button" class="cck-swap" data-cck-swap>Swap colors</button>
+        </div>
+        <p class="cck-hint" data-cck-hint aria-live="polite">Type 3 or 6 hex digits to move the matching picker, or pick directly.</p>
+      </div>
+      <div class="cck-block">
+        <h3 class="cck-sub">Try a telling pair</h3>
+        <div class="cck-presets" role="group" aria-label="Example color pairs">
+          <button type="button" data-cck-preset data-fg="#111827" data-bg="#ffffff">Navy on white 17.74</button>
+          <button type="button" data-cck-preset data-fg="#000000" data-bg="#ffffff">Black on white 21.00</button>
+          <button type="button" data-cck-preset data-fg="#2251ff" data-bg="#ffffff">Brand blue 5.69</button>
+          <button type="button" data-cck-preset data-fg="#777777" data-bg="#ffffff">Gray 4.48 fails body</button>
+          <button type="button" data-cck-preset data-fg="#767676" data-bg="#ffffff">Gray 4.54 passes body</button>
+          <button type="button" data-cck-preset data-fg="#2251ff" data-bg="#2251ff">Same color 1.00</button>
+        </div>
+        <p class="cck-fine">Presets fill both pickers and re-run automatically in the workspace. The gray pair straddles the 4.5:1 body-text line; the rounded display can read 4.50:1 while the unrounded value still fails, which the official rows report honestly.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (() => {
+    const normalizeHex = (raw: string): string | null => {
+      const s: string = raw.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{3}$/.test(s)) {
+        const expanded: string = s.split('').map((c: string) => c + c).join('');
+        return '#' + expanded.toLowerCase();
+      }
+      if (/^[0-9a-fA-F]{6}$/.test(s)) {
+        return '#' + s.toLowerCase();
+      }
+      return null;
+    };
+    const hexToRgb = (hex: string): [number, number, number] | null => {
+      const s: string = hex.trim().replace(/^#/, '');
+      if (/^[0-9a-f]{3}$/i.test(s)) {
+        const parts: string[] = s.split('');
+        return [parseInt(parts[0] + parts[0], 16), parseInt(parts[1] + parts[1], 16), parseInt(parts[2] + parts[2], 16)];
+      }
+      if (/^[0-9a-f]{6}$/i.test(s)) {
+        return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+      }
+      return null;
+    };
+    const luminance = (r: number, g: number, b: number): number => {
+      const lin: number[] = [r, g, b].map((c: number) => {
+        const v: number = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      const red: number = lin[0] as number;
+      const green: number = lin[1] as number;
+      const blue: number = lin[2] as number;
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const ratioOf = (fg: string, bg: string): number | null => {
+      const a: [number, number, number] | null = hexToRgb(fg);
+      const c: [number, number, number] | null = hexToRgb(bg);
+      if (a === null || c === null) return null;
+      const l1: number = luminance(a[0], a[1], a[2]);
+      const l2: number = luminance(c[0], c[1], c[2]);
+      const light: number = l1 >= l2 ? l1 : l2;
+      const dark: number = l1 >= l2 ? l2 : l1;
+      return (light + 0.05) / (dark + 0.05);
+    };
+    const init = (root: HTMLElement, form: HTMLFormElement): void => {
+      if (root.dataset.cckReady === 'true') return;
+      root.dataset.cckReady = 'true';
+      const fgPicker: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="foreground"]');
+      const bgPicker: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="background"]');
+      const preview: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-preview]');
+      const big: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-big]');
+      const body: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-body]');
+      const btn: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-btn]');
+      const ring: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-ring]');
+      const live: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-live]');
+      const fill: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-fill]');
+      const marker: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-marker]');
+      const fgText: HTMLInputElement | null = root.querySelector<HTMLInputElement>('[data-cck-fg-text]');
+      const bgText: HTMLInputElement | null = root.querySelector<HTMLInputElement>('[data-cck-bg-text]');
+      const hint: HTMLElement | null = root.querySelector<HTMLElement>('[data-cck-hint]');
+      const swapBtn: HTMLButtonElement | null = root.querySelector<HTMLButtonElement>('[data-cck-swap]');
+      if (fgPicker === null || bgPicker === null) return;
+      if (preview === null || live === null || fill === null || marker === null) return;
+      if (fgText === null || bgText === null || hint === null) return;
+      const fgField: HTMLInputElement = fgPicker;
+      const bgField: HTMLInputElement = bgPicker;
+      const previewEl: HTMLElement = preview;
+      const liveEl: HTMLElement = live;
+      const fillEl: HTMLElement = fill;
+      const markerEl: HTMLElement = marker;
+      const fgBox: HTMLInputElement = fgText;
+      const bgBox: HTMLInputElement = bgText;
+      const hintEl: HTMLElement = hint;
+      const defaultHint: string = 'Type 3 or 6 hex digits to move the matching picker, or pick directly.';
+      const refresh = (): void => {
+        const fg: string = fgField.value;
+        const bg: string = bgField.value;
+        if (document.activeElement !== fgBox) fgBox.value = fg.toLowerCase();
+        if (document.activeElement !== bgBox) bgBox.value = bg.toLowerCase();
+        previewEl.style.backgroundColor = bg;
+        previewEl.style.color = fg;
+        if (big !== null) big.style.color = fg;
+        if (body !== null) body.style.color = fg;
+        if (btn !== null) {
+          btn.style.backgroundColor = fg;
+          btn.style.color = bg;
+          btn.style.borderColor = fg;
+        }
+        if (ring !== null) {
+          ring.style.color = fg;
+          ring.style.borderColor = fg;
+        }
+        const ratio: number | null = ratioOf(fg, bg);
+        if (ratio === null) {
+          liveEl.textContent = 'That pair cannot be measured yet. Use 3 or 6 hex digits in each picker.';
+          fillEl.style.width = '0%';
+          markerEl.style.left = '0%';
+          return;
+        }
+        const shown: string = ratio.toFixed(2) + ':1';
+        const bodyPass: boolean = ratio >= 4.5;
+        const largePass: boolean = ratio >= 3;
+        const aaaPass: boolean = ratio >= 7;
+        const parts: string[] = [];
+        parts.push(bodyPass ? 'passes AA body text at 4.5' : 'fails AA body text at 4.5');
+        parts.push(largePass ? 'passes large text at 3' : 'fails large text at 3');
+        parts.push(aaaPass ? 'passes AAA at 7' : 'fails AAA at 7');
+        liveEl.textContent = 'Live ' + shown + ' — ' + parts.join(', ') + '. Pass or fail uses the unrounded value, matching the table.';
+        const pct: number = Math.max(0, Math.min(100, ((ratio - 1) / 20) * 100));
+        fillEl.style.width = pct + '%';
+        markerEl.style.left = pct + '%';
+      };
+      const pushPicker = (field: HTMLInputElement, next: string): void => {
+        if (field.value.toLowerCase() !== next.toLowerCase()) {
+          field.value = next;
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        refresh();
+      };
+      const pullText = (box: HTMLInputElement, field: HTMLInputElement): void => {
+        const next: string | null = normalizeHex(box.value);
+        if (next === null) {
+          hintEl.textContent = 'Enter 3 or 6 hex digits, like #225 or #2251ff.';
+          return;
+        }
+        hintEl.textContent = defaultHint;
+        pushPicker(field, next);
+      };
+      fgField.addEventListener('input', refresh);
+      bgField.addEventListener('input', refresh);
+      fgField.addEventListener('change', refresh);
+      bgField.addEventListener('change', refresh);
+      fgBox.addEventListener('input', () => pullText(fgBox, fgField));
+      bgBox.addEventListener('input', () => pullText(bgBox, bgField));
+      if (swapBtn !== null) {
+        const swapEl: HTMLButtonElement = swapBtn;
+        swapEl.addEventListener('click', () => {
+          const fg: string = fgField.value;
+          const bg: string = bgField.value;
+          fgField.value = bg;
+          bgField.value = fg;
+          fgField.dispatchEvent(new Event('input', { bubbles: true }));
+          bgField.dispatchEvent(new Event('input', { bubbles: true }));
+          fgField.dispatchEvent(new Event('change', { bubbles: true }));
+          bgField.dispatchEvent(new Event('change', { bubbles: true }));
+          hintEl.textContent = defaultHint;
+          refresh();
+          fgBox.focus();
+        });
+      }
+      root.querySelectorAll<HTMLButtonElement>('[data-cck-preset]').forEach((preset: HTMLButtonElement) => {
+        preset.addEventListener('click', () => {
+          const nextFg: string | null = preset.getAttribute('data-fg');
+          const nextBg: string | null = preset.getAttribute('data-bg');
+          if (nextFg !== null) pushPicker(fgField, nextFg);
+          if (nextBg !== null) pushPicker(bgField, nextBg);
+          hintEl.textContent = defaultHint;
+          refresh();
+          fgField.focus();
+        });
+      });
+      form.addEventListener('reset', () => window.setTimeout(refresh, 0));
+      const clearBtn: HTMLButtonElement | null = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+      if (clearBtn !== null) clearBtn.addEventListener('click', () => window.setTimeout(refresh, 0));
+      refresh();
+    };
+    const boot = (): void => {
+      const root: HTMLElement | null = document.querySelector<HTMLElement>('[data-cck-root]');
+      if (root === null) return;
+      const forms: NodeListOf<HTMLFormElement> = document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]');
+      let matched: HTMLFormElement | null = null;
+      forms.forEach((candidate: HTMLFormElement) => {
+        try {
+          const config = JSON.parse(candidate.getAttribute('data-workbench-tool') || '{}') as { slug?: string };
+          if (config.slug === 'contrast-checker') matched = candidate;
+        } catch {
+          return;
+        }
+      });
+      if (matched === null) return;
+      const form: HTMLFormElement = matched;
+      init(root, form);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+<style>
+  .cck {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .cck-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .cck-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cck-lead {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    max-inline-size: 72ch;
+    overflow-wrap: anywhere;
+  }
+  .cck-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .cck-cols {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: 20px;
+    }
+  }
+  .cck-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .cck-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cck-preview {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    min-inline-size: 0;
+  }
+  .cck-big {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .cck-body {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .cck-uirow {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .cck-btn {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+  .cck-ring {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 8px 14px;
+    border: 3px solid transparent;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .cck-live {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .cck-track {
+    position: relative;
+    block-size: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    overflow: hidden;
+    min-inline-size: 0;
+  }
+  .cck-fill {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 0;
+    background: var(--primary);
+  }
+  .cck-marker {
+    position: absolute;
+    top: -2px;
+    inline-size: 3px;
+    block-size: 14px;
+    background: var(--ink);
+    transform: translateX(-1px);
+  }
+  .cck-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inline-size: 1px;
+    background: var(--line-strong);
+  }
+  .cck-tick-3 { left: 10%; }
+  .cck-tick-45 { left: 17.5%; }
+  .cck-tick-7 { left: 30%; }
+  .cck-scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+  .cck-hexrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: end;
+    min-inline-size: 0;
+  }
+  @media (max-width: 560px) {
+    .cck-hexrow { grid-template-columns: minmax(0, 1fr); }
+  }
+  .cck-hexfield {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .cck-hexfield label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .cck-hexfield input {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--touch);
+    border: 1px solid var(--control);
+    background: var(--canvas);
+    color: var(--ink);
+    padding: 10px 12px;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-transform: lowercase;
+  }
+  .cck-hexfield input:is(:hover, :focus) { border-color: var(--primary); }
+  .cck-hexfield input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cck-swap {
+    appearance: none;
+    min-block-size: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .cck-swap:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .cck-swap:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cck-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .cck-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .cck-presets button {
+    appearance: none;
+    min-block-size: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-inline-size: 100%;
+  }
+  .cck-presets button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .cck-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cck-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cck-fill, .cck-marker { transition: none; }
+  }
+</style>

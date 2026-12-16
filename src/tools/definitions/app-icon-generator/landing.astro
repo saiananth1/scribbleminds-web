@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props { slug: string; marketing: ToolMarketingContent }
@@ -10,6 +11,22 @@ const howToSteps = [
   "Select App Icon Generator.",
   "Download the ZIP and check the icon sizes.",
 ];
+const sourceChoices = [
+  {
+    situation: 'A square 1024 × 1024 master',
+    advice: 'Ideal. Nothing is cropped and every export stays sharp, down to icon-48.png. Run once and judge the smallest file first.',
+  },
+  {
+    situation: 'A wide logo or screenshot',
+    advice: 'Only the centre square is kept, so the outer edges are cut away. Add padding around the artwork first when the edges matter.',
+    next: { label: 'Pad or reshape the source first', href: '/image-tools/image-transform/' },
+  },
+  {
+    situation: 'Small lettering or thin strokes',
+    advice: 'Fine detail vanishes below 96 px. Simplify the mark or thicken the strokes, then re-run and check icon-48.png before shipping.',
+    next: { label: 'Make a matching tab icon instead', href: '/image-tools/text-favicon/' },
+  },
+];
 ---
 
 <ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
@@ -17,5 +34,12 @@ const howToSteps = [
     <h2 id="guide-tip" tabindex="-1">Start with a square design</h2>
     <p>Centre the symbol and leave a little space around it. Small lettering and narrow strokes often disappear in the smaller icons.</p>
     <p>Open the ZIP and check the smallest version first. If you can still recognise the symbol, the larger versions usually work too.</p>
+    <p>The ZIP holds 12 square PNGs — <code>icon-1024.png</code> down to <code>icon-48.png</code> (1024, 512, 192, 180, 167, 152, 144, 128, 120, 96, 72, 48) — covering the store listing, phone and tablet slots, and small-context checks.</p>
   </section>
+  <ToolGuideOptions
+    id="app-icon-source"
+    title="Which source artwork fits?"
+    intro="Every export is a centre-cropped square, so match the source before you run."
+    options={sourceChoices}
+  />
 </ToolLandingGuide>

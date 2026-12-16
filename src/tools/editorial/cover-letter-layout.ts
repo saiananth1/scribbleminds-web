@@ -4,47 +4,47 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Cover Letter Formatter — Dated Plain-Text Letter',
-      description: 'Format a clean nine-line plain-text cover letter with automatic UTC date, proper greeting, and fixed-name cover-letter.txt download.',
+      title: 'Cover Letter Formatter — Clean Printable Layout',
+      description: 'Arrange your name, UTC date, salutation, paragraphs, and sign-off into a clean plain-text cover letter ready for Print / Save as PDF or .txt download.',
     },
     marketing: {
-      subtitle: 'Enter your name, recipient, and letter body to assemble a dated nine-line letter ready for printing or download.',
-      howToHeading: 'Format a dated plain-text cover letter',
+      subtitle: 'Turn draft paragraphs into a clean, dated cover letter layout you can print to PDF or download as plain text.',
+      howToHeading: 'Format and export a cover letter',
       howToSteps: [
-        'Type the letter in Letter body; Your name and Recipient or company appear after the workspace opens.',
-        'Select Format Cover Letter to assemble the nine-line letter with the automatic UTC date.',
-        'Check the preview and date line, then Print / Save as PDF or download cover-letter.txt.',
+        'Type or paste your paragraphs into Letter body and select Format Cover Letter to open the workspace.',
+        'Fill in Your name and Recipient or company as the live preview updates.',
+        'Review the date and spacing, then select Print / Save as PDF or Download cover-letter.txt.',
       ],
       features: [
         {
           icon: 'file-text',
-          title: 'Nine-line letter with auto date',
-          body: 'Stacks name, current UTC date, greeting, trimmed body, and sign-off into nine lines with blank separators for printing.',
+          title: 'Consistent nine-part business structure',
+          body: 'Places your name, UTC date, Dear greeting, trimmed multi-paragraph body, and Sincerely sign-off in clean plain-text spacing.',
         },
         {
-          icon: 'pen',
-          title: 'Smart fallbacks keep drafts valid',
-          body: 'An empty recipient becomes Hiring Manager and an empty body inserts a starter sentence, so blank runs still preview complete.',
+          icon: 'check',
+          title: 'Safe defaults for missing fields',
+          body: 'Defaults empty recipient lines to Hiring Manager and preserves internal paragraph breaks inside your pasted letter body.',
         },
         {
           icon: 'download',
-          title: 'Print-ready export every run',
-          body: 'Downloads the exact preview text as cover-letter.txt and offers Print / Save as PDF, with no templates to configure.',
+          title: 'Print to PDF or save .txt',
+          body: 'Provides both Print / Save as PDF for formatted applications and a direct cover-letter.txt download for ATS portals.',
         },
       ],
       faqsHeading: 'Cover Letter Formatter questions',
       faqs: [
         {
-          question: 'What does the finished letter look like?',
-          answer: 'Nine lines: your name, the UTC date as YYYY-MM-DD, a blank line, Dear plus recipient, a blank line, the trimmed body, a blank line, Sincerely, and your name again. The Jordan Patel example builds 273 bytes dated 2026-05-20.',
+          question: 'Can I edit or override the automatic date?',
+          answer: 'No manual date field is provided. The formatter inserts today’s UTC date (YYYY-MM-DD) automatically, so format and export on the day you send your application—and check the stamped date near midnight UTC.',
         },
         {
-          question: 'Does it trim my name or recipient spacing?',
-          answer: 'No. Only the body is trimmed at its ends while internal paragraph breaks stay; name and recipient keep every space, so a one-space recipient renders as Dear followed by two spaces and a comma.',
+          question: 'Why don’t Your name and Recipient or company appear at first?',
+          answer: 'Only Letter body shows on the initial screen. Selecting Format Cover Letter opens the two-column workspace where Your name and Recipient or company appear and update the preview as you type.',
         },
         {
-          question: 'Is there a spellcheck or template picker?',
-          answer: 'No. There are no templates, fonts, margins, spellcheck, or rewriting passes, and blank fields still build a letter. Re-run on sending day so the automatic UTC date stays current.',
+          question: 'Does the formatter rewrite wording or check spelling?',
+          answer: 'No. It leaves your sentences, punctuation, and internal paragraph breaks untouched—trimming only leading and trailing whitespace around Letter body—with no templates, custom fonts, or margin controls.',
         },
       ],
       relatedSlugs: ['resume-layout', 'keyword-match'],

@@ -1,0 +1,341 @@
+---
+// Transparency + dimensions orientation for AVIF → PNG. Wraps the generic
+// browser workspace on both routes while leaving the working form untouched.
+// The panel is read-only: the size line mirrors the real Width/Height fields
+// and the staged file's locally measured pixels, and the backdrop buttons only
+// change preview paint so see-through areas can be inspected.
+---
+<div class="apng" data-apng data-apng-backdrop="checker">
+  
+  <slot />
+<section class="tool-interface-prehero apng-helper" aria-labelledby="apng-helper-title">
+    <h2 class="apng-title" id="apng-helper-title">Check transparency and export size</h2>
+    <p class="apng-lead">PNG keeps every decoded pixel with full alpha. Spot see-through areas against the backdrop, then confirm the export size before you download.</p>
+    <div class="apng-grid">
+      <div class="apng-block">
+        <h3 class="apng-sub">See-through areas</h3>
+        <div class="apng-backdrops" role="group" aria-label="Preview backdrop for transparency">
+          <button type="button" data-apng-backdrop-btn="checker" aria-pressed="true">Checker</button>
+          <button type="button" data-apng-backdrop-btn="white" aria-pressed="false">White</button>
+          <button type="button" data-apng-backdrop-btn="black" aria-pressed="false">Black</button>
+        </div>
+        <p class="apng-line" data-apng-alpha-note aria-live="polite">Stage an AVIF file to inspect its transparent regions here and in the preview.</p>
+        <p class="apng-fine">Checker makes transparency obvious. White matches documents and forms; black reveals pale fringes and half-transparent edges. Backdrop changes preview paint only.</p>
+      </div>
+      <div class="apng-block">
+        <h3 class="apng-sub">Export dimensions</h3>
+        <p class="apng-line" data-apng-size-note aria-live="polite">Leave Width and Height blank to keep the original size.</p>
+        <p class="apng-fine">Set one side to scale proportionally; set both to fit inside that box with the shape unchanged. PNG is lossless, so photo downloads often run larger than the AVIF. Pixels are measured locally and never uploaded.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function () {
+    const root = document.querySelector<HTMLElement>('[data-apng]');
+    if (!root || root.dataset.apngReady) return;
+    var form = root.querySelector('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-browser-tool') || '{}');
+      if (config.slug && config.slug !== 'avif-to-png') return;
+    } catch (e) { /* fall through: bind by field names */ }
+    root.dataset.apngReady = 'true';
+
+    var widthInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+    var heightInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+    var sizeNote = root.querySelector<HTMLElement>('[data-apng-size-note]');
+    var alphaNote = root.querySelector<HTMLElement>('[data-apng-alpha-note]');
+    var backdropBtns = Array.prototype.slice.call(root.querySelectorAll<HTMLElement>('[data-apng-backdrop-btn]'));
+    const resultList = form.querySelector<HTMLElement>('[data-result-list]');
+    let source: { w: number; h: number; name: string; size: number; unmeasured?: boolean } | null = null;
+    let objectUrl: string | null = null;
+    var converted = false;
+
+    function formatBytes(n: number) {
+      if (n >= 1048576) return (Math.round((n / 1048576) * 10) / 10) + ' MB';
+      if (n >= 1024) return Math.round(n / 1024) + ' KB';
+      return n + ' bytes';
+    }
+
+    function parseDim(input: HTMLInputElement | null) {
+      if (!input) return undefined;
+      var raw = input.value.trim();
+      if (!raw) return undefined;
+      if (!/^\d+$/.test(raw)) return NaN;
+      return Number(raw);
+    }
+
+    function validDim(v: number) {
+      return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= 1 && v <= 4096;
+    }
+
+    function exportEstimate() {
+      if (!source) return null;
+      var wReq = parseDim(widthInput);
+      var hReq = parseDim(heightInput);
+      if (wReq !== undefined && !validDim(wReq)) return { error: 'Width must be a whole number from 1 to 4,096.' };
+      if (hReq !== undefined && !validDim(hReq)) return { error: 'Height must be a whole number from 1 to 4,096.' };
+      if (wReq === undefined && hReq === undefined) {
+        return { w: source.w, h: source.h, mode: 'original' };
+      }
+      var scale = Math.min(
+        wReq === undefined ? Infinity : wReq / source.w,
+        hReq === undefined ? Infinity : hReq / source.h
+      );
+      if (!isFinite(scale) || scale <= 0) return { error: 'Width must be a whole number from 1 to 4,096.' };
+      var tw = Math.max(1, Math.round(source.w * scale));
+      var th = Math.max(1, Math.round(source.h * scale));
+      var mode = (wReq !== undefined && hReq !== undefined) ? 'fit' : 'scaled';
+      return { w: tw, h: th, mode: mode, wReq: wReq, hReq: hReq };
+    }
+
+    function sourceLabel() {
+      if (!source) return '';
+      return source.w.toLocaleString('en-US') + ' × ' + source.h.toLocaleString('en-US') + ' px · ' + formatBytes(source.size);
+    }
+
+    function updateSize() {
+      if (!sizeNote) return;
+      if (!source) {
+        sizeNote.textContent = 'Leave Width and Height blank to keep the original size. Stage an AVIF to see its exact pixels here.';
+        return;
+      }
+      var exp = exportEstimate();
+      if (!exp) return;
+      if (exp.error !== undefined) {
+        sizeNote.textContent = exp.error + ' Source is ' + sourceLabel() + '.';
+        return;
+      }
+      if (exp.mode === 'original') {
+        sizeNote.textContent = 'Source: ' + sourceLabel() + '. Export: ' + exp.w.toLocaleString('en-US') + ' × ' + exp.h.toLocaleString('en-US') + ' px (original size, alpha preserved).';
+      } else if (exp.mode === 'scaled') {
+        sizeNote.textContent = 'Source: ' + sourceLabel() + '. Export: ' + exp.w.toLocaleString('en-US') + ' × ' + exp.h.toLocaleString('en-US') + ' px — scaled proportionally.';
+      } else {
+        sizeNote.textContent = 'Source: ' + sourceLabel() + '. Export: ' + exp.w.toLocaleString('en-US') + ' × ' + exp.h.toLocaleString('en-US') + ' px — fits inside the requested box, shape unchanged.';
+      }
+    }
+
+    function updateAlpha() {
+      if (!alphaNote) return;
+      if (!source) {
+        alphaNote.textContent = 'Stage an AVIF file to inspect its transparent regions here and in the preview.';
+        return;
+      }
+      if (converted) {
+        alphaNote.textContent = 'PNG ready from ' + source.name + ' — full alpha preserved. Flip Before / After above the preview and try White or Black to check soft edges before downloading.';
+        return;
+      }
+      alphaNote.textContent = 'Staged: ' + source.name + ' (' + sourceLabel() + ') — the preview sits on a checkerboard so see-through areas stay visible. Try White or Black to check soft edges.';
+    }
+
+    function refresh() {
+      updateSize();
+      updateAlpha();
+    }
+
+    function clearSource() {
+      source = null;
+      converted = false;
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch (e) {}
+        objectUrl = null;
+      }
+      refresh();
+    }
+
+    function measure(file: File) {
+      if (!file) {
+        clearSource();
+        return;
+      }
+      converted = false;
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch (e) {}
+        objectUrl = null;
+      }
+      let url: string;
+      try {
+        url = URL.createObjectURL(file);
+      } catch (e) {
+        source = { w: 0, h: 0, name: file.name, size: file.size, unmeasured: true };
+        if (sizeNote) sizeNote.textContent = 'Staged ' + file.name + ' (' + formatBytes(file.size) + '). Pixel size could not be measured in this browser — blank Width and Height still keeps the original size.';
+        updateAlpha();
+        return;
+      }
+      objectUrl = url;
+      var img = new Image();
+      img.onload = function () {
+        if (img.naturalWidth && img.naturalHeight) {
+          source = { w: img.naturalWidth, h: img.naturalHeight, name: file.name, size: file.size };
+        } else {
+          source = { w: 0, h: 0, name: file.name, size: file.size, unmeasured: true };
+          if (sizeNote) sizeNote.textContent = 'Staged ' + file.name + ' (' + formatBytes(file.size) + '). Pixel size could not be measured in this browser — blank Width and Height still keeps the original size.';
+        }
+        try { URL.revokeObjectURL(url); } catch (e) {}
+        if (objectUrl === url) objectUrl = null;
+        refresh();
+      };
+      img.onerror = function () {
+        source = { w: 0, h: 0, name: file.name, size: file.size, unmeasured: true };
+        try { URL.revokeObjectURL(url); } catch (e) {}
+        if (objectUrl === url) objectUrl = null;
+        if (sizeNote) sizeNote.textContent = 'Staged ' + file.name + ' (' + formatBytes(file.size) + '). Pixel size could not be measured in this browser — blank Width and Height still keeps the original size.';
+        if (alphaNote) alphaNote.textContent = 'Staged: ' + file.name + ' — conversion still preserves full alpha. Check the PNG download against a checkerboard after converting.';
+      };
+      img.src = url;
+      // Immediate staged feedback with filename even before pixels load.
+      source = source && source.name === file.name ? source : null;
+      if (alphaNote) alphaNote.textContent = 'Staged: ' + file.name + ' — measuring pixels locally…';
+      if (sizeNote && !source) sizeNote.textContent = 'Measuring ' + file.name + ' (' + formatBytes(file.size) + ') locally…';
+    }
+
+    form.addEventListener('tool-files', function (event) {
+      if (!(event instanceof CustomEvent)) return;
+      const files = event.detail;
+      if (files && files.length) measure(files[0]);
+      else clearSource();
+    });
+
+    if (widthInput) {
+      widthInput.addEventListener('input', updateSize);
+      widthInput.addEventListener('change', updateSize);
+    }
+    if (heightInput) {
+      heightInput.addEventListener('input', updateSize);
+      heightInput.addEventListener('change', updateSize);
+    }
+
+    backdropBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        root.setAttribute('data-apng-backdrop', btn.getAttribute('data-apng-backdrop-btn') || 'checker');
+        backdropBtns.forEach(function (other) {
+          other.setAttribute('aria-pressed', String(other === btn));
+        });
+      });
+    });
+
+    if (resultList && 'MutationObserver' in window) {
+      new MutationObserver(function () {
+        var hasResult = !!resultList.querySelector('li');
+        if (hasResult !== converted) {
+          converted = hasResult;
+          updateAlpha();
+        } else if (hasResult) {
+          updateAlpha();
+        }
+      }).observe(resultList, { childList: true });
+    }
+
+    refresh();
+  })();
+</script>
+<style>
+  .apng {
+    display: contents;
+  }
+  .apng-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .apng-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .apng-lead {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    max-inline-size: 70ch;
+  }
+  .apng-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .apng-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .apng-block {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .apng-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .apng-backdrops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .apng-backdrops button {
+    min-block-size: var(--touch);
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .apng-backdrops button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .apng-backdrops button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .apng-backdrops button[aria-pressed='true'] {
+    background: var(--primary-tint);
+    border-color: var(--primary);
+    color: var(--deep-blue);
+  }
+  .apng-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .apng-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  /* Source preview uses a white sheet by default; give this tool a
+     transparency-reading checkerboard and let the backdrop toggle repaint it. */
+  .apng[data-apng-backdrop='checker'] :global([data-generic-preview] .preview-pages img),
+  .apng[data-apng-backdrop='checker'] :global([data-result-list] .result-image) {
+    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px;
+  }
+  .apng[data-apng-backdrop='white'] :global([data-generic-preview] .preview-pages img),
+  .apng[data-apng-backdrop='white'] :global([data-result-list] .result-image) {
+    background: #ffffff;
+  }
+  .apng[data-apng-backdrop='black'] :global([data-generic-preview] .preview-pages img),
+  .apng[data-apng-backdrop='black'] :global([data-result-list] .result-image) {
+    background: #111827;
+  }
+</style>

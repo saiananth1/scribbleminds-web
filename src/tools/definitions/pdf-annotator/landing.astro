@@ -12,35 +12,36 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const markChoices = [
+const annotatorChoices = [
   {
-    situation: 'You need to change the wording itself, not comment on it',
-    advice: 'Highlights and notes sit on top of the page without altering the underlying text. Place real replacement wording over the page when the file must read differently.',
-    next: { label: 'Place new wording with Edit PDF', href: '/pdf-tools/edit-pdf/' },
+    situation: 'You want to insert a PNG logo, cover a typo, or swap fonts',
+    advice: 'Use Edit PDF when you need PNG or JPEG images, white cover boxes, or single-line text in Helvetica, Times, or Typewriter instead of sticky-note boxes.',
+    next: { label: 'Place images and cover boxes in Edit PDF', href: '/pdf-tools/edit-pdf/' },
   },
   {
-    situation: 'The detail is private and must not reach the recipient',
-    advice: 'Notes and shapes never delete anything: the original words stay in the file underneath. Burn sensitive text out of the page pictures instead.',
-    next: { label: 'Burn text out with Redact PDF', href: '/pdf-tools/redact-pdf/' },
+    situation: 'You need to fill clickable form boxes before marking up',
+    advice: 'Enter values into AcroForm fields first, then open the saved file here and tick Flatten form fields on export alongside your review notes.',
+    next: { label: 'Complete form fields in Fill PDF Form', href: '/pdf-tools/fill-pdf-form/' },
   },
   {
-    situation: 'The review is done and entries must become permanent',
-    advice: 'Tick Flatten form fields on export before Save PDF so standard form entries bake into the page alongside your marks in the annotated copy.',
+    situation: 'You drew a black rectangle or heavy ink over private text',
+    advice: 'Drawn marks sit over existing page text and do not delete words from the file. Use Redact PDF when confidential wording must be stripped completely.',
+    next: { label: 'Remove sensitive text with Redact PDF', href: '/pdf-tools/redact-pdf/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="annotate-live-run">
-    <h2 id="annotate-live-run" tabindex="-1">One marked-up report, start to finish</h2>
-    <p>Open a two-page 595 × 842 pt report. Pick <strong>Highlight</strong> and drag across “Original report line one”, switch to <strong>Draw</strong> for an underline stroke, choose <strong>Note</strong>, type “Check this figure” in <strong>Note text</strong>, and click beside the chart. Add a <strong>Rectangle</strong> around the appendix heading, then select <strong>Save PDF</strong> to export <code>report-annotated.pdf</code> with all four marks in the <strong>Placed annotations</strong> list.</p>
-    <p>The marks become part of the saved page: readers see them without a comments panel but cannot reply to them. Keep an unmarked copy for later revisions — saving with nothing placed reports that at least one mark is required.</p>
+  <section class="guide-tip" aria-labelledby="annotator-output-example">
+    <h2 id="annotator-output-example" tabindex="-1">How annotations export onto the page</h2>
+    <p>Open a 2-page file like <code>report.pdf</code>, place a yellow <strong>Highlight</strong> at top-left (15%, 12%), sketch a <strong>Draw</strong> stroke, add a <strong>Note</strong> reading “Check this figure”, and add an outlined <strong>Rectangle</strong>. Selecting <strong>Save PDF</strong> downloads <code>report-annotated.pdf</code> with both pages intact, zero PDF comment objects, vector fills and strokes (never full-page rasterization), and searchable wording inside the note box.</p>
+    <p>Because marks become permanent page graphics, recipients cannot hide or delete them in a PDF viewer—keep an unmarked original for future edits, and stick to Latin characters in notes.</p>
   </section>
 
   <ToolGuideOptions
-    id="annotate-mark-choice"
-    title="Which mark fits your review"
-    intro="Every mark is drawn into the page. Pick the tool that matches what the recipient must do with your feedback."
-    options={markChoices}
+    id="choose-markup-workflow"
+    title="Choose the right markup or form tool"
+    intro="Pick Annotate PDF for visual review marks; switch tools when you need images, fillable controls, or permanent redaction."
+    options={annotatorChoices}
   />
 </ToolLandingGuide>

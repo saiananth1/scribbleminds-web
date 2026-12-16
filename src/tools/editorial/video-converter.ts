@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Video Converter — Re-encode Between WebM, MP4',
-      description: 'Re-encode a browser-playable MP4, WebM, MOV, or MKV to WebM or MP4 in real time on your device, keeping audio and picture in sync.',
+      title: 'Video Converter — Export Clips to WebM or MP4',
+      description: 'Re-encode browser-playable MP4, WebM, MOV, or MKV clips to WebM or MP4 on your device in real time up to 120 seconds while keeping audio.',
     },
     marketing: {
-      subtitle: 'Choose a playable video, pick WebM or MP4 output, and capture a freshly re-encoded copy without changing the picture size.',
+      subtitle: 'Convert a playable video file to WebM or MP4 at its original resolution using your browser’s built-in media recorder.',
       howToHeading: 'Convert a video to WebM or MP4',
       howToSteps: [
-        'Pick a video under Choose file(s) — MP4, WebM, MOV, or MKV your browser can play.',
-        'Set Format to webm or mp4 depending on where the converted file must play.',
-        'Select Video Converter, keep the tab visible during the real-time capture, then download the converted file.',
+        'Choose an MP4, WebM, MOV, or MKV video with Choose file.',
+        'Select Format: webm (VP9/VP8 + Opus) or mp4, depending on what your browser encodes.',
+        'Press Video Converter, keep the tab open during 1× playback, and download the -converter file.',
       ],
       features: [
         {
           icon: 'convert',
-          title: 'WebM or MP4 output choice',
-          body: 'Request webm for broad browser capture or mp4 where the platform demands it; unsupported MP4 encoding falls back to WebM automatically.',
+          title: 'Preserves full canvas dimensions',
+          body: 'Keeps the input video’s width and height (even-rounded) at roughly 2.5 Mbps without cropping or scaling down.',
         },
         {
-          icon: 'check',
-          title: 'Audio carried into the copy',
-          body: 'The source soundtrack is added to the captured stream, so speech and music stay aligned with the re-recorded picture.',
+          icon: 'sliders',
+          title: 'WebM or MP4 target choice',
+          body: 'Tries VP9 or VP8 Opus for WebM or native MP4 recording when supported by your browser’s MediaRecorder.',
         },
         {
           icon: 'info',
-          title: 'Same size, fresh encoding',
-          body: 'Conversion keeps the original width and height and records at the default 2.5 Mbps video bitrate with 128 kbps Opus audio.',
+          title: 'Carries audio when accessible',
+          body: 'Captures the video’s audio track alongside the 30 fps canvas stream while playing through the clip.',
         },
       ],
       faqsHeading: 'Video Converter questions',
       faqs: [
         {
-          question: 'I picked MP4 but got a WebM file — why?',
-          answer: 'MP4 downloads only when your browser reports MP4 encoding support; otherwise the recorder falls back to the WebM candidates and saves clip-converter.webm. Chromium usually captures WebM while Safari 17+ can write MP4.',
+          question: 'Does choosing MP4 always encode an H.264 MP4 stream?',
+          answer: 'Only when your browser’s MediaRecorder supports video/mp4. If it does not, the converter falls back to recording a WebM stream instead, so check playback in your target app or inspect the file in Media Info.',
         },
         {
-          question: 'Does converting shrink or crop the picture?',
-          answer: 'No. Video Converter keeps the source resolution and re-records the full length up to 120 seconds. To shrink dimensions use Video Compress or Video Resize; to shorten the clip use Trim Video.',
+          question: 'Why did my MOV or MKV file fail to convert?',
+          answer: 'Your browser must be able to decode the video and audio codecs inside the container before recording starts. Files using HEVC or AC-3 audio may fail in browsers lacking those decoders.',
         },
         {
-          question: 'How long does a conversion take?',
-          answer: 'Roughly the clip length, because capture replays the video once in your tab up to the 120-second cap. Keep the tab visible until the download link appears.',
+          question: 'Is conversion faster than real time?',
+          answer: 'No. It plays the video at 1× speed and records the canvas in real time up to 120 seconds per run. Keep the tab active so frames are not dropped.',
         },
       ],
-      relatedSlugs: ['video-compress', 'mute-video', 'extract-audio'],
+      relatedSlugs: ['video-compress', 'extract-audio', 'video-trim'],
     },
   },
 };

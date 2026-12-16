@@ -12,63 +12,63 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const trimChoices = [
+const studioChoices = [
   {
-    situation: 'Padded cells but spacing inside values matters',
-    advice: 'Only leading and trailing spaces are removed. Triple spaces inside Ana   Ruiz survive exactly, so spacing variants never merge into one row.',
+    situation: 'Want to collapse double spaces inside values or keep duplicates',
+    advice: 'Switch to CSV Cleaner when repeated internal spaces or line breaks should collapse to one space, or when you need a checkbox to keep repeated rows.',
+    next: { label: 'Collapse internal spaces in CSV Cleaner', href: '/data-tools/csv-cleaner/' },
   },
   {
-    situation: 'Same name in different letter cases',
-    advice: 'Matching is case-sensitive, so Ana, ana, and ANA are three separate records. Normalize case in your editor first when variants should merge.',
-    next: { label: 'Collapse spacing variants in CSV Cleaner', href: '/data-tools/csv-cleaner/' },
+    situation: 'Need to order rows or isolate a subset after cleaning',
+    advice: 'Copy the deduplicated output and sort numerically or alphabetically by any column while filtering matching rows.',
+    next: { label: 'Sort and filter rows in CSV Sort Filter', href: '/data-tools/csv-sort-filter/' },
   },
   {
-    situation: 'Trimmed rows that still fail an import',
-    advice: 'Studio never checks row widths or header repeats beyond dropping them. Confirm the structure separately before uploading.',
-    next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+    situation: 'Need semicolons, pipes, or tabs instead of commas',
+    advice: 'CSV Studio always outputs comma-separated text. Reformat the cleaned CSV with another output separator when your target app expects it.',
+    next: { label: 'Change output delimiter in CSV Formatter', href: '/data-tools/csv-formatter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="studio-guide guide-tip" aria-labelledby="studio-example">
-    <h2 id="studio-example" tabindex="-1">Example: padded Ana row and its clean repeat</h2>
-    <p>Every cell edge is trimmed, then exact repeats are dropped keeping the first copy. Deduplication always runs here, unlike CSV Cleaner where it can be switched off.</p>
-    <div class="studio-example">
-      <p class="studio-example-label">Pasted input</p>
+  <section class="cs-guide guide-tip" aria-labelledby="csv-studio-example">
+    <h2 id="csv-studio-example" tabindex="-1">Outer trimming and exact row deduplication</h2>
+    <p>CSV Studio trims spaces from the start and end of each cell before comparing whole rows. Inner spacing stays untouched, so rows that still differ by internal spacing or letter case stay separate while exact repeats drop.</p>
+    <div class="cs-example">
+      <p class="cs-example-label">Pasted input</p>
       <pre><code> name , city , score
   Ana   Ruiz ,  Lisbon ,  88
 Ana   Ruiz,Lisbon,88
 ana   Ruiz,Lisbon,88
+,,
 "Ruiz, Ana",Porto,91</code></pre>
-      <p class="studio-example-label">Cleaned output</p>
+      <p class="cs-example-label">Cleaned output</p>
       <pre><code>name,city,score
 Ana   Ruiz,Lisbon,88
 ana   Ruiz,Lisbon,88
 "Ruiz, Ana",Porto,91</code></pre>
     </div>
-    <p>The padded second row matches the trimmed first row and is dropped, while the lowercase ana row stays because matching is case-sensitive. Inner triple spaces survive trimming exactly, and “Ruiz, Ana” stays in one cell. The counts line reads Studio clean: 4 → 3 data row(s), trimmed + de-duplicated, with Copy output and cleaned.csv beside it.</p>
-    <p>Blank lines never reach the comparison, and a repeated header line counts as a repeat row rather than a protected title. Codes like 007 keep their zeros since cells are never parsed as numbers.</p>
+    <p>The summary reads <code>Studio clean: 4 → 3 data row(s), trimmed + de-duplicated.</code> Blank and <code>,,</code> rows are removed, the triple space inside <code>Ana   Ruiz</code> survives, and Copy output plus Download <code>cleaned.csv</code> export every kept row.</p>
   </section>
-
   <ToolGuideOptions
-    id="studio-trim-choice"
-    title="What survives a Studio clean?"
-    intro="Edges go, inner spacing stays, and only byte-identical trimmed rows merge."
-    options={trimChoices}
+    id="pick-studio-vs-siblings"
+    title="When to choose CSV Studio vs. related tools"
+    intro="Pick the cleanup workflow based on internal spacing, duplicate policies, and output delimiters."
+    options={studioChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .studio-example {
+  .cs-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .studio-example-label { font-weight: 600; }
-  .studio-example pre {
+  .cs-example-label { font-weight: 600; }
+  .cs-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -77,7 +77,7 @@ ana   Ruiz,Lisbon,88
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .studio-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .studio-example-label { grid-row: 1; }
+    .cs-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cs-example-label { grid-row: 1; }
   }
 </style>

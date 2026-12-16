@@ -10,7 +10,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
     },
     marketing: {
       subtitle:
-        'Paste a link or message into Input text to build a scannable code, then keep the SVG for print or reuse.',
+        'Paste a link or short note into Input text to build a scannable code, then keep the vector file for print and the text file for reprints.',
       howToHeading: 'Make a QR code from a link or message',
       howToSteps: [
         'Paste or type the link or message into Input text.',
@@ -20,18 +20,18 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
       features: [
         {
           icon: 'share',
-          title: 'Links and plain messages in one box',
+          title: 'Links and plain notes in one box',
           body: 'One Input text box encodes website links and short notes for signs, menus, and handouts.',
         },
         {
           icon: 'download',
-          title: 'Print-ready SVG plus text copy',
-          body: 'Every result offers a sharp vector image for print and a plain-text copy that preserves the exact wording for reprints.',
+          title: 'Vector file plus exact wording',
+          body: 'Every result offers a sharp vector image for print and a plain-text copy that preserves the wording for reprints.',
         },
         {
           icon: 'check',
-          title: 'Empty and overlong entries stop early',
-          body: 'Blank entries and oversized payloads are refused before rendering, with guidance to add content or shorten the text.',
+          title: 'Blank and oversized entries stop early',
+          body: 'Empty boxes and payloads past the ceiling are refused before rendering, with guidance to add content or shorten the text.',
         },
       ],
       faqsHeading: 'QR Code Generator questions',
@@ -44,7 +44,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
         {
           question: 'What happens when my message is too long?',
           answer:
-            'Entries past the size ceiling of 180 UTF-8 bytes are refused before rendering. Accented characters and emoji use several bytes each, so they fill the allowance faster than plain letters. Shorten the message or split it across codes.',
+            'Entries past the size ceiling are refused before rendering. Accented characters and emoji use several bytes each, so they fill the allowance faster than plain letters. Shorten the message or split it across codes.',
         },
         {
           question: 'Which download should I keep?',

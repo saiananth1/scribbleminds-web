@@ -12,57 +12,46 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const formatChoices = [
+const mockCsvChoices = [
   {
-    situation: 'Same layout needed in JSON, SQL, or TypeScript',
-    advice: 'This generator always writes the fixed seven-column CSV. Keep the Count and Seed, then rebuild the identical rows in another format.',
-    next: { label: 'Render the same seed as JSON or SQL', href: '/data-tools/mock-data-generator/' },
+    situation: 'Verify column mapping with a small batch first',
+    advice: 'Start with Count 3 or 10 and Seed 42 to check spreadsheet imports before raising Count up to the 500-row cap.',
   },
   {
-    situation: 'Seed 0 replays Seed 42 unexpectedly',
-    advice: 'A zero seed counts as missing and falls back to 42. Enter any nonzero seed, such as 7, when you want a different table with the same shape.',
+    situation: 'Need JSON, SQL INSERT, or TypeScript instead of CSV',
+    advice: 'Use the multi-format sibling with the exact same Count and Seed 42 to generate identical test records in JSON, CSV, SQL, or TypeScript.',
+    next: { label: 'Switch formats in Mock Data Generator', href: '/data-tools/mock-data-generator/' },
   },
   {
-    situation: 'Imported columns look uneven or codes lose zeros',
-    advice: 'The CSV text keeps ragged rows and values like 00123 intact, but a spreadsheet may reinterpret them. Check widths and text formatting before relying on the import.',
-    next: { label: 'Check row widths with CSV Validator', href: '/data-tools/csv-validator/' },
+    situation: 'Importer expects semicolons, pipes, or tabs',
+    advice: 'Mock CSV Generator always writes comma-delimited lines. Re-export the generated CSV text if your importer requires semicolons or tabs.',
+    next: { label: 'Change separators in CSV Delimiter Converter', href: '/data-tools/csv-delimiter-converter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="mock-csv-example">
-    <h2 id="mock-csv-example" tabindex="-1">Example: Count 3 with Seed 42</h2>
-    <p>Count 3 and Seed 42 always produce the same three person rows with the meta <code>Generated 3 mock row(s) (seed 42).</code>:</p>
-    <div class="mcsv-example">
-      <p class="mcsv-label">CSV output (mock-data.csv)</p>
-      <pre><code>id,name,email,city,amount,active,created_at
+    <h2 id="mock-csv-example" tabindex="-1">Example: Count 3 with Seed 42 output</h2>
+    <p>Setting <strong>Count</strong> to <strong>3</strong> and <strong>Seed</strong> to <strong>42</strong> always generates the same three rows and reports <code>Generated 3 mock row(s) (seed 42).</code>:</p>
+    <pre class="mcsv-code"><code>id,name,email,city,amount,active,created_at
 1,Frank Johnson,frank.johnson@mail.org,New York,581.51,true,2026-02-07
 2,Rosa Moreau,rosa.moreau@corp.net,Seoul,854.67,true,2026-02-14
 3,Carol Moreau,carol.moreau@corp.net,Tokyo,925.31,true,2026-04-25</code></pre>
-    </div>
-    <p>Active arrives as the strings <code>true</code> and <code>false</code>, and the <code>created_at</code> dates are fixed 2026 values from the seeded generator rather than today. Re-running the pair returns byte-identical text, and <strong>Download mock-data.csv</strong> carries the same bytes. Counts above 500 clamp to 500 rows, and output joins lines with LF and no trailing newline.</p>
+    <p>Because the generator uses a deterministic seeded sequence, keeping <strong>Seed</strong> at <strong>42</strong> with <strong>Count</strong> set to 2 outputs the exact same header plus rows 1 and 2. Note that entering <code>0</code> or leaving <strong>Seed</strong> empty reverts to 42, and entering <code>0</code> for <strong>Count</strong> reverts to 10.</p>
   </section>
 
   <ToolGuideOptions
-    id="mock-csv-format-choice"
-    title="When the fixed CSV shape fits your test"
-    intro="Use the same Count and Seed discipline to repeat a table, switch formats, or verify an import."
-    options={formatChoices}
+    id="mock-csv-options"
+    title="Control batch size, format, and delimiters"
+    intro="Adjust Count and Seed for repeatability or hand off the CSV when another delimiter or format is needed."
+    options={mockCsvChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .mcsv-example {
-    display: grid;
-    gap: 8px 20px;
-    margin-block: 20px;
-    min-inline-size: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .mcsv-label { font-weight: 600; }
-  .mcsv-example pre {
-    margin: 0;
+  .mcsv-code {
+    margin: 16px 0;
     padding: 16px;
     background: var(--canvas-softer);
     overflow: auto;

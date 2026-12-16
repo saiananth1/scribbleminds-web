@@ -1,21 +1,47 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Set Start date and End date.",
-  "Select Compare Dates.",
-  "Read Calendar days, Weeks, Working days and Weekend days.",
+const { marketing, slug } = Astro.props;
+
+const dateDiffChoices = [
+  {
+    situation: 'Planning Monday–Friday schedules with both dates included',
+    advice: 'Calendar days measures exclusive nights between dates, while Working days includes both Start date and End date Monday–Friday without holiday deductions.',
+    next: { label: 'Open Working Days Calculator', href: '/utilities-tools/working-days/' },
+  },
+  {
+    situation: 'Measuring exact hours, minutes, and seconds between timestamps',
+    advice: 'Date Difference reads midnight UTC only and ignores clock times. Use timestamp comparison for shift lengths, time-zone offsets, or exact seconds.',
+    next: { label: 'Measure hours with Duration Calculator', href: '/utilities-tools/duration-calculator/' },
+  },
+  {
+    situation: 'Finding an end date N calendar days from a start date',
+    advice: 'Instead of comparing two known dates, shift forward or backward from one base date by a fixed number of days.',
+    next: { label: 'Add or subtract days from a date', href: '/utilities-tools/add-days/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Gap between two dates in four counts</h2>
-    <p>For example, 6 January 2025 to 20 January 2025 gives 14 Calendar days, 2.00 Weeks, 11 Working days and 4 Weekend days. A short leap span such as 28 February 2024 to 1 March 2024 gives 2 Calendar days with 3 Working days, and same date gives 0.</p>
-    <p>Both dates start empty and are read at midnight UTC, with the earlier placed first, so reversed fields give the same summary. Empty or invalid dates stop with a message. Working and weekend rows count both ends included, so together they total Calendar days plus 1.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="date-diff-example-heading">
+    <h2 id="date-diff-example-heading" tabindex="-1">Example: 6 January to 20 January 2025</h2>
+    <p>Comparing <strong>2025-01-06</strong> (Monday) and <strong>2025-01-20</strong> (Monday) gives <strong>14 Calendar days</strong>, <strong>2.00 weeks</strong>, <strong>11 Working days (Mon–Fri, inclusive)</strong>, and <strong>4 Weekend days</strong>. Notice 11 + 4 equals 15 because both Monday endpoints are included in the weekday and weekend counts.</p>
+    <p>Entering the same Monday twice outputs <strong>0 Calendar days</strong> and <strong>1 Working day</strong>. Both fields start empty—leaving either blank stops with <em>Select valid start and end dates.</em>—while reversed inputs silently swap earlier-first, and public holidays are never subtracted.</p>
   </section>
+
+  <ToolGuideOptions
+    id="date-diff-alternatives"
+    title="Choosing the right date or timestamp calculator"
+    intro="Date Difference handles midnight-UTC date spans cleanly; pick a sibling tool when you need clock times or day offsets."
+    options={dateDiffChoices}
+  />
 </ToolLandingGuide>

@@ -14,57 +14,58 @@ const { marketing, slug } = Astro.props;
 
 const mergeChoices = [
   {
-    situation: 'First and last names into a display name',
-    advice: 'Type the headers in Columns (comma-separated), use a single space as Separator, and name the result full_name. Ada and Lovelace become Ada Lovelace with other columns untouched.',
+    situation: 'Empty middle or leading cells created double spaces',
+    advice: 'Because blank cells still receive separators, copy the merged CSV and run a cleanup pass to collapse repeated inner spaces to one space.',
+    next: { label: 'Collapse double spaces in CSV Cleaner', href: '/data-tools/csv-cleaner/' },
   },
   {
-    situation: 'Street, city, and postal code into one address',
-    advice: 'Pick three headers and set Separator to a pipe pattern such as space-pipe-space. A picked cell containing a comma is quoted on output so it stays in one column.',
-    next: { label: 'Convert the result for a spreadsheet in CSV Formatter', href: '/data-tools/csv-formatter/' },
+    situation: 'Need to split a combined column apart instead',
+    advice: 'Break an existing column into 2 to 6 numbered columns by whitespace and character width without manual formulas.',
+    next: { label: 'Split one column in CSV Split Column', href: '/data-tools/csv-split-column/' },
   },
   {
-    situation: 'Merged output with gaps or wrong order',
-    advice: 'Empty picked cells still join, leaving double spaces, and header order always wins over typed order. Fill the gaps or accept the spacing, then split the field back apart if needed.',
-    next: { label: 'Split a column back apart in CSV Split Column', href: '/data-tools/csv-split-column/' },
+    situation: 'Using a comma separator or joining cells with commas',
+    advice: 'Whenever a separator or merged value contains a comma or newline, the merged cell is wrapped in double quotes automatically so spreadsheets keep it in one column.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="merge-guide guide-tip" aria-labelledby="merge-example">
-    <h2 id="merge-example" tabindex="-1">Example: first, middle, and last become full_name</h2>
-    <p>Picked columns join left to right in header order and the merged field is appended at the end under Merged column name. Empty picked cells are never skipped: their separators still appear.</p>
-    <div class="merge-example">
-      <p class="merge-example-label">Pasted input</p>
+  <section class="mcg-guide guide-tip" aria-labelledby="csv-merge-example">
+    <h2 id="csv-merge-example" tabindex="-1">Combine names and see how blanks join</h2>
+    <p>Selected columns combine in their CSV header order into a new column appended at the right, replacing the merged source columns while keeping unpicked columns untouched. Empty selected cells are still joined, leaving extra spaces or separators visible.</p>
+    <div class="mcg-example">
+      <p class="mcg-example-label">Pasted input (first,middle,last + " " → full_name)</p>
       <pre><code>first,middle,last,city
 Ada,King,Lovelace,London
-Grace,,Hopper,Arlington</code></pre>
-      <p class="merge-example-label">Merged output</p>
+Grace,,Hopper,Arlington
+,Katherine,Johnson,Hampton</code></pre>
+      <p class="mcg-example-label">Merged output</p>
       <pre><code>city,full_name
 London,Ada King Lovelace
-Arlington,Grace  Hopper</code></pre>
+Arlington,Grace  Hopper
+Hampton, Katherine Johnson</code></pre>
     </div>
-    <p>Grace has no middle name, so her merged cell holds a double space between Grace and Hopper — a visible flag for the gap. Matching is case-sensitive and unknown names are skipped silently; the status line reports how many columns actually merged, such as Merged 3 column(s). Leaving Columns (comma-separated) empty merges the first two header columns.</p>
+    <p>The status line shows <code>Merged 3 column(s) with separator “ ”.</code> Leave Columns blank to join the first two columns, and keep in mind that Copy output captures 100% of the CSV even when the preview table caps at 50 rows or 600 text lines.</p>
   </section>
-
   <ToolGuideOptions
-    id="merge-join-choice"
-    title="How should the merged field look?"
-    intro="Choose the columns, the separator between them, and the name of the new field."
+    id="merge-column-choices"
+    title="Tips for merging CSV columns cleanly"
+    intro="Handle empty cells, quoting rules, and follow-up cleanup before exporting your merged table."
     options={mergeChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .merge-example {
+  .mcg-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .merge-example-label { font-weight: 600; }
-  .merge-example pre {
+  .mcg-example-label { font-weight: 600; }
+  .mcg-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -73,7 +74,7 @@ Arlington,Grace  Hopper</code></pre>
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .merge-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .merge-example-label { grid-row: 1; }
+    .mcg-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mcg-example-label { grid-row: 1; }
   }
 </style>

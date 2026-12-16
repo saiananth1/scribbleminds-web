@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const heicPngChoices = [
   {
-    situation: 'Retouching the iPhone photo later',
-    advice: 'Convert once at full size, then edit the PNG so repeated saves add no fresh damage. Depth maps and motion stay in the original HEIC.',
+    situation: 'Keep file size small for upload forms',
+    advice: 'A 6.9 MB photo PNG exceeds most form limits. Convert to JPG when lossless storage is not required.',
+    next: { label: 'Get smaller photos with HEIC to JPG', href: '/image-tools/heic-to-jpg/' },
   },
   {
-    situation: 'Expecting a transparent background',
-    advice: 'HEIC photos carry no alpha, so the PNG exports fully opaque. Clearing a backdrop needs its own background-removal step after converting.',
-    next: { label: 'Remove the background', href: '/image-tools/remove-image-background/' },
+    situation: 'Remove the photo background cleanly',
+    advice: 'PNG preserves alpha transparency once created. Export to PNG first, then clear the backdrop separately.',
+    next: { label: 'Cut out subjects with Remove Image Background', href: '/image-tools/remove-image-background/' },
   },
   {
-    situation: 'File must stay small for upload',
-    advice: 'Convert to JPG with a typed quality instead: the same dimensions usually compress far smaller than lossless PNG, at the cost of gentle lossy softening.',
-    next: { label: 'Convert HEIC to JPG', href: '/image-tools/heic-to-jpg/' },
+    situation: 'Resize a photo before saving as PNG',
+    advice: 'Enter Width (px) or Height (px) up to 4,096 px to cut pixel count and byte size together.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="heic-small-still-pixels">
-    <h2 id="heic-small-still-pixels" tabindex="-1">Example: small HEIC still, exact pixels</h2>
-    <p>A 48 × 24 still HEIC converts to a 48 × 24 PNG of 126 bytes with blank size fields. A warm pixel at (8, 12) lands at 219, 35, 35 while the bright area exports white, and camera metadata is stripped.</p>
-    <p>At phone scale the bytes explode: a 4032 × 3024 photo measured 6,905,398 bytes as PNG. Type Width (px) 24 to fit the small still into 24 × 12 before downloading for an upload with tight limits.</p>
+  <section class="guide-tip" aria-labelledby="heic-to-png-size-expectation">
+    <h2 id="heic-to-png-size-expectation" tabindex="-1">What happens to file size when HEIC becomes PNG</h2>
+    <p>Converting a 4032 × 3024 iPhone HEIC photo (1.03 MB) at full dimensions produces a 6.91 MB lossless PNG with all EXIF and ICC profile metadata removed. For simple flat graphics like a 48 × 24 still HEIC (514 bytes), the output shrinks to a 126-byte PNG — or 24 × 12 when Width (px) is set to 24.</p>
+    <p>Unless a design workflow requires lossless PNG, choose JPG when submitting multi-megapixel phone photos to strict upload forms.</p>
   </section>
 
   <ToolGuideOptions
-    id="when-heic-png-fits"
-    title="When does HEIC to PNG make sense?"
-    intro="PNG is an editing intermediate and a transparency dead end for HEIC photos: plan accordingly."
-    options={settingChoices}
+    id="heic-to-png-decisions"
+    title="When to keep PNG vs. switch to JPG or cut out"
+    intro="Match the output format to whether you are submitting a form, editing graphics, or cutting out a subject."
+    options={heicPngChoices}
   />
 </ToolLandingGuide>

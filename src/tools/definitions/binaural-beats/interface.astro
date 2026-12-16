@@ -1,0 +1,357 @@
+---
+---<div class="bb-wrap" data-bb>
+  
+  <slot />
+<section class="tool-interface-prehero bb-assist" aria-labelledby="bb-assist-title">
+    <div class="bb-head">
+      <h2 id="bb-assist-title">Start from the beat, then pick a comfortable carrier</h2>
+      <p>The beat is the difference your ears hear between the two channels. The carrier only sets how high the tones sound. Choose a pulse rate below, then press Generate Binaural WAV.</p>
+    </div>
+    <div class="bb-presets" role="group" aria-label="Beat presets">
+      <button type="button" data-bb-preset data-carrier="150" data-beat="2" data-duration="10"><strong>Very slow</strong><span>Carrier 150 Hz · Beat 2 Hz · 10 s</span></button>
+      <button type="button" data-bb-preset data-carrier="180" data-beat="6" data-duration="10"><strong>Slow</strong><span>Carrier 180 Hz · Beat 6 Hz · 10 s</span></button>
+      <button type="button" data-bb-preset data-carrier="200" data-beat="10" data-duration="5"><strong>Default</strong><span>Carrier 200 Hz · Beat 10 Hz · 5 s</span></button>
+      <button type="button" data-bb-preset data-carrier="220" data-beat="18" data-duration="5"><strong>Fast</strong><span>Carrier 220 Hz · Beat 18 Hz · 5 s</span></button>
+      <button type="button" data-bb-preset data-carrier="240" data-beat="32" data-duration="5"><strong>Very fast</strong><span>Carrier 240 Hz · Beat 32 Hz · 5 s</span></button>
+    </div>
+    <p class="bb-readout" data-bb-readout aria-live="polite">Left 200 Hz · Right 210 Hz (10 Hz beat · Alpha — default) · 5 s → ~861.4 KiB stereo WAV</p>
+    <div class="bb-viz">
+      <svg viewBox="0 0 320 132" role="img" data-bb-svg aria-label="Beat envelope diagram: 10 Hz beat, one pulse every 100 ms, two cycles shown">
+        <title>Beat envelope</title>
+        <desc>Two normalized beat pulses. The pulse rate equals the beat offset between the ears.</desc>
+        <line data-bb-mid x1="8" y1="54" x2="312" y2="54"></line>
+        <path data-bb-env d="M8,54 Q46,6 84,54 T160,54 T236,54 T312,54"></path>
+        <line data-bb-tick x1="8" y1="8" x2="8" y2="90"></line>
+        <line data-bb-tick x1="160" y1="8" x2="160" y2="90"></line>
+        <line data-bb-tick x1="312" y1="8" x2="312" y2="90"></line>
+        <text data-bb-l0 x="8" y="106">0</text>
+        <text data-bb-l1 x="160" y="106">100 ms</text>
+        <text data-bb-l2 x="312" y="106">200 ms</text>
+        <text data-bb-cap x="160" y="122">2 beat cycles · normalized schematic</text>
+      </svg>
+      <ul class="bb-bands">
+        <li data-bb-band="delta"><strong>1–4 Hz · Delta</strong><span>Long, slow pulses.</span></li>
+        <li data-bb-band="theta"><strong>4–8 Hz · Theta</strong><span>Unhurried pulses.</span></li>
+        <li data-bb-band="alpha"><strong>8–14 Hz · Alpha</strong><span>Default offset of 10 Hz.</span></li>
+        <li data-bb-band="beta"><strong>14–30 Hz · Beta</strong><span>Noticeably faster beating.</span></li>
+        <li data-bb-band="gamma"><strong>30–40 Hz · Gamma</strong><span>Bright and buzzy. Keep the volume modest.</span></li>
+      </ul>
+    </div>
+    <p class="bb-note">Use stereo headphones to keep the left and right tones separate. Values clamp to 60–1000 Hz carrier, 1–40 Hz beat and 1–30 s. Output level is fixed with a short 20 ms edge fade, and everything is synthesized locally in this tab.</p>
+  </section>
+</div>
+
+<script>
+  (() => {
+    const roots = document.querySelectorAll<HTMLElement>('[data-bb]');
+    for (let r = 0; r < roots.length; r += 1) {
+      const root = roots[r];
+      if (!root || root.dataset.bbReady === 'true') continue;
+      const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+      if (!form) continue;
+      try {
+        const cfg = JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string };
+        if (cfg.slug && cfg.slug !== 'binaural-beats') continue;
+      } catch {
+        continue;
+      }
+      const carrierEl = form.querySelector<HTMLInputElement>('input[name="carrier"]');
+      const beatEl = form.querySelector<HTMLInputElement>('input[name="beat"]');
+      const durEl = form.querySelector<HTMLInputElement>('input[name="duration"]');
+      const readout = root.querySelector<HTMLElement>('[data-bb-readout]');
+      const svg = root.querySelector<SVGSVGElement>('[data-bb-svg]');
+      const env = root.querySelector<SVGPathElement>('[data-bb-env]');
+      const label1 = root.querySelector<SVGTextElement>('[data-bb-l1]');
+      const label2 = root.querySelector<SVGTextElement>('[data-bb-l2]');
+      const presets = [...root.querySelectorAll<HTMLButtonElement>('[data-bb-preset]')];
+      const bands = [...root.querySelectorAll<HTMLElement>('[data-bb-band]')];
+      if (!carrierEl || !beatEl || !durEl || !readout || !svg || !env || !label1 || !label2) continue;
+      root.dataset.bbReady = 'true';
+
+      const clampCarrier = (raw: string): number => {
+        const n = Number(raw);
+        const v = Number.isFinite(n) ? n : 200;
+        return Math.min(1000, Math.max(60, v));
+      };
+      const clampBeat = (raw: string): number => {
+        const n = Number(raw);
+        const v = Number.isFinite(n) ? n : 10;
+        return Math.min(40, Math.max(1, v));
+      };
+      const clampDuration = (raw: string): number => {
+        const n = Number(raw);
+        const v = Number.isFinite(n) ? n : 5;
+        return Math.min(30, Math.max(1, v));
+      };
+      const bandFor = (beat: number): { key: string; name: string; hint: string } => {
+        if (beat < 4) return { key: 'delta', name: 'Delta', hint: 'very slow' };
+        if (beat < 8) return { key: 'theta', name: 'Theta', hint: 'slow' };
+        if (beat < 14) return { key: 'alpha', name: 'Alpha', hint: 'default' };
+        if (beat < 30) return { key: 'beta', name: 'Beta', hint: 'fast' };
+        return { key: 'gamma', name: 'Gamma', hint: 'very fast' };
+      };
+      const fmtNum = (v: number): string => {
+        const rounded = Math.round(v * 100) / 100;
+        return String(rounded);
+      };
+      const fmtSize = (bytes: number): string => {
+        if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MiB';
+        return (bytes / 1024).toFixed(1) + ' KiB';
+      };
+      const fmtPeriod = (beat: number): string => {
+        const ms = 1000 / beat;
+        return ms >= 100 ? String(Math.round(ms)) : ms.toFixed(1);
+      };
+
+      const drawEnvelope = (): void => {
+        const N = 160;
+        let d = '';
+        for (let i = 0; i <= N; i += 1) {
+          const x = 8 + (304 * i) / N;
+          const y = 54 - 36 * Math.sin((2 * Math.PI * 2 * i) / N);
+          d += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1);
+        }
+        env.setAttribute('d', d);
+      };
+
+      const update = (): void => {
+        const carrier = clampCarrier(carrierEl.value);
+        const beat = clampBeat(beatEl.value);
+        const duration = clampDuration(durEl.value);
+        const right = carrier + beat;
+        const band = bandFor(beat);
+        const frames = Math.round(44100 * duration);
+        const bytes = 44 + frames * 4;
+        const clamped =
+          carrierEl.value === '' || beatEl.value === '' || durEl.value === '' ||
+          Number(carrierEl.value) !== carrier || Number(beatEl.value) !== beat || Number(durEl.value) !== duration;
+        readout.textContent =
+          'Left ' + fmtNum(carrier) + ' Hz · Right ' + fmtNum(right) + ' Hz (' + fmtNum(beat) + ' Hz beat · ' +
+          band.name + ' — ' + band.hint + ') · ' + fmtNum(duration) + ' s → ~' + fmtSize(bytes) + ' stereo WAV' +
+          (clamped ? ' · clamped to 60–1000 / 1–40 / 1–30' : '');
+        const period = fmtPeriod(beat);
+        label1.textContent = period + ' ms';
+        label2.textContent = fmtPeriod(beat / 2) + ' ms';
+        svg.setAttribute(
+          'aria-label',
+          'Beat envelope diagram: ' + fmtNum(beat) + ' Hz beat, one pulse every ' + period +
+          ' ms, two cycles shown normalized. Left ' + fmtNum(carrier) + ' Hz, right ' + fmtNum(right) + ' Hz.'
+        );
+        presets.forEach((btn) => {
+          const match =
+            Number(btn.getAttribute('data-carrier')) === carrier &&
+            Number(btn.getAttribute('data-beat')) === beat &&
+            Number(btn.getAttribute('data-duration')) === duration;
+          btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+        });
+        bands.forEach((li) => {
+          if (li.getAttribute('data-bb-band') === band.key) li.setAttribute('data-active', 'true');
+          else li.removeAttribute('data-active');
+        });
+      };
+
+      presets.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const c = btn.getAttribute('data-carrier') || '200';
+          const b = btn.getAttribute('data-beat') || '10';
+          const d = btn.getAttribute('data-duration') || '5';
+          carrierEl.value = c;
+          beatEl.value = b;
+          durEl.value = d;
+          carrierEl.dispatchEvent(new Event('input', { bubbles: true }));
+          beatEl.dispatchEvent(new Event('input', { bubbles: true }));
+          durEl.dispatchEvent(new Event('input', { bubbles: true }));
+          carrierEl.dispatchEvent(new Event('change', { bubbles: true }));
+          beatEl.dispatchEvent(new Event('change', { bubbles: true }));
+          durEl.dispatchEvent(new Event('change', { bubbles: true }));
+          update();
+          carrierEl.focus({ preventScroll: true });
+        });
+      });
+      carrierEl.addEventListener('input', update);
+      beatEl.addEventListener('input', update);
+      durEl.addEventListener('input', update);
+      carrierEl.addEventListener('change', update);
+      beatEl.addEventListener('change', update);
+      durEl.addEventListener('change', update);
+      drawEnvelope();
+      update();
+    }
+  })();
+</script>
+
+<style>
+  .bb-wrap {
+    display: contents;
+  }
+  .bb-assist {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    margin-block-end: 16px;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    border-radius: 12px;
+  }
+  .bb-head {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .bb-head h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    letter-spacing: -0.01em;
+    color: var(--deep-blue);
+  }
+  .bb-head p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .bb-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bb-presets button {
+    display: grid;
+    gap: 2px;
+    flex: 1 1 150px;
+    min-block-size: 52px;
+    min-inline-size: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    text-align: center;
+  }
+  .bb-presets button strong {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .bb-presets button span {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .bb-presets button:hover {
+    border-color: var(--primary);
+  }
+  .bb-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bb-presets button[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+  .bb-readout {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .bb-viz {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .bb-viz {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+  .bb-assist svg {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    background: var(--canvas-soft);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .bb-assist [data-bb-env] {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .bb-assist [data-bb-mid] {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+  }
+  .bb-assist [data-bb-tick] {
+    stroke: var(--primary-pressed);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+  }
+  .bb-assist svg text {
+    font-size: 10px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .bb-assist [data-bb-l1] {
+    text-anchor: middle;
+  }
+  .bb-assist [data-bb-l2] {
+    text-anchor: end;
+  }
+  .bb-assist [data-bb-cap] {
+    text-anchor: middle;
+  }
+  .bb-bands {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bb-bands li {
+    margin: 0;
+    padding: 8px 12px;
+    border-inline-start: 3px solid var(--line-strong);
+    background: var(--canvas-soft);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+  .bb-bands li[data-active="true"] {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+  .bb-bands strong {
+    display: block;
+    font-variant-numeric: tabular-nums;
+  }
+  .bb-bands span {
+    color: var(--muted);
+  }
+  .bb-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  @media (max-width: 479px) {
+    .bb-assist {
+      padding: 14px;
+    }
+    .bb-presets button {
+      flex-basis: 100%;
+    }
+  }
+</style>

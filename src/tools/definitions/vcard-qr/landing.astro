@@ -12,36 +12,42 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const vcardChoices = [
   {
-    situation: 'You need to share Wi-Fi instead of a person',
-    advice: 'Encode a WIFI: payload with network name, security type, and hidden flag so guests join by scanning rather than typing.',
-    next: { label: 'Share logins with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
+    situation: 'Your contact details exceed the 180-byte QR limit',
+    advice: 'Shorten Organization, drop optional fields, or encode a short link to an online profile page instead of embedding full text.',
+    next: { label: 'Encode a profile URL with QR Generator', href: '/utilities-tools/qr-generator/' },
   },
   {
-    situation: 'You only need a link or a short message',
-    advice: 'Encode plain text directly with automatic version sizing and matching SVG plus payload-text downloads.',
-    next: { label: 'Encode text with QR Generator', href: '/utilities-tools/qr-generator/' },
+    situation: 'A name or company includes commas, semicolons, or accents',
+    advice: 'Commas and semicolons pass through verbatim without escaping, and accented characters take extra UTF-8 bytes. Check contact-qr.txt and run a test scan before printing.',
+    next: { label: 'Verify the QR graphic with QR Scanner', href: '/utilities-tools/qr-scanner/' },
   },
   {
-    situation: 'You want to verify a printed card still scans',
-    advice: 'Decode the printed SVG and compare it against contact-qr.txt, which stores the exact encoded lines byte-for-byte.',
-    next: { label: 'Decode printed codes with QR Scanner', href: '/utilities-tools/qr-scanner/' },
+    situation: 'You are printing event badges or desk cards',
+    advice: 'Download contact-qr.svg so graphics software can scale the vector squares crisply at any size without blurring.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="vcard-qr-ada-example">
-    <h2 id="vcard-qr-ada-example" tabindex="-1">Example: Ada Lovelace encodes seven lines at version 7</h2>
-    <p>Entering Name <code>Ada Lovelace</code>, Phone <code>+1-555-0100</code>, Email <code>ada@example.com</code>, and Organization <code>Scribbleminds</code> builds seven lines in fixed order — FN, then ORG, TEL;TYPE=CELL, and EMAIL — reported as a 45×45 symbol at version 7 with a 424 by 424 SVG. The result line names the size, version, and payload start.</p>
-    <p>Version stays 3.0 with BEGIN and END lines, a blank Email leaves no EMAIL line at all, and commas or semicolons pass through exactly as typed. All payloads share the 180-byte ECC-medium ceiling, and <code>contact-qr.txt</code> holds the exact bytes the modules encode.</p>
+  <section class="guide-tip" aria-labelledby="vcard-qr-payload-example">
+    <h2 id="vcard-qr-payload-example" tabindex="-1">vCard QR example and exact text payload</h2>
+    <p>Entering <strong>Ada Lovelace</strong>, Phone <strong>+1-555-0100</strong>, Email <strong>ada@example.com</strong>, and Organization <strong>Scribbleminds</strong> builds a 7-line, 115-byte vCard 3.0 payload (Version 7, <strong>45 × 45</strong> modules, <strong>424 × 424 px</strong> SVG):</p>
+    <pre><code>BEGIN:VCARD
+VERSION:3.0
+FN:Ada Lovelace
+ORG:Scribbleminds
+TEL;TYPE=CELL:+1-555-0100
+EMAIL:ada@example.com
+END:VCARD</code></pre>
+    <p>Line order is always <code>FN</code>, <code>ORG</code>, <code>TEL;TYPE=CELL</code>, and <code>EMAIL</code> using Unix line breaks, regardless of entry order. Blank fields omit their lines completely, blank Name defaults to <code>FN:Contact</code>, and <code>contact-qr.txt</code> matches the encoded QR bytes exactly (capped at 180 UTF-8 bytes).</p>
   </section>
 
   <ToolGuideOptions
-    id="vcard-qr-choices"
-    title="When a contact code needs a different tool"
-    intro="Use Contact QR Code for contact cards; switch when the payload is network access or plain text."
-    options={settingChoices}
+    id="vcard-qr-fit-options"
+    title="Keep contact QR codes compact and scannable"
+    intro="Stay under the 180-byte ceiling and check special punctuation before sending cards to print."
+    options={vcardChoices}
   />
 </ToolLandingGuide>

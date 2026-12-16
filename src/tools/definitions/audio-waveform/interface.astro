@@ -1,0 +1,223 @@
+---
+// Reading aid for Audio Waveform. The working workbench form stays untouched
+// in the single outlet below; this section only explains the fixed 1200x240
+// render (time left-to-right, amplitude up-down, left channel only) and
+// confirms the rendered duration via the real [data-wb-meta] text.
+---
+<div class="aw-wave" data-aw>
+  
+  <slot />
+<section class="tool-interface-prehero aw-help" aria-labelledby="aw-help-title">
+    <h2 class="aw-title" id="aw-help-title">How to read the waveform</h2>
+    <p class="aw-lead">
+      Decodes in this tab (up to 50&nbsp;MB) — nothing is uploaded. One run renders
+      one fixed <strong>1200 × 240 PNG</strong> from the left channel: time runs
+      left → right, loudness runs up → down around the center line.
+    </p>
+    <div class="aw-cols">
+      <figure class="aw-fig">
+        <svg viewBox="0 0 320 132" role="img" aria-labelledby="awSvgTitle awSvgDesc">
+          <title id="awSvgTitle">Waveform reading diagram</title>
+          <desc id="awSvgDesc">
+            Navy rectangle with a dashed center line. A flat blue line means silence;
+            taller vertical blue strokes mean louder sound. Time flows left to right.
+          </desc>
+          <rect x="0" y="0" width="320" height="108" rx="8" fill="#051c2c"></rect>
+          <line x1="10" y1="54" x2="310" y2="54" stroke="#ffffff" stroke-opacity="0.35" stroke-dasharray="4 4" stroke-width="1"></line>
+          <path
+            d="M12 54 H72 L80 42 L88 66 L96 38 L104 70 L112 54 H148 L158 18 L168 90 L178 24 L188 84 L198 48 L206 60 L214 54 H308"
+            fill="none"
+            stroke="#2251ff"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ></path>
+          <line x1="12" y1="122" x2="308" y2="122" stroke="#cbd5e1" stroke-opacity="0.6" stroke-width="1"></line>
+          <polygon points="308,122 300,118.5 300,125.5" fill="#cbd5e1" opacity="0.8"></polygon>
+          <text x="12" y="114" font-size="9" fill="#cbd5e1" opacity="0.9">start</text>
+          <text x="288" y="114" font-size="9" fill="#cbd5e1" opacity="0.9">end</text>
+        </svg>
+        <figcaption>
+          Blue on navy (<code>#2251ff</code> on <code>#051c2c</code>). Tall strokes are
+          loud, a flat center line is silence. Stereo files draw the left channel only.
+        </figcaption>
+      </figure>
+      <ul class="aw-keys">
+        <li><strong>Left → right is time.</strong> A long clip is summarized into the same 1200 columns; it never scrolls or zooms.</li>
+        <li><strong>Up / down is loudness.</strong> Flat at the middle means silence; strokes reaching near the top and bottom mean near full scale.</li>
+        <li><strong>Left channel only.</strong> A stereo file with a quiet left side draws quiet even when the right side is loud.</li>
+      </ul>
+    </div>
+    <p class="aw-note" data-aw-live aria-live="polite">
+      Choose an audio file, then press Audio Waveform — the picture and its download appear in Output.
+    </p>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var DEFAULT_NOTE =
+      'Choose an audio file, then press Audio Waveform — the picture and its download appear in Output.';
+    var READY_NOTE = 'File loaded — press Audio Waveform to render the 1200 × 240 PNG.';
+
+    for (var i = 0; i < document.querySelectorAll<HTMLElement>('[data-aw]').length; i += 1) {
+      (function (root) {
+        if (root.dataset.awReady) return;
+        var form = root.querySelector('form[data-workbench-tool]');
+        if (!form) return;
+        try {
+          var config = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+          if (config.slug && config.slug !== 'audio-waveform') return;
+        } catch (e) {
+          /* fall through: bind by field names */
+        }
+        root.dataset.awReady = 'true';
+
+        const note = root.querySelector<HTMLElement>('[data-aw-live]');
+        var meta = form.querySelector<HTMLElement>('[data-wb-meta]');
+        var output = form.querySelector<HTMLElement>('[data-wb-output]');
+        var fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+        var clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+        if (!note || !meta) return;
+
+        const sync = () => {
+          var text = meta ? (meta.textContent || '') : '';
+          var hidden = !meta || meta.hidden;
+          var m = /Waveform of ([\d.]+)s audio rendered to PNG\./.exec(text);
+          if (!hidden && m) {
+            var dur = parseFloat(m[1]);
+            var per = isFinite(dur) ? (dur * 1000) / 1200 : NaN;
+            var perText = isFinite(per) ? (per >= 1 ? per.toFixed(1) : per.toFixed(2)) + ' ms' : '—';
+            note.textContent =
+              'Rendered ' + m[1] + 's across 1200 px — about ' + perText + ' per column. ' +
+              'Tall blue strokes are loud; a flat center line is silence (left channel only).';
+            return;
+          }
+          if (fileInput && fileInput.files && fileInput.files.length) {
+            note.textContent = READY_NOTE;
+            return;
+          }
+          note.textContent = DEFAULT_NOTE;
+        }
+
+        if (fileInput) {
+          fileInput.addEventListener('change', function () {
+            window.setTimeout(sync, 0);
+          });
+        }
+        if (clearBtn) {
+          clearBtn.addEventListener('click', function () {
+            window.setTimeout(sync, 0);
+          });
+        }
+        if (output) {
+          new MutationObserver(sync).observe(output, { childList: true });
+        }
+        new MutationObserver(sync).observe(meta, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['hidden'],
+        });
+        sync();
+      })(document.querySelectorAll<HTMLElement>('[data-aw]')[i]);
+    }
+  })();
+</script>
+
+<style>
+  .aw-wave {
+    display: contents;
+  }
+  .aw-help {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    margin-block-end: 16px;
+    padding: clamp(14px, 2vw, 20px);
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  .aw-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .aw-lead {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .aw-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .aw-cols {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 20px;
+    }
+  }
+  .aw-fig {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--muted);
+  }
+  .aw-fig svg {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: #051c2c;
+  }
+  .aw-fig figcaption {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .aw-fig figcaption code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    background: var(--hover);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+  .aw-keys {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .aw-keys li {
+    margin: 0;
+    padding: 8px 12px;
+    border-inline-start: 3px solid var(--primary);
+    background: var(--canvas-soft);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .aw-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

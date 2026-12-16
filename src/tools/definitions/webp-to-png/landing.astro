@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const webpChoices = [
   {
-    situation: 'Graphic with transparency for an editor',
-    advice: 'Convert with blank size fields to preserve every alpha pixel losslessly. Soft edges and cutouts survive exactly for compositing work.',
+    situation: 'Keep smooth transparency for logos or overlays',
+    advice: 'Stay on WebP to PNG. Both lossless and lossy WebP alpha channels carry cleanly into 8-bit RGBA PNG at original dimensions.',
   },
   {
-    situation: 'Animation you want to keep playing',
-    advice: 'Neither PNG nor JPG keeps motion: only the first frame exports. Convert to GIF when the loop must survive.',
-    next: { label: 'Convert WebP to GIF', href: '/image-tools/webp-to-gif/' },
+    situation: 'Preserve multi-frame WebP animation',
+    advice: 'Single-image PNG discards frames after frame 1. Switch formats to carry loop counts and frame timing.',
+    next: { label: 'Keep animation with WebP to GIF', href: '/image-tools/webp-to-gif/' },
   },
   {
-    situation: 'Upload form lists JPG or PNG only',
-    advice: 'Convert to the listed format at full size, then compare bytes with the limit. Photos usually need JPG; interface graphics usually need PNG.',
-    next: { label: 'Convert WebP to JPG', href: '/image-tools/webp-to-jpg/' },
+    situation: 'Reduce file size for opaque photos',
+    advice: 'Photos exported as PNG can grow substantially. Convert opaque WebP photos to JPG when a byte cap matters.',
+    next: { label: 'Export smaller photos with WebP to JPG', href: '/image-tools/webp-to-jpg/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="webp-four-band-png">
-    <h2 id="webp-four-band-png" tabindex="-1">Example: four-band WebP keeps every pixel</h2>
-    <p>A 64 × 32 lossless WebP with orange, purple, half-transparent teal, and clear bands converts to a 64 × 32 PNG of 133 bytes. Band centers decode exactly, including the teal at 18, 164, 178, 128 and the fully clear pixels.</p>
-    <p>Type Width (px) 32 to fit the picture into 32 × 16 with the same exact centers. An animated WebP exports only its first displayed frame at the same size, so confirm the opening frame is the one you want before converting.</p>
+  <section class="guide-tip" aria-labelledby="webp-to-png-alpha-example">
+    <h2 id="webp-to-png-alpha-example" tabindex="-1">How WebP transparency and frames export to PNG</h2>
+    <p>A 64 × 32 lossless WebP (80 bytes) containing solid colors, a 50%-opacity teal band (alpha 128), and a transparent section converts to a 133-byte 64 × 32 PNG with every alpha value kept intact. Filling Width (px) with 32 outputs a proportional 32 × 16 PNG (203 bytes) while preserving soft edges.</p>
+    <p>Animated WebP files up to 48 frames are decoded and coalesced, then only the first displayed frame is saved as a still PNG.</p>
   </section>
 
   <ToolGuideOptions
-    id="which-webp-export"
-    title="Should this WebP become PNG or JPG?"
-    intro="Keep transparency and editing room with PNG; choose JPG only for strict photo uploads."
-    options={settingChoices}
+    id="webp-to-png-decisions"
+    title="Choose between PNG, JPG, or animated GIF"
+    intro="Pick the output format that matches transparency, motion, and upload limits."
+    options={webpChoices}
   />
 </ToolLandingGuide>

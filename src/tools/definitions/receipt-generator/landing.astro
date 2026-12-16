@@ -12,36 +12,38 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const receiptChoices = [
   {
-    situation: 'You still need to request payment',
-    advice: 'Draft an invoice with business and customer headers that asks for future payment instead of documenting money received.',
-    next: { label: 'Draft invoices with Invoice Generator', href: '/business-tools/invoice-generator/' },
+    situation: 'Payment is still due rather than already received',
+    advice: 'Use the exact same item syntax in an invoice layout labeled INVOICE instead of RECEIPT when requesting future payment.',
+    next: { label: 'Request payment with Invoice Generator', href: '/business-tools/invoice-generator/' },
   },
   {
-    situation: 'The customer wants an estimate before committing',
-    advice: 'Send a quote with the same line-item math so the customer can approve the figure before any payment happens.',
-    next: { label: 'Estimate with Quote Generator', href: '/business-tools/quote-generator/' },
+    situation: 'You are sending a price estimate before work starts',
+    advice: 'Label the itemized document QUOTE so a customer can approve quantities, unit prices, and tax prior to purchase.',
+    next: { label: 'Prepare an upfront estimate with Price Quote Generator', href: '/business-tools/quote-generator/' },
   },
   {
-    situation: 'You need a fast priced total without headers',
-    advice: 'Skip merchant and payer fields and total Name | Qty | Unit Price lines with a tax rate in one quick bill.',
-    next: { label: 'Total quickly with Simple Bill Generator', href: '/business-tools/bill-generator/' },
+    situation: 'You want quick dollar math with clipboard copy and no party names',
+    advice: 'Receipt Generator provides Print / Save as PDF and .txt download without a Copy output button; use Simple Bill Generator when you only want copyable dollar text.',
+    next: { label: 'Skip headers with Simple Bill Generator', href: '/business-tools/bill-generator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="receipt-generator-cafe-example">
-    <h2 id="receipt-generator-cafe-example" tabindex="-1">Example: a café sale totals USD 13.23</h2>
-    <p>For merchant <code>Costa Café</code> and payer <code>Amelia Reyes</code> in USD at 8% tax, entering <code>Oat latte | 2 | 4.50</code> and <code>Almond croissant | 1 | 3.25</code> builds a RECEIPT block with a USD 12.25 subtotal, USD 0.98 of tax, and USD 13.23 total. Print it, save as PDF, or download the dated <code>receipt-YYYY-MM-DD.txt</code> file for the till.</p>
-    <p>Currency codes normalize to uppercase, and the Tax row prints only when the rate is positive — 0% leaves it out entirely. Unlike the bill tools, running with no usable lines stops with a message asking for at least one <code>Name | Qty | Unit Price</code> row.</p>
+  <section class="guide-tip" aria-labelledby="receipt-format-example">
+    <h2 id="receipt-format-example" tabindex="-1">Example: itemized receipt with custom currency and 5% tax</h2>
+    <p>Setting <strong>Merchant / issuer</strong> to <strong>Harbor Roasters</strong>, <strong>Paid by</strong> to <strong>Lina Novak</strong>, <strong>Currency</strong> to <strong>USD</strong>, <strong>Tax (%)</strong> to <strong>5</strong>, and pasting these lines into <strong>Items (Name | Qty | Unit Price)</strong> creates a dated receipt:</p>
+    <pre><code>Espresso beans (1 kg) | 2 | 24.00
+Paper filters | 1 | 6.00</code></pre>
+    <p>The document outputs <strong>Subtotal: USD 54.00</strong>, <strong>Tax (5%): USD 2.70</strong>, and <strong>TOTAL: USD 56.70</strong> stamped with today’s UTC date (and saves as <code>receipt-YYYY-MM-DD.txt</code>). Leaving <strong>Tax (%)</strong> at <code>0</code> omits the Tax row completely, empty <strong>Currency</strong> reverts to <code>USD</code>, and at least one line item is required.</p>
   </section>
 
   <ToolGuideOptions
-    id="receipt-generator-choices"
-    title="Receipt, invoice, quote, or quick bill"
-    intro="Match the paper to the money: received, requested, estimated, or quickly totaled."
-    options={settingChoices}
+    id="receipt-vs-other-docs"
+    title="Pick the right document for the payment stage"
+    intro="Use Receipt Generator to confirm completed payments, or choose Quote or Invoice before money changes hands."
+    options={receiptChoices}
   />
 </ToolLandingGuide>

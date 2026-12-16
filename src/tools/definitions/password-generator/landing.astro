@@ -12,35 +12,51 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const credentialChoices = [
   {
-    situation: 'Vault master passwords and stored secrets',
-    advice: 'Use 20 characters or more with symbols on; the default length already suits managers.',
-    next: { label: 'Need something memorable? Build a passphrase', href: '/security-tools/passphrase-generator/' },
+    situation: 'Account login saved in a password manager',
+    advice: 'Keep the default 20 characters with Include symbols (!@#$...) checked. At 80 possible characters per position, 20 characters exceed 126 bits of randomness while staying accepted by most signup forms.',
   },
   {
-    situation: 'Sites that reject special characters',
-    advice: 'Untick Include symbols when the form refuses them; output still mixes upper, lower, and digits from a smaller pool.',
+    situation: 'Master password you must memorize or type on a phone',
+    advice: 'Long mixed-symbol strings are hard to recall without copy-paste. Switch to multi-word Diceware passphrases that are easier to type accurately.',
+    next: { label: 'Generate a Diceware passphrase', href: '/security-tools/passphrase-generator/' },
   },
   {
-    situation: 'Short numeric codes instead',
-    advice: 'For PIN-style codes rather than passwords, generate digits-only values built for that shape.',
-    next: { label: 'Generate numeric PINs', href: '/security-tools/pin-generator/' },
+    situation: 'API secret, webhook key, or numeric PIN',
+    advice: 'Use raw hexadecimal or Base64URL bytes for machine-to-machine tokens, or an unbiased numeric generator when a vault or lock requires digits only.',
+    next: { label: 'Create hex or Base64 keys', href: '/security-tools/random-keys/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="password-batch-example">
-    <h2 id="password-batch-example" tabindex="-1">Example: five 20-character passwords</h2>
-    <p>With length 20, count 5, and symbols on, each run returns five fresh 20-character lines mixing lower, upper, digits, and symbols such as ! or ?. Raising the length to 32 keeps the same mix with more characters per line.</p>
-    <p>Every password holds at least one character from each active pool before shuffling, and ambiguous glyphs such as lowercase l and digits 0 and 1 never appear. Copy the password you keep before running again.</p>
+  <section class="guide-tip" aria-labelledby="password-pools-note">
+    <h2 id="password-pools-note" tabindex="-1">How character pools and length affect strength</h2>
+    <p>With <strong>Include symbols (!@#$...)</strong> checked, each character draws uniformly from 80 characters: 25 lowercase letters (omitting <code>l</code>), 24 uppercase letters (omitting <code>I</code> and <code>O</code>), 8 digits (<code>2–9</code>), and 23 symbols. Unchecking symbols narrows the pool to 57 alphanumeric characters so sites that reject punctuation still accept the string:</p>
+    <pre class="pw-pre"><code>{`Length 16, symbols ON  (~101 bits): mK7#pR4@xV9$tB2!
+Length 20, symbols ON  (~126 bits): Q8!vN3#zW6$cT9%hJ4^b
+Length 20, symbols OFF (~116 bits): Q8vN3zW6cT9hJ4bR7mK2`}</code></pre>
+    <p>Generated passwords are never saved after you close or clear the page. Store the password you pick immediately in a password manager rather than regenerating later.</p>
   </section>
 
   <ToolGuideOptions
-    id="password-length-symbols"
-    title="How long, and should symbols stay on?"
-    intro="Match length and symbols to the destination."
-    options={settingChoices}
+    id="choose-credential-style"
+    title="When to adjust symbols, length, or credential type"
+    intro="Match length and character set to whether a password manager, a strict web form, or your own memory will handle the secret."
+    options={credentialChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .pw-pre {
+    margin-block: 16px;
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+</style>

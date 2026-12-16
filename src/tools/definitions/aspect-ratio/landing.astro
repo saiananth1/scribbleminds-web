@@ -1,21 +1,47 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Set Width (px) and Height (px).",
-  "Select Calculate Ratio.",
-  "Read Simplified Ratio, Decimal Ratio and Total Pixels.",
+const { marketing, slug } = Astro.props;
+
+const ratioChoices = [
+  {
+    situation: 'Scale to a height or width other than 720p or 1080p',
+    advice: 'Aspect Ratio Calculator outputs only fixed 720 px and 1080 px equivalent widths. Use Ratio Calculator to solve arbitrary a : b = c : x targets.',
+    next: { label: 'Scale custom dimensions with Ratio Calculator', href: '/utilities-tools/ratio-calculator/' },
+  },
+  {
+    situation: 'Check screen PPI alongside megapixels and ratio',
+    advice: 'Add your display diagonal in inches to calculate pixels per inch (PPI) and classify HD, Full HD, QHD, or 4K resolutions.',
+    next: { label: 'Check PPI with Resolution Calculator', href: '/utilities-tools/resolution-calculator/' },
+  },
+  {
+    situation: 'Actually resize an image file to those dimensions',
+    advice: 'Once you verify proportional pixel dimensions here, resize or crop your photo directly to export a PNG.',
+    next: { label: 'Resize an image to target dimensions', href: '/image-tools/resize-image/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Simplified ratio and pixel count</h2>
-    <p>For example, 1920 by 1080 gives 16:9, Decimal Ratio 1.7778 and Total Pixels 2,073,600, with equivalents 1280 by 720 and 1920 by 1080. By contrast 1366 by 768 gives 683:384, so it is not simplified to 16:9.</p>
-    <p>Simplification is exact only, with no nearest-standard label and no CSS text or download. A side of 0 or blank becomes 1, so empty by 800 reads 1:800. Decimals round before simplifying, and the 720 and 1080 rows are computed widths at fixed height.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="aspect-ratio-example-heading">
+    <h2 id="aspect-ratio-example-heading" tabindex="-1">Example: 1920 × 1080 vs. 1366 × 768</h2>
+    <p>Entering <strong>1920</strong> by <strong>1080</strong> simplifies cleanly to <strong>16:9</strong> with Decimal Ratio <strong>1.7778</strong>, Total Pixels <strong>2,073,600 px (2.07 MP)</strong>, and 720p/1080p widths <strong>1280 × 720</strong> and <strong>1920 × 1080</strong>; <strong>1200 × 800</strong> reduces to <strong>3:2</strong> (0.96 MP). By contrast, <strong>1366 × 768</strong> simplifies strictly by GCD to <strong>683:384</strong> (1.7786) with no nearest-standard rounding.</p>
+    <p>Decimal pixel entries round to whole numbers before dividing (1920.4 × 1080.6 becomes 1920:1081), and zero, negative, or blank sides clamp to <strong>1 px</strong> without erroring (0 × 1080 reads 1:1080). No CSS snippet or image file is generated here.</p>
   </section>
+
+  <ToolGuideOptions
+    id="aspect-ratio-next-steps"
+    title="From pixel ratios to custom scaling and exports"
+    intro="Use exact GCD proportions here, then switch to custom ratio scaling, PPI lookup, or image resizing when exporting files."
+    options={ratioChoices}
+  />
 </ToolLandingGuide>

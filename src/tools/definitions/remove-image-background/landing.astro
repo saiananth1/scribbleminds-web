@@ -2,43 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose one image up to 4 megapixels and 16 MiB.",
-  "Pick the Background color sample corner that sits fully inside the backdrop.",
-  "Set Color tolerance (%) — 15 is the balanced default — then select Remove image background and download the transparent PNG.",
-];
-const backdropChoices = [
+const { marketing, slug } = Astro.props;
+
+const backgroundChoices = [
   {
-    situation: 'Flat logo or icon on white',
-    advice: 'Keep the corner on plain backdrop and hold Color tolerance (%) near 0% to 5%. Only exact-match pixels clear, so anti-aliased edges stay crisp and the subject keeps its color.',
+    situation: 'Photo exceeds the 4-megapixel ceiling',
+    advice: 'Large phone photos fail above 4,000,000 pixels (such as 2,001 × 2,000 px). Scale the photo down first, then remove the backdrop.',
+    next: { label: 'Resize under 4 MP before removing the background', href: '/image-tools/resize-image/' },
   },
   {
-    situation: 'Product photo with soft shadows',
-    advice: 'Start at the 15 default and raise tolerance gradually until shadow fringes clear. Stop as soon as subject areas near the backdrop color start to thin.',
-    next: { label: 'Shrink an oversized photo first', href: '/image-tools/resize-image/' },
+    situation: 'Logo has closed white loops inside letters',
+    advice: 'Corner flood fill stops at enclosed borders like inside "O" or "A". Clear every white pixel across the image instead.',
+    next: { label: 'Clear enclosed white areas with Remove White Background', href: '/image-tools/remove-white-background/' },
   },
   {
-    situation: 'Busy edge or blocked corner',
-    advice: 'Crop away borders, props, or text touching the corner so the sampled pixel is pure backdrop. The fill only travels through connected pixels, so a blocked corner stalls the whole run.',
-    next: { label: 'Crop to a cleaner corner', href: '/image-tools/crop-image/' },
+    situation: 'Subject sits in front of a studio green or blue backdrop',
+    advice: 'Use chroma-key removal with spill suppression when clearing green or blue backdrops around hair and soft clothing edges.',
+    next: { label: 'Key out studio backdrops with Green Screen Remover', href: '/image-tools/green-screen-remover/' },
   },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="red-ring-15">
-    <h2 id="red-ring-15" tabindex="-1">Example: pale grey backdrop at tolerance 15 on a 240 × 120 graphic</h2>
-    <p>Open the 240 × 120 graphic with the pale grey backdrop, keep <strong>Background color sample</strong> on the top-left corner and <strong>Color tolerance (%)</strong> at 15, then select <strong>Remove image background</strong>. The export clears 23,378 pixels to full transparency, including the soft shadow, while the darker patch and the red ring stay intact.</p>
-    <p>Dropping tolerance to 0 keeps only exact-corner pixels, so the shadow and pale disc survive. Enclosed areas with no path to the corner, like the interior of the ring, always stay opaque.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="background-corner-example">
+    <h2 id="background-corner-example" tabindex="-1">Example: 0% vs. 15% Color tolerance on a shadowed backdrop</h2>
+    <p>On a 240 × 120 px graphic over pale gray <code>rgb(233, 236, 239)</code> with a soft <code>rgb(200, 206, 212)</code> shadow, picking <strong>Top left corner</strong> at the default <strong>15%</strong> tolerance allows a 38-unit channel spread, clearing 23,378 connected pixels including the shadow while keeping enclosed centers opaque.</p>
+    <p>Dropping <strong>Color tolerance (%)</strong> to <strong>0%</strong> clears 20,600 exact-match pixels and leaves the shadow visible. Watch for foreground highlights that match the corner color, and note the strict 4-megapixel limit plus single-frame export for animated GIF or WebP files.</p>
   </section>
+
   <ToolGuideOptions
-    id="background-corner-tolerance"
-    title="Which corner and tolerance clear the backdrop?"
-    intro="The corner sets the starting color; tolerance sets how far the fill spreads from it."
-    options={backdropChoices}
+    id="background-removal-choices"
+    title="Pick the right background-removal approach"
+    intro="Switch tools if your photo is over 4 megapixels, contains enclosed white letters, or uses a green screen."
+    options={backgroundChoices}
   />
 </ToolLandingGuide>

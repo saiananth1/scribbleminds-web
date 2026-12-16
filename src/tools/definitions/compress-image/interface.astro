@@ -1,0 +1,180 @@
+---
+---
+<div class="ci" data-ci>
+  <slot />
+</div>
+<script>
+  (function (): void {
+    function formatInt(n: number, locale: string): string {
+      return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
+    }
+
+    function describeDecimal(n: number): string {
+      if (n >= 1000000) {
+        const mb: number = Math.round(n / 10000) / 100;
+        return String(mb) + ' MB';
+      }
+      if (n >= 1000) {
+        const kb: number = Math.round(n / 100) / 10;
+        return String(kb) + ' KB';
+      }
+      return String(n) + ' B';
+    }
+
+    function ensureHint(field: HTMLElement, key: string): HTMLElement {
+      const existing: HTMLElement | null = field.querySelector<HTMLElement>('[data-ci-hint="' + key + '"]');
+      if (existing) return existing;
+      const hint: HTMLParagraphElement = document.createElement('p');
+      hint.setAttribute('data-ci-hint', key);
+      hint.setAttribute('aria-live', 'polite');
+      const err: HTMLElement | null = field.querySelector<HTMLElement>('[data-option-error]');
+      if (err) field.insertBefore(hint, err);
+      else field.append(hint);
+      return hint;
+    }
+
+    function bind(wrap: HTMLElement): void {
+      if (wrap.dataset.ciReady === 'true') return;
+      const form: HTMLFormElement | null = wrap.querySelector<HTMLFormElement>('form[data-browser-tool]');
+      if (!form) return;
+      let slug = '';
+      let locale = 'en';
+      try {
+        const parsed: unknown = JSON.parse(form.getAttribute('data-browser-tool') ?? '{}');
+        if (typeof parsed === 'object' && parsed !== null) {
+          const record: Record<string, unknown> = parsed as Record<string, unknown>;
+          const rawSlug: unknown = record['slug'];
+          if (typeof rawSlug === 'string') slug = rawSlug;
+          const rawLocale: unknown = record['locale'];
+          if (typeof rawLocale === 'string' && rawLocale !== '') locale = rawLocale;
+        }
+      } catch {
+        slug = '';
+      }
+      if (slug !== '' && slug !== 'compress-image') return;
+      const bytesEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="bytes"]');
+      const formatEl: HTMLSelectElement | null = form.querySelector<HTMLSelectElement>('select[name="output"]');
+      const scaleEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="downscale"]');
+      if (!bytesEl || !formatEl || !scaleEl) return;
+      const bytesInput: HTMLInputElement = bytesEl;
+      const formatSelect: HTMLSelectElement = formatEl;
+      const downscaleInput: HTMLInputElement = scaleEl;
+      const bytesField: HTMLElement | null = bytesInput.closest<HTMLElement>('[data-option]');
+      const formatField: HTMLElement | null = formatSelect.closest<HTMLElement>('[data-option]');
+      const scaleField: HTMLElement | null = downscaleInput.closest<HTMLElement>('[data-option]');
+      if (!bytesField || !formatField || !scaleField) return;
+      const bytesHint: HTMLElement = ensureHint(bytesField, 'bytes');
+      const formatHint: HTMLElement = ensureHint(formatField, 'format');
+      const scaleHint: HTMLElement = ensureHint(scaleField, 'scale');
+      wrap.dataset.ciReady = 'true';
+
+      let staged: File[] = [];
+
+      function syncBytes(): void {
+        const raw: string = bytesInput.value.trim();
+        if (raw === '') {
+          bytesHint.textContent = 'Enter a whole number from 1 to 16,777,216 bytes. The shortcuts above fill this in; 1 KB is 1,000 bytes.';
+          return;
+        }
+        if (!(/^[0-9]+$/.test(raw))) {
+          bytesHint.textContent = 'Use whole bytes only, from 1 to 16,777,216. Multiply KB by 1,000 or MB by 1,000,000.';
+          return;
+        }
+        const n: number = Number(raw);
+        if (!Number.isSafeInteger(n) || n < 1 || n > 16777216) {
+          bytesHint.textContent = 'Use a whole number from 1 to 16,777,216 bytes. The largest ceiling is 16,777,216 bytes.';
+          return;
+        }
+        const target: string = formatInt(n, locale) + ' bytes (≈ ' + describeDecimal(n) + ')';
+        if (staged.length === 0) {
+          bytesHint.textContent = target + '. Stage an image to compare its size against this ceiling.';
+          return;
+        }
+        const file: File = staged[0];
+        const original: string = formatInt(file.size, locale) + ' bytes (≈ ' + describeDecimal(file.size) + ')';
+        if (file.size <= 0) {
+          bytesHint.textContent = target + '. The staged file reports no readable size.';
+          return;
+        }
+        if (n >= file.size) {
+          bytesHint.textContent = target + ', above the staged ' + original + ' original. The export still re-encodes and usually lands smaller.';
+          return;
+        }
+        const pct: number = Math.max(1, Math.round((n / file.size) * 100));
+        bytesHint.textContent = target + ', about ' + String(pct) + '% of the staged ' + original + ' original. Quality drops first; expect visible softening on small ceilings.';
+      }
+
+      function syncFormat(): void {
+        if (formatSelect.value === 'webp') {
+          formatHint.textContent = 'WebP keeps transparency and is usually smaller on photos. Choose it only when the form accepts WebP uploads.';
+        } else {
+          formatHint.textContent = 'JPG suits photos and most forms. Transparent areas flatten to white; switch to WebP to keep transparency.';
+        }
+      }
+
+      function syncScale(): void {
+        if (downscaleInput.checked) {
+          scaleHint.textContent = 'On: when quality alone cannot fit, width and height shrink in 70% steps until the file fits or reaches one pixel.';
+        } else {
+          scaleHint.textContent = 'Off: original dimensions are kept. An unreachable ceiling shows an error instead of a smaller image.';
+        }
+      }
+
+      function syncAll(): void {
+        syncBytes();
+        syncFormat();
+        syncScale();
+      }
+
+      bytesInput.addEventListener('input', syncBytes);
+      bytesInput.addEventListener('change', syncBytes);
+      formatSelect.addEventListener('input', syncFormat);
+      formatSelect.addEventListener('change', syncFormat);
+      downscaleInput.addEventListener('input', syncScale);
+      downscaleInput.addEventListener('change', syncScale);
+
+      form.addEventListener('tool-files', (event: Event): void => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        if (!Array.isArray(detail)) {
+          staged = [];
+          syncBytes();
+          return;
+        }
+        staged = detail.filter((item: unknown): item is File => item instanceof File);
+        syncBytes();
+      });
+
+      form.addEventListener('reset', (): void => {
+        window.setTimeout((): void => {
+          staged = [];
+          syncAll();
+        }, 0);
+      });
+      const clearBtn: HTMLButtonElement | null = form.querySelector<HTMLButtonElement>('[data-clear]');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', (): void => {
+          window.setTimeout(syncBytes, 0);
+        });
+      }
+
+      syncAll();
+    }
+
+    document.querySelectorAll<HTMLElement>('[data-ci]').forEach(bind);
+  })();
+</script>
+<style>
+  .ci {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .ci :global([data-ci-hint]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

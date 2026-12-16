@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props { slug: string; marketing: ToolMarketingContent }
@@ -10,6 +11,22 @@ const howToSteps = [
   "Set Semitones to the shift you want, negative or positive.",
   "Press Audio Pitch, then download the file ending in pitch.wav.",
 ];
+const pitchChoices = [
+  {
+    situation: "Vocal or instrument slightly out of tune",
+    advice: "Nudge ±1–2 semitones and re-run; the timing shift stays hard to notice.",
+  },
+  {
+    situation: "Sample needs a new key",
+    advice: "Jump a fourth (+5) or fifth (+7); raised audio ends early with silence, lowered audio loses its tail.",
+    next: { label: "Trim the silent tail to WAV", href: "/media-tools/audio-trim/" },
+  },
+  {
+    situation: "Effect needs an octave",
+    advice: "Use ±12 to double or halve the pitch, or 0 to confirm no change first.",
+    next: { label: "Balance the shifted WAV", href: "/media-tools/normalize-audio/" },
+  },
+];
 ---
 
 <ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
@@ -18,4 +35,10 @@ const howToSteps = [
     <p>For example, a 440 Hz tone shifted by plus 2 semitones plays near 493.88 Hz, with the same duration. Positive values raise pitch and negative values lower it, clamped to minus 24 to plus 24.</p>
     <p>Pitch and playback progress move together here. This is detuning rather than pitch preserving stretch, so timing relationships inside the file change.</p>
   </section>
+  <ToolGuideOptions
+    id="audio-pitch-choices"
+    title="Pick the shift for the job"
+    intro="Match the semitones to what sounds wrong; small moves stay subtle, big jumps trade timing for drama."
+    options={pitchChoices}
+  />
 </ToolLandingGuide>

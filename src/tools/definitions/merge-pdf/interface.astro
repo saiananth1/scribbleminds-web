@@ -1,0 +1,121 @@
+<div class="merge-wrap" data-merge-enhance>
+  <slot />
+</div>
+<script>
+  (() => {
+    const wrap = document.querySelector<HTMLElement>('[data-merge-enhance]');
+    if (!wrap || wrap.dataset.ready === 'true') return;
+    const workspace = wrap.querySelector<HTMLElement>('[data-pdf-workspace="merge"]');
+    if (!workspace) return;
+    wrap.dataset.ready = 'true';
+    const list = workspace.querySelector<HTMLOListElement>('ol[data-list]');
+    const status = workspace.querySelector<HTMLElement>('[data-status]');
+    const errorEl = workspace.querySelector<HTMLElement>('[data-error]');
+    const stage = workspace.querySelector<HTMLElement>('.pdf-grid-stage');
+    if (!list || !status || !stage) return;
+    const panel = document.createElement('div');
+    panel.setAttribute('data-merge-tally', '');
+    panel.hidden = true;
+    const tally = document.createElement('p');
+    tally.setAttribute('data-merge-tally-line', '');
+    const hint = document.createElement('p');
+    hint.setAttribute('data-merge-hint', '');
+    hint.textContent = 'List order is the merged order — the top file supplies page 1 of merged.pdf. Drag files or use Move up and Move down.';
+    const warn = document.createElement('p');
+    warn.setAttribute('data-merge-warn', '');
+    warn.hidden = true;
+    panel.append(tally, hint, warn);
+    stage.insertBefore(panel, list);
+    const update = (): void => {
+      const rows: HTMLElement[] = Array.from(list.querySelectorAll<HTMLElement>(':scope > li:not(.pdf-add-card-item)'));
+      const count: number = rows.length;
+      if (count === 0) {
+        panel.hidden = true;
+        return;
+      }
+      panel.hidden = false;
+      const statusText: string = (status.textContent ?? '').trim();
+      tally.textContent = statusText || `${count} ${count === 1 ? 'file' : 'files'} selected`;
+      const captions: string[] = rows.map((row: HTMLElement): string => (row.textContent ?? ''));
+      const unreadable: boolean = captions.some((text: string): boolean => text.includes('? pages'));
+      let message = '';
+      if (count < 2) {
+        message = 'Add at least one more PDF — merging needs 2–12 unlocked files.';
+      } else if (unreadable) {
+        message = 'One file shows ? pages and could not be read here — it may be password-protected. Unlock it, then re-add the unlocked copy.';
+      } else if (/Counting pages/.test(statusText)) {
+        message = 'Counting pages — totals update as each PDF opens.';
+      } else {
+        const pagesMatch: RegExpMatchArray | null = statusText.match(/(\d+)\s+of\s+100\s+pages/);
+        const totalPages: number = pagesMatch ? Number(pagesMatch[1]) : 0;
+        if (totalPages > 100) {
+          message = 'Over the 100-page limit — remove a file or shorten a source before merging.';
+        } else if (totalPages >= 90 && totalPages <= 100) {
+          message = `Near the 100-page limit at ${totalPages} pages — extra pages will be refused at merge time.`;
+        } else if (count >= 12) {
+          message = 'At the 12-file maximum — remove a file before adding another.';
+        } else if (count >= 10) {
+          message = `Holding ${count} of 12 files — combine smaller packets if more remain.`;
+        }
+      }
+      warn.textContent = message;
+      warn.hidden = message === '';
+      if (message === '') {
+        panel.removeAttribute('data-warn');
+      } else {
+        panel.setAttribute('data-warn', '');
+      }
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(list, { childList: true, subtree: true, characterData: true });
+    observer.observe(status, { childList: true, subtree: true, characterData: true });
+    if (errorEl) {
+      observer.observe(errorEl, { childList: true, subtree: true, characterData: true });
+    }
+    update();
+  })();
+</script>
+<style>
+  .merge-wrap {
+    display: contents;
+  }
+  .merge-wrap :global([data-merge-tally]) {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    max-inline-size: 100%;
+  }
+  .merge-wrap :global([data-merge-tally][hidden]) {
+    display: none;
+  }
+  .merge-wrap :global([data-merge-tally] p) {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .merge-wrap :global([data-merge-tally-line]) {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .merge-wrap :global([data-merge-hint]) {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .merge-wrap :global([data-merge-warn]) {
+    color: var(--muted);
+  }
+  .merge-wrap :global([data-merge-warn]:not([hidden])) {
+    padding: 8px 10px;
+    border-inline-start: 3px solid var(--warning, #b7791f);
+    background: var(--warning-surface, #fef6e7);
+    color: var(--ink);
+  }
+  .merge-wrap :global([data-merge-tally][data-warn] [data-merge-warn]:not([hidden])) {
+    border-inline-start-color: var(--warning, #b7791f);
+  }
+</style>

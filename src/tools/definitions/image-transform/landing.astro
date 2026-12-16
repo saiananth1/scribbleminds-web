@@ -2,43 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose up to 20 images to open the Degrees, Flip, Crop ratio, and Frame thickness (px) controls.",
-  "Set Degrees to 0, 90, 180, or 270, pick Flip and Crop ratio, and set Frame thickness (px) up to 120.",
-  "Run Image Transform and download the PNG, or the ZIP when several files ran together.",
-];
-const batchChoices = [
+const { marketing, slug } = Astro.props;
+
+const transformChoices = [
   {
-    situation: 'Mixed sideways and upright shots',
-    advice: 'Set Degrees 90 for the sideways set and leave Flip on none; the flip mirrors source axes before the clockwise turn, so combine them deliberately. A quarter turn swaps width and height before the crop is measured.',
+    situation: 'Need an asymmetric rectangle crop rather than centered ratios',
+    advice: 'Image Transform crops only the center to fixed ratios like 1:1 or 16:9. Position a custom box anywhere on one photo instead.',
+    next: { label: 'Crop a custom percentage box with Crop image', href: '/image-tools/crop-image/' },
   },
   {
-    situation: 'Uniform squares or banners for a grid',
-    advice: 'Pick Crop ratio 1:1 for avatars or 16:9 for banners and keep Degrees at 0. The crop centers on the rotated image, so an 80 × 40 photo yields a 40 × 40 square from x = 20.',
-    next: { label: 'Crop many images to one ratio', href: '/image-tools/batch-crop/' },
+    situation: 'Only fixing one sideways phone photo',
+    advice: 'Use Rotate image for single-photo 90° or 180° turns with EXIF auto-orientation baked directly into a PNG.',
+    next: { label: 'Turn a single photo with Rotate image', href: '/image-tools/rotate-image/' },
   },
   {
-    situation: 'Framed exports for a gallery wall',
-    advice: 'Set Frame thickness (px) up to 120 in Frame color; 6 px on an 80 × 40 image exports 92 × 52 with the picture starting at (6, 6). Read the meta line, such as Transformed image (0°, flip none, 6px frame), to confirm.',
-    next: { label: 'Rotate a whole batch instead', href: '/image-tools/batch-rotate/' },
+    situation: 'Need 9:16 vertical crops across a batch',
+    advice: 'Batch Crop adds 9:16 alongside 1:1, 4:5, 16:9, 4:3, and 3:2 when you do not need rotation or framing.',
+    next: { label: 'Crop multiple images including 9:16 with Batch Crop', href: '/image-tools/batch-crop/' },
   },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="eight-blocks-90">
-    <h2 id="eight-blocks-90" tabindex="-1">Example: 90° turn on an 80 × 40 test strip</h2>
-    <p>Load the 80 × 40 eight-block strip and run at the defaults: <strong>Degrees</strong> 90, <strong>Flip</strong> none, <strong>Crop ratio</strong> none, <strong>Frame thickness (px)</strong> 0. The export is 40 × 80, and the status line reads <strong>Transformed image (90°, flip none)</strong>.</p>
-    <p>Setting Degrees 0 with Flip horizontal keeps 80 × 40 but swaps left and right pairs, while Crop ratio 1:1 centers a 40 × 40 cutout. Anything past 20 files stops the run, and canvases over 40 megapixels are refused.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="transform-order-example">
+    <h2 id="transform-order-example" tabindex="-1">Example: rotating 90°, cropping 1:1, and framing 4 px</h2>
+    <p>Starting from an 80 × 40 px image, <strong>Degrees = 90</strong> swaps dimensions to <strong>40 × 80 px</strong>, <strong>Crop ratio = 1:1</strong> trims the center to <strong>40 × 40 px</strong>, and <strong>Frame thickness (px) = 4</strong> adds 8 px on each axis for a <strong>48 × 48 px</strong> PNG. Adding a 6 px frame without rotation or cropping expands 80 × 40 px to 92 × 52 px.</p>
+    <p>Only 0, 90, 180, and 270 rotate (values like 45 or -90 run as 0°), transparent source pixels reveal <strong>Frame color</strong> behind them, and choosing more than 20 files or exceeding 40 megapixels stops the run.</p>
   </section>
+
   <ToolGuideOptions
-    id="transform-batch-order"
-    title="Which transform settings fit the batch?"
-    intro="One pipeline order serves every file, so set the shared options before running."
-    options={batchChoices}
+    id="transform-tool-choices"
+    title="Choose combined batch transform or single-step tools"
+    intro="Pick a dedicated tool when you need custom non-centered crops, 9:16 ratios, or single-image EXIF handling."
+    options={transformChoices}
   />
 </ToolLandingGuide>

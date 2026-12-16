@@ -1,0 +1,273 @@
+<div class="bc-wrap" data-bc>
+  
+  <slot />
+<section class="tool-interface-prehero bc-helper" aria-labelledby="bc-helper-title">
+    <h2 class="bc-title" id="bc-helper-title">One setting for the whole batch</h2>
+    <div class="bc-cols">
+      <div class="bc-block">
+        <h3 class="bc-sub">Which output format?</h3>
+        <p class="bc-line">JPG shrinks photos best but keeps no transparency. WebP stays small and keeps transparency. PNG is lossless and keeps every pixel.</p>
+        <p class="bc-note" data-bc-format-note aria-live="polite">Format: JPG — best for photos. No transparency: see-through areas flatten to a solid color.</p>
+      </div>
+      <div class="bc-block">
+        <h3 class="bc-sub">What quality?</h3>
+        <div class="bc-presets" role="group" aria-label="Quality shortcuts" data-bc-presets>
+          <button type="button" data-bc-preset="60" aria-pressed="false">60 · Smallest</button>
+          <button type="button" data-bc-preset="70" aria-pressed="true">70 · Default</button>
+          <button type="button" data-bc-preset="85" aria-pressed="false">85 · High</button>
+        </div>
+        <p class="bc-note" data-bc-quality-hint aria-live="polite">Quality 70 — balanced default for portals and uploads. Values round and clamp to 1–100.</p>
+        <p class="bc-fine">PNG ignores Quality entirely. One file downloads alone; two or more arrive as converted-images.zip with a per-file savings table.</p>
+      </div>
+    </div>
+    <p class="bc-count" data-bc-count-note aria-live="polite">No files chosen yet — up to 20 per run.</p>
+    <p class="bc-fine">One undecodable file stops the whole batch, and a 21st file fails the run instead of trimming. Dimensions never change.</p>
+  </section>
+</div>
+<script>
+(function () {
+  function describeFormat(format: string): string {
+    if (format === 'png') return 'Format: PNG — lossless, keeps transparency and every pixel. Quality is ignored.';
+    if (format === 'webp') return 'Format: WebP — smaller than JPG or PNG and keeps transparency. Quality applies.';
+    return 'Format: JPG — best for photos. No transparency: see-through areas flatten to a solid color.';
+  }
+
+  function describeQuality(raw: string, format: string): string {
+    const trimmed: string = raw.trim();
+    if (!trimmed) return 'Quality is empty — enter 1–100. 70 is the default batch setting.';
+    const n: number = Number(trimmed);
+    if (!Number.isFinite(n)) return 'Quality is not a number — enter 1–100. 70 is the default.';
+    const eff: number = Math.max(1, Math.min(100, Math.round(n)));
+    let base: string;
+    if (String(eff) !== trimmed) {
+      base = 'Quality ' + eff + ' (from ' + trimmed + ' — rounds and clamps to 1–100)';
+    } else {
+      base = 'Quality ' + eff + ' — values round and clamp to 1–100';
+    }
+    if (format === 'png') return base + '. PNG ignores Quality entirely.';
+    if (eff <= 60) return base + '. Smallest files; check text edges before uploading.';
+    if (eff >= 85) return base + '. Near-maximum detail, larger files.';
+    return base + '. Balanced default for portals and uploads.';
+  }
+
+  function describeCount(count: number): string {
+    if (count <= 0) return 'No files chosen yet — up to 20 per run. One file downloads alone, two or more arrive as one ZIP.';
+    if (count === 1) return '1 file — downloads alone with no ZIP step, plus a per-file savings row.';
+    if (count <= 20) return count + ' files — downloads as converted-images.zip with renamed entries and a savings table.';
+    return count + ' files — too many. Only the first 20 decode and the extra file fails the run; split into groups of 20 or fewer.';
+  }
+
+  function bind(wrap: HTMLElement): void {
+    const form: HTMLFormElement | null = wrap.querySelector('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug && slug !== 'batch-compress') return;
+    const fileInput: HTMLInputElement | null = form.querySelector('input[type="file"][data-wb-file]');
+    const fileDrop: HTMLElement | null = form.querySelector('[data-wb-drop]');
+    const formatSelect: HTMLSelectElement | null = form.querySelector('select[name="format"]');
+    const qualityInput: HTMLInputElement | null = form.querySelector('input[name="quality"]');
+    const formatNote: HTMLElement | null = wrap.querySelector('[data-bc-format-note]');
+    const qualityHint: HTMLElement | null = wrap.querySelector('[data-bc-quality-hint]');
+    const countNote: HTMLElement | null = wrap.querySelector('[data-bc-count-note]');
+    const presetBtns: HTMLButtonElement[] = Array.from(wrap.querySelectorAll('[data-bc-preset]'));
+    const clearBtn: HTMLElement | null = form.querySelector('[data-wb-clear]');
+
+    function syncFormat(): void {
+      if (!formatNote || !formatSelect) return;
+      formatNote.textContent = describeFormat(formatSelect.value);
+    }
+
+    function syncQuality(): void {
+      if (!qualityInput || !qualityHint) return;
+      const format: string = formatSelect ? formatSelect.value : 'jpg';
+      const value: string = qualityInput.value;
+      qualityHint.textContent = describeQuality(value, format);
+      for (const btn of presetBtns) {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-bc-preset') === value.trim()));
+      }
+    }
+
+    function syncCount(count: number): void {
+      if (!countNote) return;
+      countNote.textContent = describeCount(count);
+      if (count > 20) countNote.setAttribute('data-over', 'true');
+      else countNote.removeAttribute('data-over');
+    }
+
+    function syncAll(): void {
+      syncFormat();
+      syncQuality();
+      const count: number = fileInput && fileInput.files ? fileInput.files.length : 0;
+      syncCount(count);
+    }
+
+    if (formatSelect) {
+      formatSelect.addEventListener('change', function () {
+        syncFormat();
+        syncQuality();
+      });
+      formatSelect.addEventListener('input', function () {
+        syncFormat();
+        syncQuality();
+      });
+    }
+    if (qualityInput) {
+      qualityInput.addEventListener('input', syncQuality);
+      qualityInput.addEventListener('change', syncQuality);
+    }
+    for (const btn of presetBtns) {
+      btn.addEventListener('click', function () {
+        if (!qualityInput) return;
+        const preset: string | null = btn.getAttribute('data-bc-preset');
+        if (preset === null) return;
+        qualityInput.value = preset;
+        qualityInput.dispatchEvent(new Event('input', { bubbles: true }));
+        qualityInput.dispatchEvent(new Event('change', { bubbles: true }));
+        syncQuality();
+        qualityInput.focus({ preventScroll: true });
+      });
+    }
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        syncCount(fileInput.files ? fileInput.files.length : 0);
+      });
+    }
+    if (fileDrop) {
+      fileDrop.addEventListener('drop', function (e: DragEvent) {
+        const files: FileList | undefined = e.dataTransfer ? e.dataTransfer.files : undefined;
+        if (files && files.length) syncCount(files.length);
+      });
+    }
+    form.addEventListener('reset', function () {
+      window.setTimeout(syncAll, 0);
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        window.setTimeout(syncAll, 0);
+      });
+    }
+    form.addEventListener('click', function (e: Event) {
+      const target: Element | null = e.target instanceof Element ? (e.target as Element).closest('button') : null;
+      if (!target || target.hasAttribute('data-bc-preset')) return;
+      window.setTimeout(syncQuality, 0);
+    });
+    syncAll();
+  }
+
+  document.querySelectorAll<HTMLElement>('.bc-wrap[data-bc]').forEach(bind);
+})();
+</script>
+<style>
+  .bc-wrap {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .bc-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .bc-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bc-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 56.25rem) {
+    .bc-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .bc-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .bc-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bc-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bc-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .bc-count {
+    margin: 12px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .bc-count[data-over='true'] {
+    color: var(--error);
+  }
+  .bc-fine {
+    margin: 6px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .bc-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bc-presets button {
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .bc-presets button:hover {
+    background: var(--hover);
+  }
+  .bc-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bc-presets button[aria-pressed='true'] {
+    background: var(--active);
+    border-color: var(--primary);
+  }
+</style>

@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Image Filters — Noir, Warm & Mono Film Looks',
-      description: 'Apply eight film-style presets — Noir, Warm, Matte, Vivid, Fade, Cool, Mono, Chrome — to a photo and download a same-size PNG.',
+      title: 'Image Filters — Apply 8 Film Presets to Photos',
+      description: 'Apply noir, warm, matte, vivid, fade, cool, mono, or chrome presets to an image at original pixel dimensions and download a PNG named after the preset.',
     },
     marketing: {
-      subtitle: 'Pick a Noir, Warm, or Mono film preset and render the same-size PNG with one click.',
-      howToHeading: 'Apply a film preset to a photo',
+      subtitle: 'Pick from eight calibrated colour and monochrome presets, inspect the filtered preview at full size, and download a PNG.',
+      howToHeading: 'Apply a preset filter to an image',
       howToSteps: [
-        'Select an image under Choose file(s) to load it into the filter workspace.',
-        'Pick a look under Preset — Noir is selected by default.',
-        'Select Image Filters, check the dimensions line, and download the filtered PNG.',
+        'Choose an image file up to 40 megapixels under Choose file(s).',
+        'Select a look under Preset, such as noir, warm, matte, or vivid.',
+        'Select Image Filters, review the preview, and download the PNG.',
       ],
       features: [
         {
-          icon: 'spark',
-          title: 'Eight coded filter chains',
-          body: 'Noir, Warm, Matte, Vivid, Fade, Cool, Mono, and Chrome each combine grayscale, sepia, saturation, contrast, brightness, and hue shifts.',
+          icon: 'sliders',
+          title: 'Eight calibrated filter chains',
+          body: 'Switch between noir, warm, matte, vivid, fade, cool, mono, and chrome without tuning individual colour sliders.',
+        },
+        {
+          icon: 'file-text',
+          title: 'Preset-labelled PNG exports',
+          body: 'Each download keeps the original width and height and adds the preset slug, such as portrait-warm.png.',
         },
         {
           icon: 'eye',
-          title: 'Same-size PNG output',
-          body: 'The filtered picture keeps its original width and height and downloads named stem-preset, such as swatches-noir.png.',
-        },
-        {
-          icon: 'shield',
-          title: 'Over-limit pictures refused',
-          body: 'Pictures above the 40-megapixel canvas cap stop with a clear message instead of a broken download.',
+          title: 'Side-by-side look testing',
+          body: 'Keep your source file loaded and re-run a different Preset to compare highlights, shadows, and skin tones.',
         },
       ],
       faqsHeading: 'Image Filters questions',
       faqs: [
         {
-          question: 'Why does the same preset look slightly different in another browser?',
-          answer: 'Each preset chain runs through the browser canvas filter engine, which may round or clamp between chained functions. Chromium renders the documented Noir, Warm, and Mono values within a few levels per channel, while an engine without canvas filter support returns the input unchanged.',
+          question: 'How do noir and mono differ for black-and-white images?',
+          answer: 'Both use grayscale, but noir pushes contrast to 125% and lowers brightness to 92% for deeper shadows, while mono uses a gentler 108% contrast curve.',
         },
         {
-          question: 'What happens if the preset name is unknown?',
-          answer: 'An unrecognised preset name falls back to Noir, so the run still produces a same-size PNG instead of failing.',
+          question: 'Does applying a preset resize my photo or flatten transparency?',
+          answer: 'No. The canvas stays at your original pixel width and height up to 40 megapixels and preserves transparent background pixels in the exported PNG.',
         },
         {
-          question: 'Can I stack two presets on one photo?',
-          answer: 'Each run renders a single preset onto a fresh download. To combine looks, download the first result and run that file through the tool again with a second preset.',
+          question: 'Why did a filter look unchanged in Safari or an older browser?',
+          answer: 'Presets run through the HTML Canvas 2D filter property. Some WebKit builds ignore ctx.filter when drawing images, so check the output preview before downloading.',
         },
       ],
-      relatedSlugs: ['sepia-filter', 'image-effects', 'photo-editor'],
+      relatedSlugs: ['image-effects', 'photo-editor', 'image-optimizer'],
     },
   },
 };

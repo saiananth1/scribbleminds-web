@@ -12,35 +12,66 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const matchChoices = [
+const replaceModes = [
   {
-    situation: 'Replacing fixed names, codes, or prices',
-    advice: 'Stay in default literal mode: Find matches exact characters, so a+b only hits a+b, and the replacement pastes literally with no dollar-pattern surprises.',
-    next: { label: 'Tidy the paste with Text Cleaner first', href: '/text-tools/text-cleaner/' },
+    situation: 'Replacing inside code or prices containing +, *, or $',
+    advice: 'Keep both checkboxes off for strict literal split-and-join matching: a+b matches only a+b, and $$ stays literal. If Case-insensitive is on, write $$ in Replace with for one literal dollar sign.',
   },
   {
-    situation: 'Matching Draft, DRAFT, and draft in one pass',
-    advice: 'Tick Case-insensitive so every capitalisation matches at once. Special characters still match literally, but the replacement now interprets $$, $&, and $1 patterns.',
+    situation: 'Matching whole words or reformatting structured lines',
+    advice: 'Turn on Treat Find as regular expression to use word boundaries like \\bcat\\b or capture groups like $2 $1. Test tricky patterns against edge inputs before editing a large paste.',
+    next: { label: 'Verify patterns first in Regex Tester', href: '/developer-tools/regex-tester/' },
   },
   {
-    situation: 'Renumbering invoices or reformatting dates',
-    advice: 'Tick Treat Find as regular expression to match patterns like \d+ and reorder captures: (\w+), (\w+) with $2, $1 turns Smith, John into John, Smith. A lone ( shows an Invalid regular expression error instead.',
-    next: { label: 'Compare before and after with Diff Checker', href: '/text-tools/diff-checker/' },
+    situation: 'Confirming exactly which lines changed after a bulk edit',
+    advice: 'Because Find & Replace Text does not display a match count, compare your original paste against the replaced text before shipping.',
+    next: { label: 'Compare original vs. edited in Text Diff Checker', href: '/text-tools/diff-checker/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="find-replace-example">
-    <h2 id="find-replace-example" tabindex="-1">Example: renaming Hello to Hi across two greetings</h2>
-    <p>Paste <code>Hello world! Hello Scribbleminds!</code> into <strong>Source text</strong>, type <code>Hello</code> into <strong>Find</strong> and <code>Hi</code> into <strong>Replace with</strong>, then select <strong>Replace All</strong>. The output reads <code>Hi world! Hi Scribbleminds!</code>, offered with <strong>Copy output</strong> and no download link.</p>
-    <p>Three limits shape every run: there is no whole-word toggle, so <code>cat</code> also rewrites the start of <code>category</code>; no match count is reported, only the replaced text; and an empty <strong>Find</strong> box returns the source unchanged without an error. Test risky patterns on a copy first.</p>
+  <section class="fr-guide guide-tip" aria-labelledby="find-replace-example">
+    <h2 id="find-replace-example" tabindex="-1">Exact replacements vs. regex capture groups</h2>
+    <p>Default mode replaces every non-overlapping substring left to right with exact casing, while regex mode supports capture groups and named groups across the whole paste:</p>
+    <div class="fr-example">
+      <p class="fr-example-label">Literal mode (<code>cat</code> → <code>dog</code>)</p>
+      <pre><code>Input:  cat category concat Cat
+Output: dog dogegory condog Cat</code></pre>
+      <p class="fr-example-label">Regex mode (<code>(\w+), (\w+)</code> → <code>$2 $1</code>)</p>
+      <pre><code>Input:  Reyes, Amelia
+Output: Amelia Reyes</code></pre>
+    </div>
+    <p>Notice that <code>cat</code> inside <code>category</code> changes because there is no whole-word checkbox, while uppercase <code>Cat</code> stays untouched until <strong>Case-insensitive</strong> is checked. Empty <strong>Find</strong> never alters your text, empty <strong>Replace with</strong> deletes all matches, and <strong>Copy output</strong> copies 100% of the output even when previews truncate past 600 lines or 120,000 characters.</p>
   </section>
 
   <ToolGuideOptions
     id="find-replace-decisions"
-    title="Choosing literal, lenient, or pattern matching"
-    intro="Pick the mode that matches whether your search text is fixed, capitalised unevenly, or truly patterned."
-    options={matchChoices}
+    title="Choosing plain search vs. regular expressions"
+    intro="Pick the right search checkboxes so punctuation, word boundaries, and dollar tokens behave the way you expect."
+    options={replaceModes}
   />
 </ToolLandingGuide>
+
+<style>
+  .fr-example {
+    display: grid;
+    gap: 8px 20px;
+    margin-block: 20px;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fr-example-label { font-weight: 600; }
+  .fr-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+  @media (min-width: 640px) {
+    .fr-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fr-example-label { grid-row: 1; }
+  }
+</style>

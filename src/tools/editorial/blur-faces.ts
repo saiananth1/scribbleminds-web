@@ -4,55 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Blur Faces in Photos — Manual Boxes, PNG Export',
-      description:
-        'Cover up to three faces with manual percentage boxes and 1–100% Gaussian blur. Exports an 8-bit sRGB PNG with camera metadata stripped.',
+      title: 'Blur Faces & Regions — Manual Photo Privacy PNG',
+      description: 'Blur up to three custom face, badge, or plate boxes at 1% to 100% strength in one PNG export while keeping surrounding pixels untouched.',
     },
     marketing: {
-      subtitle:
-        'Position up to three percentage boxes over faces, set blur strength, and download one PNG.',
-      howToHeading: 'Blur faces in a photo',
+      subtitle: 'Position up to three percentage blur boxes over faces or plates, choose blur strength, and export one PNG.',
+      howToHeading: 'Blur up to three areas in one run',
       howToSteps: [
-        'Choose one image up to 16 MiB and inspect the upright Original image preview.',
-        'Set Area width (%) and Area height (%), then click the preview or edit Left edge (%) and Top edge (%) to center the first box.',
-        'Tick Include second area or Include third area for extra faces, set Blur strength (%), then select Blur faces and download the PNG.',
+        'Choose one image up to 16 MiB and set Area width (%) and Area height (%) for the first box.',
+        'Click the preview to center box one, optionally tick Include second area or Include third area, and adjust Blur strength (%).',
+        'Select Blur faces, inspect the full-size PNG for remaining details, and download it.',
       ],
       features: [
         {
-          icon: 'eye',
-          title: 'Manual boxes, no face detection',
-          body: 'You place every box by hand, so angled profiles, bystanders, badges, and license plates blur even when detectors would miss them.',
+          icon: 'layers',
+          title: 'Up to three boxes at once',
+          body: 'Cover one primary subject or enable Include second area and Include third area to blur three regions in a single export.',
         },
         {
           icon: 'sliders',
-          title: 'Strength scales with box size',
-          body: 'Blur strength (%) runs 1 to 100 with 75 as the default, and the sigma radius grows with the smaller box side.',
+          title: 'Scaled Gaussian strength',
+          body: 'Blur strength (%) scales sigma from 1% to 100% against each box size while leaving pixels outside the boxes unchanged.',
         },
         {
           icon: 'shield',
-          title: 'Metadata stripped on export',
-          body: 'Exports convert to 8-bit sRGB and remove embedded camera and GPS tags while keeping the original dimensions.',
+          title: 'Manual placement and EXIF strip',
+          body: 'Manual bounds catch angled profiles, badges, and license plates without automated face scanning, and EXIF GPS tags are removed.',
         },
       ],
       faqsHeading: 'Blur Faces questions',
       faqs: [
         {
-          question: 'How do I center a blur box exactly over a face?',
-          answer:
-            'Set Area width (%) and Area height (%) to match the face, then click directly on the face in the Original image preview. The box recenters on your click while keeping left plus width and top plus height within 100%.',
+          question: 'Why does clicking the preview only move the first blur box?',
+          answer: 'Preview clicks re-center the primary box using Area width (%) and Area height (%). When you tick Include second area or Include third area, position those boxes with their percentage edge fields while watching their blue outlines.',
         },
         {
-          question: 'What does Blur strength (%) change?',
-          answer:
-            'Strength sets the Gaussian sigma as a fraction of the smaller box side, from a light 1% haze to heavy 100% smoothing. Blur softens rather than blacks out pixels, so inspect the downloaded PNG at full size and raise the value if features stay recognizable.',
+          question: 'Does Blur faces detect faces automatically?',
+          answer: 'No. You place every box manually so you can also blur side profiles, reflections, name tags, and license plates, while unticked areas stay completely sharp.',
         },
         {
-          question: 'Why was my run refused with an area message?',
-          answer:
-            'Left edge (%) plus Area width (%) and Top edge (%) plus Area height (%) must each stay within 100. Lower an offset or shrink the box, since the tool rejects any rectangle that would extend past the image edge.',
+          question: 'What happens if a second or third box extends past 100%?',
+          answer: 'Every ticked box must fit inside the canvas, meaning left edge plus area width and top edge plus area height cannot exceed 100. Unticked extra boxes are ignored.',
         },
       ],
-      relatedSlugs: ['crop-image', 'watermark-image', 'compress-image'],
+      relatedSlugs: ['crop-image', 'image-pixelate', 'blur-image'],
     },
   },
 };

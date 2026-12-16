@@ -12,40 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const thresholdChoices = [
   {
-    situation: 'Body copy and small text',
-    advice: 'Trust the AA normal text row at 4.5:1. If it fails, darken the text or lighten the surface until it passes.',
+    situation: 'Body copy, captions, and form labels',
+    advice: 'Target at least 4.5:1 on the AA — normal text row, or 7:1 for AAA. Default #111827 on #ffffff reaches 17.74:1 and passes all five checks.',
   },
   {
-    situation: 'Large headings at 24px and above',
-    advice: 'Use the AA large text row at 3:1. Pairs that fail body text can still pass here, which suits display headings.',
+    situation: 'Headings at 24px+, icons, and input borders',
+    advice: 'Aim for 3:1 or higher across AA — large text (24px+) and Non-text UI components. Brand blue #2251ff on #ffffff scores 5.69:1, while #2251ff on #000000 scores 3.69:1 and passes only large text and UI components.',
+    next: { label: 'Convert HEX, RGB, or HSL in Color Converter', href: '/developer-tools/color-converter/' },
   },
   {
-    situation: 'Icons, borders, and focus outlines',
-    advice: 'Check the non-text UI components row at 3:1. To build a stronger brand color before rechecking, generate a tint ramp next.',
-    next: { label: 'Build a tint ramp with Palette Generator', href: '/design-tools/palette-generator/' },
+    situation: 'Building a readable brand palette',
+    advice: 'Generate lighter tints and darker shades around your primary hex, then verify text pairings back here before shipping tokens.',
+    next: { label: 'Build a five-stop ramp in Palette Generator', href: '/design-tools/palette-generator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="contrast-pair-example">
-    <h2 id="contrast-pair-example" tabindex="-1">Example: navy on white passes all five rows</h2>
-    <p>Foreground #111827 on background #ffffff measures 17.74:1, and the result table shows Pass in every row from AA normal text through non-text components. The meta line reads “Contrast 17.74:1 — AA normal text: Pass, AA large text: Pass”.</p>
-    <p>Setting both pickers to the same color gives 1.00:1 with every row Fail. There is no text-size input, so read the row that matches your content: 4.5:1 for body text, 3:1 for large text and interface components.</p>
+  <section class="guide-tip" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Example: #777777 vs. #767676 on white</h2>
+    <p>One hex step often decides body-text compliance. Against <code>#ffffff</code>, foreground <code>#777777</code> scores <strong>4.48:1</strong> (Fail on AA normal text, Pass on AA large text), whereas <code>#767676</code> scores <strong>4.54:1</strong> and passes AA normal text. Identical colors such as <code>#2251ff</code> on <code>#2251ff</code> score <strong>1.00:1</strong> and fail every row.</p>
+    <p>Both controls supply opaque 6-digit hex values with no opacity channel or font-size switch. While the underlying parser rejects malformed strings with “Enter a hex color like #2251ff.”, the pickers always submit valid hex colors, and displayed ratios round to two decimals after comparing unrounded luminance.</p>
   </section>
 
   <ToolGuideOptions
-    id="choose-contrast-row"
-    title="Which contrast row should you trust?"
-    intro="Match the row to the content you are checking; the tool reports all five every time."
-    options={settingChoices}
+    id="choose-contrast-threshold"
+    title="Match your element to the right WCAG row"
+    intro="Pick the required contrast band based on where the color pair appears in your interface."
+    options={thresholdChoices}
   />
-
-  <section class="limits-guide" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Contrast Checker limits and invalid input</h2>
-    <p>Anything that is not 3 or 6 hex digits is refused with “Enter a hex color like #2251ff.” The color pickers only supply valid #rrggbb values, so most visitors never trigger this message.</p>
-    <p>Displayed ratios round to two decimals while the pass-or-fail comparison uses the unrounded value, so a borderline pair near 4.5:1 or 3:1 deserves a second look before shipping.</p>
-  </section>
 </ToolLandingGuide>

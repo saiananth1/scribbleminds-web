@@ -1,21 +1,46 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose a photo and adjust brightness, contrast and saturation.",
-  "Add a caption if needed and select Edit photo.",
-  "Check the preview and choose Download image to save a PNG.",
+const { marketing, slug } = Astro.props;
+
+const editChoices = [
+  {
+    situation: 'Want semi-transparent text or a logo mark',
+    advice: 'Captions in Edit photo always render at 100% opacity. Switch to Watermark image for 10% to 100% opacity or logo overlays.',
+    next: { label: 'Add a transparent watermark', href: '/image-tools/watermark-image/' },
+  },
+  {
+    situation: 'Need duotone, posterize, vignette, or film grain',
+    advice: 'Use Image Effects for color-mapped duotones, quantized posterize levels, threshold cutoffs, or radial vignettes.',
+    next: { label: 'Apply stylised Image Effects', href: '/image-tools/image-effects/' },
+  },
+  {
+    situation: 'Edited PNG needs a smaller upload size',
+    advice: 'Lossless PNG exports keep full detail and alpha transparency but can grow in size. Encode to JPG or WebP under a byte limit next.',
+    next: { label: 'Compress the edited PNG for upload', href: '/image-tools/compress-image/' },
+  },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Adjust one setting at a time</h2>
-    <p>Start with brightness, then adjust contrast and saturation. Start with brightness and contrast at zero and saturation at 100%.</p>
-    <p>Check shadows and bright areas before adding a caption. Keep the original so you can try another edit without compounding the changes.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="photo-edit-example">
+    <h2 id="photo-edit-example" tabindex="-1">Example: grayscale lift with Brightness 10, Contrast 10, Saturation 0%</h2>
+    <p>Applying <strong>Brightness = 10</strong>, <strong>Contrast = 10</strong>, and <strong>Saturation (%) = 0</strong> to a 120 × 80 px color scene outputs a 120 × 80 px PNG where red, green, and blue channels equalize into neutral gray and the palest pixels clip cleanly to pure white <code>[255, 255, 255]</code>.</p>
+    <p>Because brightness and contrast adjust RGB channels while skipping alpha, transparent cutouts remain clear. Note that animated GIF or WebP inputs export only frame 1, and each new adjustment should start from your unedited original to avoid compounding highlight clipping.</p>
   </section>
+
+  <ToolGuideOptions
+    id="photo-edit-next-steps"
+    title="Choose the right adjustment or overlay tool"
+    intro="Pick another editor when you need transparent watermarks, stylized effects, or smaller file sizes."
+    options={editChoices}
+  />
 </ToolLandingGuide>

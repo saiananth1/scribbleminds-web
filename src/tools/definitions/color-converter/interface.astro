@@ -1,0 +1,619 @@
+---
+/*
+Visual companion for Color Converter.
+Decision: the tool answers whether one HEX or rgb() color stays readable on
+fixed white and fixed black, and which HEX, RGB and HSL strings to reuse.
+The stock workbench prints those answers as rows plus a small swatch, so this
+panel adds a read-only visual bound to the same input box and the real Output
+table: a shade picker that fills the real field, large Aa samples on white
+and on black, ratio bars with the 4.5 threshold marked, and per-format copy
+targets taken from the confirmed rows. It never converts on its own; Output
+stays authoritative and the verbatim error still comes from the workbench.
+*/
+---
+<div class="ccv-live">
+  <slot />
+  <section class="ccv-panel" aria-labelledby="ccv-title" data-ccv-panel>
+    <div class="ccv-head">
+      <h2 id="ccv-title">Check the color visually</h2>
+      <p class="ccv-summary" data-ccv-summary aria-live="polite">Type a HEX or rgb() color above, then choose Inspect Color.</p>
+    </div>
+    <p class="ccv-note">This reads the same <strong>HEX or rgb() color</strong> box. Picking a shade below fills that box; Inspect Color still produces the HEX, RGB, HSL and contrast rows in Output.</p>
+    <div class="ccv-picker-block">
+      <label class="ccv-picker-label" for="ccv-picker">Try a nearby shade</label>
+      <div class="ccv-picker-row">
+        <input id="ccv-picker" type="color" value="#2251ff" data-ccv-picker aria-describedby="ccv-picker-hint" />
+        <code class="ccv-hex" data-ccv-hex>#2251FF</code>
+      </div>
+      <p class="ccv-hint" id="ccv-picker-hint">Stages a valid 6-digit HEX in the real field. Names, hsl() text and 8-digit hex still need rewriting as HEX or rgb().</p>
+    </div>
+    <div class="ccv-tiles">
+      <figure class="ccv-tile ccv-white" data-ccv-tile-white>
+        <span class="ccv-aa" data-ccv-aa-white aria-hidden="true">Aa</span>
+        <span class="ccv-sample" data-ccv-sample-white aria-hidden="true">Body text in your color on white</span>
+        <figcaption class="ccv-cap">
+          <strong class="ccv-badge" data-ccv-badge-white>Not yet inspected</strong>
+          <span class="ccv-ratio" data-ccv-ratio-white>Run Inspect Color for the ratio.</span>
+        </figcaption>
+      </figure>
+      <figure class="ccv-tile ccv-black" data-ccv-tile-black>
+        <span class="ccv-aa" data-ccv-aa-black aria-hidden="true">Aa</span>
+        <span class="ccv-sample" data-ccv-sample-black aria-hidden="true">Body text in your color on black</span>
+        <figcaption class="ccv-cap">
+          <strong class="ccv-badge" data-ccv-badge-black>Not yet inspected</strong>
+          <span class="ccv-ratio" data-ccv-ratio-black>Run Inspect Color for the ratio.</span>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="ccv-bars" role="group" aria-label="Contrast ratios against the 4.5 threshold">
+      <div class="ccv-bar-row">
+        <span class="ccv-bar-label">On white</span>
+        <span class="ccv-track"><span class="ccv-fill" data-ccv-fill-white></span><span class="ccv-threshold" aria-hidden="true"></span></span>
+        <span class="ccv-scale">1 to 21, tick at 4.5</span>
+      </div>
+      <div class="ccv-bar-row">
+        <span class="ccv-bar-label">On black</span>
+        <span class="ccv-track"><span class="ccv-fill" data-ccv-fill-black></span><span class="ccv-threshold" aria-hidden="true"></span></span>
+        <span class="ccv-scale">1 to 21, tick at 4.5</span>
+      </div>
+    </div>
+    <div class="ccv-formats" role="group" aria-label="Confirmed formats to reuse">
+      <div class="ccv-format">
+        <span class="ccv-format-label">HEX</span>
+        <code data-ccv-val-hex>#2251FF</code>
+        <button type="button" class="ccv-copy" data-ccv-copy="hex">Copy HEX</button>
+      </div>
+      <div class="ccv-format">
+        <span class="ccv-format-label">RGB</span>
+        <code data-ccv-val-rgb>rgb(34, 81, 255)</code>
+        <button type="button" class="ccv-copy" data-ccv-copy="rgb">Copy RGB</button>
+      </div>
+      <div class="ccv-format">
+        <span class="ccv-format-label">HSL</span>
+        <code data-ccv-val-hsl>hsl(227, 100%, 57%)</code>
+        <button type="button" class="ccv-copy" data-ccv-copy="hsl">Copy HSL</button>
+      </div>
+    </div>
+    <p class="ccv-foot">Both ratios compare your color against fixed white and fixed black with an unrounded 4.5 cutoff, so one color can pass on one and fail on the other. To test two custom colors against each other, use the Contrast Checker instead.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-ccv-panel]');
+    if (root === null) return;
+    const scope = root.closest('.ccv-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: unknown };
+      if (typeof parsed.slug === 'string') slug = parsed.slug;
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'color-converter') return;
+    const foundInput = form.querySelector<HTMLInputElement>('input[name="input"][data-wb-field]')
+      ?? form.querySelector<HTMLInputElement>('input[name="input"]');
+    const foundError = form.querySelector<HTMLElement>('[data-wb-error]');
+    const foundOutput = form.querySelector<HTMLElement>('[data-wb-output]');
+    const foundClear = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    const foundPicker = root.querySelector<HTMLInputElement>('[data-ccv-picker]');
+    const foundHex = root.querySelector<HTMLElement>('[data-ccv-hex]');
+    const foundSummary = root.querySelector<HTMLElement>('[data-ccv-summary]');
+    const foundAaWhite = root.querySelector<HTMLElement>('[data-ccv-aa-white]');
+    const foundAaBlack = root.querySelector<HTMLElement>('[data-ccv-aa-black]');
+    const foundSampleWhite = root.querySelector<HTMLElement>('[data-ccv-sample-white]');
+    const foundSampleBlack = root.querySelector<HTMLElement>('[data-ccv-sample-black]');
+    const foundTileWhite = root.querySelector<HTMLElement>('[data-ccv-tile-white]');
+    const foundTileBlack = root.querySelector<HTMLElement>('[data-ccv-tile-black]');
+    const foundRatioWhite = root.querySelector<HTMLElement>('[data-ccv-ratio-white]');
+    const foundRatioBlack = root.querySelector<HTMLElement>('[data-ccv-ratio-black]');
+    const foundBadgeWhite = root.querySelector<HTMLElement>('[data-ccv-badge-white]');
+    const foundBadgeBlack = root.querySelector<HTMLElement>('[data-ccv-badge-black]');
+    const foundFillWhite = root.querySelector<HTMLElement>('[data-ccv-fill-white]');
+    const foundFillBlack = root.querySelector<HTMLElement>('[data-ccv-fill-black]');
+    const foundValHex = root.querySelector<HTMLElement>('[data-ccv-val-hex]');
+    const foundValRgb = root.querySelector<HTMLElement>('[data-ccv-val-rgb]');
+    const foundValHsl = root.querySelector<HTMLElement>('[data-ccv-val-hsl]');
+    if (
+      foundInput === null || foundError === null || foundOutput === null || foundPicker === null ||
+      foundHex === null || foundSummary === null || foundAaWhite === null || foundAaBlack === null ||
+      foundSampleWhite === null || foundSampleBlack === null || foundTileWhite === null || foundTileBlack === null ||
+      foundRatioWhite === null || foundRatioBlack === null || foundBadgeWhite === null || foundBadgeBlack === null ||
+      foundFillWhite === null || foundFillBlack === null || foundValHex === null || foundValRgb === null || foundValHsl === null
+    ) return;
+    const textInput: HTMLInputElement = foundInput;
+    const errorBox: HTMLElement = foundError;
+    const stageBox: HTMLElement = foundOutput;
+    const shadePicker: HTMLInputElement = foundPicker;
+    const hexLabel: HTMLElement = foundHex;
+    const statusLine: HTMLElement = foundSummary;
+    const bigWhite: HTMLElement = foundAaWhite;
+    const bigBlack: HTMLElement = foundAaBlack;
+    const smallWhite: HTMLElement = foundSampleWhite;
+    const smallBlack: HTMLElement = foundSampleBlack;
+    const cardWhite: HTMLElement = foundTileWhite;
+    const cardBlack: HTMLElement = foundTileBlack;
+    const ratioLineWhite: HTMLElement = foundRatioWhite;
+    const ratioLineBlack: HTMLElement = foundRatioBlack;
+    const badgeLineWhite: HTMLElement = foundBadgeWhite;
+    const badgeLineBlack: HTMLElement = foundBadgeBlack;
+    const barWhite: HTMLElement = foundFillWhite;
+    const barBlack: HTMLElement = foundFillBlack;
+    const codeHex: HTMLElement = foundValHex;
+    const codeRgb: HTMLElement = foundValRgb;
+    const codeHsl: HTMLElement = foundValHsl;
+    const clearBtn: HTMLButtonElement | null = foundClear;
+
+    const BRAND_R = 34;
+    const BRAND_G = 81;
+    const BRAND_B = 255;
+
+    const clampByte = (n: number): number => {
+      if (Number.isNaN(n)) return 0;
+      return Math.max(0, Math.min(255, Math.round(n)));
+    };
+
+    const parseToRgb = (raw: string): [number, number, number] | null => {
+      const s = raw.trim();
+      if (s === '') return [BRAND_R, BRAND_G, BRAND_B];
+      const shortHex = /^#?([0-9a-fA-F]{3})$/.exec(s);
+      if (shortHex !== null) {
+        const digits = shortHex[1] ?? '';
+        return [
+          parseInt(digits.charAt(0) + digits.charAt(0), 16),
+          parseInt(digits.charAt(1) + digits.charAt(1), 16),
+          parseInt(digits.charAt(2) + digits.charAt(2), 16)
+        ];
+      }
+      const longHex = /^#?([0-9a-fA-F]{6})$/.exec(s);
+      if (longHex !== null) {
+        const digits = longHex[1] ?? '';
+        return [
+          parseInt(digits.slice(0, 2), 16),
+          parseInt(digits.slice(2, 4), 16),
+          parseInt(digits.slice(4, 6), 16)
+        ];
+      }
+      const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(s);
+      if (rgb !== null) {
+        return [clampByte(Number(rgb[1])), clampByte(Number(rgb[2])), clampByte(Number(rgb[3]))];
+      }
+      return null;
+    };
+
+    const toHex = (r: number, g: number, b: number): string => {
+      const part = (n: number): string => clampByte(n).toString(16).padStart(2, '0').toUpperCase();
+      return '#' + part(r) + part(g) + part(b);
+    };
+
+    const parseRatio = (text: string): { ratio: number; pass: boolean } | null => {
+      const m = /^([\d.]+):1\s*\(\s*(WCAG AA Pass|Fail AA)\s*\)$/.exec(text.trim());
+      if (m === null) return null;
+      const ratio = Number(m[1]);
+      if (!Number.isFinite(ratio)) return null;
+      return { ratio: ratio, pass: (m[2] ?? '').indexOf('Pass') >= 0 };
+    };
+
+    const ratioWidth = (ratio: number): string => {
+      const clamped = Math.max(1, Math.min(21, ratio));
+      return (((clamped - 1) / 20) * 100).toFixed(1) + '%';
+    };
+
+    const setBadge = (el: HTMLElement, pass: boolean): void => {
+      el.textContent = pass ? 'WCAG AA Pass' : 'Fail AA';
+      if (pass) el.setAttribute('data-pass', 'true');
+      else el.removeAttribute('data-pass');
+    };
+
+    const paintColor = (hex: string): void => {
+      bigWhite.style.color = hex;
+      smallWhite.style.color = hex;
+      bigBlack.style.color = hex;
+      smallBlack.style.color = hex;
+      hexLabel.textContent = hex.toUpperCase();
+      const lower = hex.toLowerCase();
+      if (shadePicker.value.toLowerCase() !== lower) shadePicker.value = lower;
+    };
+
+    const isError = (): boolean => {
+      return errorBox.hidden === false && (errorBox.textContent ?? '').trim() !== '';
+    };
+
+    const previewFromInput = (): void => {
+      if (isError()) {
+        statusLine.textContent = ((errorBox.textContent ?? '').trim() + ' Rewrite it as 6-digit HEX or rgb(r, g, b).').trim();
+        return;
+      }
+      const parsed = parseToRgb(textInput.value);
+      if (parsed === null) {
+        statusLine.textContent = 'That value does not convert here. Use 6-digit HEX or rgb(r, g, b); hsl() text, names and 8-digit hex are refused.';
+        return;
+      }
+      const hex = toHex(parsed[0], parsed[1], parsed[2]);
+      paintColor(hex);
+      if (stageBox.querySelector('table') === null) {
+        statusLine.textContent = 'Previewing ' + hex.toUpperCase() + '. Choose Inspect Color to confirm HEX, RGB, HSL and both contrast ratios.';
+        ratioLineWhite.textContent = 'Run Inspect Color for the ratio.';
+        ratioLineBlack.textContent = 'Run Inspect Color for the ratio.';
+        badgeLineWhite.textContent = 'Not yet inspected';
+        badgeLineWhite.removeAttribute('data-pass');
+        badgeLineBlack.textContent = 'Not yet inspected';
+        badgeLineBlack.removeAttribute('data-pass');
+        barWhite.style.width = '0%';
+        barBlack.style.width = '0%';
+      }
+    };
+
+    const syncFromOutput = (): void => {
+      if (isError()) {
+        statusLine.textContent = ((errorBox.textContent ?? '').trim() + ' Rewrite it as 6-digit HEX or rgb(r, g, b).').trim();
+        return;
+      }
+      const table = stageBox.querySelector('table');
+      if (table === null) {
+        previewFromInput();
+        return;
+      }
+      const values = new Map<string, string>();
+      const rows = Array.from(table.querySelectorAll('tr'));
+      for (const tr of rows) {
+        const cells = tr.querySelectorAll('th, td');
+        if (cells.length < 2) continue;
+        const first = cells.item(0);
+        const second = cells.item(1);
+        if (first === null || second === null) continue;
+        const key = (first.textContent ?? '').trim();
+        const value = (second.textContent ?? '').trim();
+        if (key === '' || key === 'Format') continue;
+        values.set(key, value);
+      }
+      const hex = values.get('HEX');
+      const rgb = values.get('RGB');
+      const hsl = values.get('HSL');
+      const vsWhite = values.get('Contrast vs #FFFFFF');
+      const vsBlack = values.get('Contrast vs #000000');
+      if (hex === undefined || rgb === undefined || hsl === undefined || vsWhite === undefined || vsBlack === undefined) {
+        previewFromInput();
+        return;
+      }
+      const parsedWhite = parseRatio(vsWhite);
+      const parsedBlack = parseRatio(vsBlack);
+      if (parsedWhite === null || parsedBlack === null) {
+        previewFromInput();
+        return;
+      }
+      paintColor(hex);
+      codeHex.textContent = hex;
+      codeRgb.textContent = rgb;
+      codeHsl.textContent = hsl;
+      ratioLineWhite.textContent = vsWhite + ' on white';
+      ratioLineBlack.textContent = vsBlack + ' on black';
+      setBadge(badgeLineWhite, parsedWhite.pass);
+      setBadge(badgeLineBlack, parsedBlack.pass);
+      barWhite.style.width = ratioWidth(parsedWhite.ratio);
+      barBlack.style.width = ratioWidth(parsedBlack.ratio);
+      statusLine.textContent = hex.toUpperCase() + ' confirmed: ' + rgb + ' and ' + hsl + '. ' + vsWhite + ' on white; ' + vsBlack + ' on black.';
+    };
+
+    shadePicker.addEventListener('input', (): void => {
+      const staged = shadePicker.value;
+      if (textInput.value.trim().toLowerCase() !== staged.toLowerCase()) {
+        textInput.value = staged;
+        textInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      previewFromInput();
+    });
+
+    textInput.addEventListener('input', (): void => {
+      previewFromInput();
+    });
+
+    const copyButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ccv-copy]'));
+    for (const btn of copyButtons) {
+      btn.addEventListener('click', (): void => {
+        const kind = btn.getAttribute('data-ccv-copy') ?? '';
+        const source = kind === 'rgb' ? codeRgb : kind === 'hsl' ? codeHsl : codeHex;
+        const text = (source.textContent ?? '').trim();
+        if (text === '') return;
+        const done = (): void => {
+          const original = kind === 'rgb' ? 'Copy RGB' : kind === 'hsl' ? 'Copy HSL' : 'Copy HEX';
+          btn.textContent = 'Copied';
+          window.setTimeout((): void => {
+            btn.textContent = original;
+          }, 1600);
+        };
+        const clipboard = navigator.clipboard;
+        if (clipboard !== undefined) {
+          clipboard.writeText(text).then(done, (): void => {
+            statusLine.textContent = 'Clipboard is blocked. Select ' + text + ' and copy it manually.';
+          });
+        } else {
+          statusLine.textContent = 'Clipboard is unavailable. Select ' + text + ' and copy it manually.';
+        }
+      });
+    }
+
+    if (clearBtn !== null) {
+      const resetBtn: HTMLButtonElement = clearBtn;
+      resetBtn.addEventListener('click', (): void => {
+        window.setTimeout((): void => {
+          codeHex.textContent = '#2251FF';
+          codeRgb.textContent = 'rgb(34, 81, 255)';
+          codeHsl.textContent = 'hsl(227, 100%, 57%)';
+          previewFromInput();
+        }, 0);
+      });
+    }
+
+    const observer = new MutationObserver((): void => {
+      syncFromOutput();
+    });
+    observer.observe(stageBox, { childList: true, subtree: true, characterData: true });
+    observer.observe(errorBox, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+
+    previewFromInput();
+    syncFromOutput();
+  })();
+</script>
+
+<style>
+  .ccv-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .ccv-panel {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+    display: grid;
+    gap: 14px;
+    align-content: start;
+  }
+  body.tool-workspace-active .ccv-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .ccv-head {
+    display: grid;
+    gap: 6px;
+  }
+  .ccv-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .ccv-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .ccv-note,
+  .ccv-hint,
+  .ccv-foot,
+  .ccv-scale {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .ccv-picker-block {
+    display: grid;
+    gap: 8px;
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 12px;
+  }
+  .ccv-picker-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ccv-picker-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .ccv-picker-row input[type="color"] {
+    inline-size: 56px;
+    block-size: 40px;
+    padding: 2px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    cursor: pointer;
+  }
+  .ccv-picker-row input[type="color"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .ccv-hex {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .ccv-tiles {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 48rem) {
+    .ccv-tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ccv-tile {
+    margin: 0;
+    min-inline-size: 0;
+    border: 1px solid var(--line-strong);
+    padding: 14px;
+    display: grid;
+    gap: 6px;
+    align-content: start;
+  }
+  .ccv-white {
+    background: #ffffff;
+    color: #1a1a1a;
+  }
+  .ccv-black {
+    background: #000000;
+    color: #f5f5f5;
+  }
+  .ccv-aa {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .ccv-sample {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .ccv-cap {
+    display: grid;
+    gap: 2px;
+    margin-block-start: 6px;
+  }
+  .ccv-badge {
+    display: inline-block;
+    justify-self: start;
+    padding: 4px 10px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    background: rgba(127, 127, 127, 0.18);
+    border-inline-start: 3px solid var(--muted);
+    color: inherit;
+  }
+  .ccv-badge[data-pass] {
+    background: var(--primary-tint);
+    border-inline-start-color: var(--primary);
+    color: var(--ink);
+  }
+  .ccv-black .ccv-badge[data-pass] {
+    color: #102a43;
+  }
+  .ccv-ratio {
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ccv-bars {
+    display: grid;
+    gap: 8px;
+  }
+  .ccv-bar-row {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 4px 10px;
+    align-items: center;
+  }
+  .ccv-bar-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ccv-track {
+    position: relative;
+    display: block;
+    block-size: 10px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .ccv-fill {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 0%;
+    background: var(--primary);
+  }
+  .ccv-threshold {
+    position: absolute;
+    inset-block: -2px;
+    inset-inline-start: 17.5%;
+    inline-size: 2px;
+    background: var(--ink);
+  }
+  .ccv-scale {
+    grid-column: 2;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .ccv-formats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 48rem) {
+    .ccv-formats {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ccv-format {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    min-inline-size: 0;
+  }
+  .ccv-format-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ccv-format code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--ink);
+  }
+  .ccv-copy {
+    justify-self: start;
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .ccv-copy:hover {
+    color: var(--primary);
+    background: var(--hover);
+  }
+  .ccv-copy:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .ccv-foot {
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 10px;
+  }
+  @media (max-width: 479px) {
+    .ccv-panel {
+      padding: 16px 14px;
+    }
+    .ccv-bar-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ccv-scale {
+      grid-column: 1;
+    }
+  }
+</style>

@@ -7,7 +7,7 @@ interface Props { slug: string; marketing: ToolMarketingContent }
 const { slug, marketing } = Astro.props;
 const howToSteps = [
   "Choose one audio file with Choose file or drop it there.",
-  "Set Factor to your tempo change, starting from 1.25.",
+  "Set Factor between 0.1 and 4 — 0.5 is half-speed, 1.25 is 25% faster, 2 is double-time.",
   "Press Audio Tempo, then download the file ending in tempo.wav.",
 ];
 ---
@@ -15,7 +15,8 @@ const howToSteps = [
 <ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
   <section class="guide-tip" aria-labelledby="guide-tip">
     <h2 id="guide-tip" tabindex="-1">Change tempo with one factor</h2>
-    <p>For example, a 4 second clip at factor 2 becomes 2 seconds long. Values above 1 play faster and shorter, while values below 1 play slower and longer.</p>
-    <p>Pitch shifts with tempo here. True pitch preserving stretch needs a phase vocoder, so expect voices to sound higher or lower after the change.</p>
+    <p>New length is old length &#247; factor: a 4 second clip at &#215;2 becomes 2 seconds, at &#215;1.25 becomes 3.2 seconds, and at &#215;0.5 becomes 8 seconds. Values above 1 play faster and shorter, while values below 1 play slower and longer. Factors outside 0.1&#8211;4 are clamped.</p>
+    <p>Pitch shifts with tempo here: &#215;2 is an octave up (+12 semitones), &#215;1.5 is about +7 semitones, and &#215;1.25 is about +3.9 semitones. True pitch-preserving stretch needs a phase vocoder, so use Audio Pitch when the length must stay the same.</p>
+    <p>Processing runs in this browser and files never leave your device. Output saves as 16-bit WAV ending in tempo.wav.</p>
   </section>
 </ToolLandingGuide>

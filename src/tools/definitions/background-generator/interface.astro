@@ -1,0 +1,317 @@
+<div class="bgw" data-bgw>
+  
+  <slot />
+<section class="tool-interface-prehero bgw-helper" aria-labelledby="bgw-title">
+    <h2 class="bgw-title" id="bgw-title">Preview the finish, then size it for the destination</h2>
+    <div class="bgw-cols">
+      <div class="bgw-block">
+        <h3 class="bgw-sub">How the current settings look</h3>
+        <div class="bgw-preview" data-bgw-preview aria-hidden="true">
+          <span class="bgw-preview-type" data-bgw-sample>Headline Aa</span>
+        </div>
+        <p class="bgw-line" data-bgw-geometry aria-live="polite">1920 × 1080 · linear · 135°</p>
+        <p class="bgw-line" data-bgw-style-note aria-live="polite">Linear blends Color into Second color along the angle.</p>
+        <p class="bgw-line bgw-muted" data-bgw-contrast-note aria-live="polite">Pick colors, then read the text check below.</p>
+      </div>
+      <div class="bgw-block">
+        <h3 class="bgw-sub">Destination sizes</h3>
+        <div class="bgw-presets" role="group" aria-label="Fill in a common destination size">
+          <button type="button" data-bgw-preset data-w="1920" data-h="1080">HD 1920 × 1080</button>
+          <button type="button" data-bgw-preset data-w="2560" data-h="1440">QHD 2560 × 1440</button>
+          <button type="button" data-bgw-preset data-w="3840" data-h="2160">4K 3840 × 2160</button>
+          <button type="button" data-bgw-preset data-w="1080" data-h="1080">Square 1080 × 1080</button>
+          <button type="button" data-bgw-preset data-w="1080" data-h="1920">Phone 1080 × 1920</button>
+          <button type="button" data-bgw-preset data-w="1200" data-h="630">Social 1200 × 630</button>
+        </div>
+        <div class="bgw-actions">
+          <button type="button" data-bgw-swap>Swap colors</button>
+          <button type="button" data-bgw-rotate>Rotate +45°</button>
+        </div>
+        <p class="bgw-fine">Sizes clamp to 64–3840 px per side. Noise textures Color only, so Second color and Angle sit idle there. Radial melts from the center, so Angle sits idle there too.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function () {
+    const rootEl = document.querySelector('[data-bgw]');
+    if (!(rootEl instanceof HTMLElement)) return;
+    const root: HTMLElement = rootEl;
+    let formEl = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!(formEl instanceof HTMLFormElement)) {
+      const fallback = document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+      if (fallback instanceof HTMLFormElement) formEl = fallback;
+      else return;
+    }
+    const form: HTMLFormElement = formEl;
+    try {
+      const config = JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string };
+      if (config.slug && config.slug !== 'background-generator') return;
+    } catch {
+      return;
+    }
+    const styleEl = form.querySelector<HTMLSelectElement>('select[name="style"]');
+    const colorEl = form.querySelector<HTMLInputElement>('input[name="color"]');
+    const color2El = form.querySelector<HTMLInputElement>('input[name="color2"]');
+    const widthEl = form.querySelector<HTMLInputElement>('input[name="width"]');
+    const heightEl = form.querySelector<HTMLInputElement>('input[name="height"]');
+    const angleEl = form.querySelector<HTMLInputElement>('input[name="angle"]');
+    const previewEl = root.querySelector<HTMLElement>('[data-bgw-preview]');
+    const geometryEl = root.querySelector<HTMLElement>('[data-bgw-geometry]');
+    const styleNoteEl = root.querySelector<HTMLElement>('[data-bgw-style-note]');
+    const contrastNoteEl = root.querySelector<HTMLElement>('[data-bgw-contrast-note]');
+    const sampleEl = root.querySelector<HTMLElement>('[data-bgw-sample]');
+    if (!styleEl || !colorEl || !color2El || !widthEl || !heightEl || !angleEl || !previewEl || !geometryEl || !styleNoteEl || !contrastNoteEl) return;
+    const styleSelect: HTMLSelectElement = styleEl;
+    const colorInput: HTMLInputElement = colorEl;
+    const color2Input: HTMLInputElement = color2El;
+    const widthInput: HTMLInputElement = widthEl;
+    const heightInput: HTMLInputElement = heightEl;
+    const angleInput: HTMLInputElement = angleEl;
+    const preview: HTMLElement = previewEl;
+    const geometry: HTMLElement = geometryEl;
+    const styleNote: HTMLElement = styleNoteEl;
+    const contrastNote: HTMLElement = contrastNoteEl;
+    const sample: HTMLElement | null = sampleEl;
+
+    function clampSide(raw: string): number | null {
+      var n = Number(raw);
+      if (!isFinite(n)) return null;
+      return Math.max(64, Math.min(3840, Math.round(n)));
+    }
+
+    function normAngle(raw: string): number {
+      var n = Number(raw);
+      if (!isFinite(n)) return 135;
+      var r = Math.round(n) % 360;
+      return r < 0 ? r + 360 : r;
+    }
+
+    function lum(hex: string): number | null {
+      var m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex).trim());
+      if (!m) return null;
+      var r = parseInt(m[1].slice(0, 2), 16) / 255;
+      var g = parseInt(m[1].slice(2, 4), 16) / 255;
+      var b = parseInt(m[1].slice(4, 6), 16) / 255;
+      var f = function (c: number): number {
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    }
+
+    function ratio(l1: number, l2: number): number {
+      var hi = Math.max(l1, l2);
+      var lo = Math.min(l1, l2);
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    function textVerdict(hex: string): string {
+      var l = lum(hex);
+      if (l === null) return 'unreadable color';
+      var white = ratio(1, l);
+      var black = ratio(l, 0);
+      var pick = white >= black ? 'white' : 'black';
+      var best = Math.max(white, black);
+      var state = best >= 4.5 ? 'passes' : 'fails';
+      return pick + ' text ' + state + ' here (' + best.toFixed(1) + ':1)';
+    }
+
+    function cssFor(style: string, c1: string, c2: string, angle: number): string {
+      if (style === 'radial') return 'radial-gradient(circle at 50% 50%, ' + c1 + ' 0%, ' + c2 + ' 100%)';
+      if (style === 'noise') {
+        return 'repeating-conic-gradient(from 0deg at 50% 50%, ' + c1 + ' 0% 25%, rgba(0,0,0,0.14) 0% 50%) 0 0 / 9px 9px, ' + c1;
+      }
+      return 'linear-gradient(' + angle + 'deg, ' + c1 + ' 0%, ' + c2 + ' 100%)';
+    }
+
+    function refresh(): void {
+      var style = styleSelect.value;
+      var c1 = colorInput.value;
+      var c2 = color2Input.value;
+      var angle = normAngle(angleInput.value);
+      var w = clampSide(widthInput.value);
+      var h = clampSide(heightInput.value);
+      preview.style.background = cssFor(style, c1, c2, angle);
+      if (sample) {
+        var l = lum(c1);
+        sample.style.color = l !== null && l > 0.35 ? '#111111' : '#ffffff';
+      }
+      geometry.textContent = (w === null ? '—' : String(w)) + ' × ' + (h === null ? '—' : String(h)) + ' · ' + style + (style === 'linear' ? ' · ' + angle + '°' : style === 'noise' ? ' · textured' : ' · center glow');
+      if (style === 'noise') {
+        styleNote.textContent = 'Noise textures ' + c1 + ' with grain. Second color and Angle stay idle in this mode.';
+        contrastNote.textContent = 'Texture check: ' + textVerdict(c1) + '. Grain lowers effective contrast, so prefer a deeper base under small type.';
+      } else if (style === 'radial') {
+        styleNote.textContent = 'Radial starts with ' + c1 + ' in the center and melts to ' + c2 + ' at the edges. Angle stays idle in this mode.';
+        contrastNote.textContent = 'Text check: center ' + textVerdict(c1) + '; edges ' + textVerdict(c2) + '. Center the headline where its color passes.';
+      } else {
+        var dir = angle === 0 ? 'left to right' : angle === 90 ? 'bottom to top' : angle === 180 ? 'right to left' : angle === 270 ? 'top to bottom' : 'diagonally at ' + angle + '°';
+        styleNote.textContent = 'Linear runs ' + dir + ', from ' + c1 + ' to ' + c2 + '.';
+        contrastNote.textContent = 'Text check: start ' + textVerdict(c1) + '; end ' + textVerdict(c2) + '. If one end fails, deepen that color before downloading.';
+      }
+    }
+
+    function setPair(w: string, h: string): void {
+      widthInput.value = w;
+      heightInput.value = h;
+      widthInput.dispatchEvent(new Event('input', { bubbles: true }));
+      heightInput.dispatchEvent(new Event('input', { bubbles: true }));
+      widthInput.dispatchEvent(new Event('change', { bubbles: true }));
+      heightInput.dispatchEvent(new Event('change', { bubbles: true }));
+      refresh();
+    }
+
+    root.querySelectorAll<HTMLButtonElement>('[data-bgw-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var w = btn.getAttribute('data-w') || '1920';
+        var h = btn.getAttribute('data-h') || '1080';
+        setPair(w, h);
+      });
+    });
+
+    var swapBtn = root.querySelector<HTMLButtonElement>('[data-bgw-swap]');
+    if (swapBtn) {
+      swapBtn.addEventListener('click', function () {
+        var a = colorInput.value;
+        colorInput.value = color2Input.value;
+        color2Input.value = a;
+        colorInput.dispatchEvent(new Event('input', { bubbles: true }));
+        color2Input.dispatchEvent(new Event('input', { bubbles: true }));
+        colorInput.dispatchEvent(new Event('change', { bubbles: true }));
+        color2Input.dispatchEvent(new Event('change', { bubbles: true }));
+        refresh();
+      });
+    }
+
+    var rotateBtn = root.querySelector<HTMLButtonElement>('[data-bgw-rotate]');
+    if (rotateBtn) {
+      rotateBtn.addEventListener('click', function () {
+        var next = (normAngle(angleInput.value) + 45) % 360;
+        angleInput.value = String(next);
+        angleInput.dispatchEvent(new Event('input', { bubbles: true }));
+        angleInput.dispatchEvent(new Event('change', { bubbles: true }));
+        refresh();
+      });
+    }
+
+    [styleSelect, colorInput, color2Input, widthInput, heightInput, angleInput].forEach(function (el) {
+      el.addEventListener('input', refresh);
+      el.addEventListener('change', refresh);
+    });
+    refresh();
+  })();
+</script>
+<style>
+  .bgw {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .bgw-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .bgw-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bgw-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .bgw-cols {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+      gap: 20px;
+    }
+  }
+  .bgw-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .bgw-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bgw-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 7.5rem;
+    border: 1px solid var(--line-strong);
+    overflow: hidden;
+    min-inline-size: 0;
+  }
+  .bgw-preview-type {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    padding: 8px 14px;
+  }
+  .bgw-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bgw-muted {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .bgw-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bgw-presets button,
+  .bgw-actions button {
+    appearance: none;
+    min-block-size: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-inline-size: 100%;
+  }
+  .bgw-presets button:hover,
+  .bgw-actions button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .bgw-presets button:focus-visible,
+  .bgw-actions button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bgw-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bgw-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

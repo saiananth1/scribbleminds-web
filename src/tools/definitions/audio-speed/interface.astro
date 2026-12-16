@@ -1,0 +1,196 @@
+---
+---
+<div class="aspd">
+  <slot />
+  <aside class="aspd-panel" aria-label="Speed and pitch guide" data-aspd>
+    <div class="aspd-head">
+      <p class="aspd-kicker">Tape speed</p>
+      <p class="aspd-readout" data-aspd-readout aria-live="polite">1.25× · 20% shorter · pitch +3.9 semitones (higher)</p>
+    </div>
+    <div class="aspd-scale" aria-hidden="true">
+      <div class="aspd-track"><span class="aspd-marker" data-aspd-marker></span></div>
+      <div class="aspd-ticks"><span>0.5×</span><span>1×</span><span>2×</span><span>4×</span></div>
+    </div>
+    <div class="aspd-presets" role="group" aria-label="Common speeds">
+      <button type="button" data-aspd-preset="0.5" aria-pressed="false">0.5× slow</button>
+      <button type="button" data-aspd-preset="0.75" aria-pressed="false">0.75×</button>
+      <button type="button" data-aspd-preset="1" aria-pressed="false">1× normal</button>
+      <button type="button" data-aspd-preset="1.25" aria-pressed="true">1.25×</button>
+      <button type="button" data-aspd-preset="1.5" aria-pressed="false">1.5×</button>
+      <button type="button" data-aspd-preset="2" aria-pressed="false">2× fast</button>
+    </div>
+    <p class="aspd-est" data-aspd-est>Choose an audio file to see its new length here.</p>
+    <p class="aspd-note">Pitch follows speed, like tape — faster sounds higher, slower sounds lower. Everything runs in this tab; the download is a WAV.</p>
+  </aside>
+</div>
+<script>
+  import { observeAudioDuration } from '../../audio-duration';
+  (function () {
+    var panel = document.querySelector<HTMLElement>('[data-aspd]');
+    if (!panel) return;
+    const factorInput = document.querySelector<HTMLInputElement>('input[name="factor"]');
+    const readout = panel.querySelector<HTMLElement>('[data-aspd-readout]');
+    var marker = panel.querySelector<HTMLElement>('[data-aspd-marker]');
+    var est = panel.querySelector<HTMLElement>('[data-aspd-est]');
+    var presetBtns = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-aspd-preset]'));
+    if (!factorInput || !readout) return;
+    var MIN = 0.1, MAX = 4;
+    var inputSeconds = NaN;
+
+    function clamp(v: number) { return Math.min(MAX, Math.max(MIN, v)); }
+    const parseFactor = () => {
+      var v = parseFloat(factorInput.value);
+      return Number.isFinite(v) ? clamp(v) : NaN;
+    }
+    function fmtFactor(f: number) {
+      var s = f.toFixed(2);
+      return s.replace(/\.?0+$/, '');
+    }
+    function fmtSecs(s: number) { return s.toFixed(2) + ' s'; }
+
+    function describe(f: number) {
+      if (!Number.isFinite(f)) return 'Enter a speed from 0.1 to 4.';
+      var label = fmtFactor(f) + '×';
+      var len;
+      if (Math.abs(f - 1) < 1e-9) len = 'same length';
+      else if (f > 1) len = Math.round((1 - 1 / f) * 100) + '% shorter';
+      else len = Math.round((1 / f - 1) * 100) + '% longer';
+      var semis = 12 * Math.log(f) / Math.LN2;
+      var pitch = Math.abs(semis) < 0.05
+        ? 'pitch unchanged'
+        : 'pitch ' + (semis > 0 ? '+' : '−') + Math.abs(semis).toFixed(1) + ' semitones (' + (semis > 0 ? 'higher' : 'lower') + ')';
+      return label + ' · ' + len + ' · ' + pitch;
+    }
+
+    function markerPos(f: number) {
+      var p = (Math.log(f) - Math.log(MIN)) / (Math.log(MAX) - Math.log(MIN));
+      return Math.min(1, Math.max(0, p)) * 100;
+    }
+
+    function renderEst() {
+      if (!est) return;
+      var f = parseFactor();
+      if (!Number.isFinite(inputSeconds)) {
+        est.textContent = Number.isFinite(f)
+          ? 'Output length ≈ input length ÷ ' + fmtFactor(f) + '.'
+          : 'Choose an audio file to see its new length here.';
+        return;
+      }
+      if (!Number.isFinite(f)) {
+        est.textContent = 'Input ' + fmtSecs(inputSeconds) + ' — enter a speed from 0.1 to 4.';
+        return;
+      }
+      est.textContent = 'Input ' + fmtSecs(inputSeconds) + ' → output ≈ ' + fmtSecs(inputSeconds / f) + ' at ' + fmtFactor(f) + '×.';
+    }
+
+    const render = () => {
+      var f = parseFactor();
+      readout.textContent = describe(f);
+      if (marker && Number.isFinite(f)) marker.style.left = markerPos(f).toFixed(1) + '%';
+      for (var i = 0; i < presetBtns.length; i += 1) {
+        var pv = parseFloat(presetBtns[i].getAttribute('data-aspd-preset') ?? '1');
+        presetBtns[i].setAttribute('aria-pressed', Number.isFinite(f) && Math.abs(f - pv) < 1e-9 ? 'true' : 'false');
+      }
+      renderEst();
+    }
+
+    presetBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        factorInput.value = btn.getAttribute('data-aspd-preset') ?? '1';
+        factorInput.dispatchEvent(new Event('input', { bubbles: true }));
+        factorInput.dispatchEvent(new Event('change', { bubbles: true }));
+        render();
+      });
+    });
+    factorInput.addEventListener('input', render);
+    factorInput.addEventListener('change', render);
+
+    if (factorInput.form) observeAudioDuration(factorInput.form, seconds => {
+      inputSeconds = seconds ?? NaN;
+      render();
+    });
+    render();
+  })();
+</script>
+<style>
+  .aspd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-inline-size: 0; }
+  .aspd-panel {
+    border: 1px solid var(--line-strong, #cbd5e1);
+    background: var(--canvas, #fff);
+    padding: clamp(14px, 2vw, 20px);
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+  }
+  .aspd-kicker {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted, #526075);
+  }
+  .aspd-head { display: grid; gap: 4px; min-inline-size: 0; }
+  .aspd-readout {
+    margin: 0;
+    font-size: clamp(1rem, 1.6vw, 1.2rem);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink, #10233f);
+    overflow-wrap: anywhere;
+  }
+  .aspd-track {
+    position: relative;
+    block-size: 8px;
+    background: var(--hover, #eef2f7);
+    border: 1px solid var(--line, #dbe3ee);
+  }
+  .aspd-marker {
+    position: absolute;
+    inset-block-start: 50%;
+    inline-size: 14px;
+    block-size: 14px;
+    border-radius: 50%;
+    background: var(--primary, #2251ff);
+    border: 2px solid var(--canvas, #fff);
+    box-shadow: 0 0 0 1px var(--primary, #2251ff);
+    transform: translate(-50%, -50%);
+    inset-inline-start: 68.5%;
+  }
+  .aspd-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted, #526075);
+    font-variant-numeric: tabular-nums;
+  }
+  .aspd-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+  .aspd-presets button {
+    min-block-size: 44px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink, #10233f);
+    background: var(--canvas, #fff);
+    border: 1px solid var(--line-strong, #cbd5e1);
+    cursor: pointer;
+  }
+  .aspd-presets button:hover { background: var(--hover, #eef2f7); }
+  .aspd-presets button[aria-pressed="true"] {
+    color: var(--canvas, #fff);
+    background: var(--primary, #2251ff);
+    border-color: var(--primary, #2251ff);
+  }
+  .aspd-presets button:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .aspd-est {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--primary-tint, #eaf0ff);
+    border-inline-start: 3px solid var(--primary, #2251ff);
+    font-size: 0.875rem;
+    color: var(--ink, #10233f);
+    overflow-wrap: anywhere;
+  }
+  .aspd-note { margin: 0; font-size: 0.8125rem; color: var(--muted, #526075); line-height: 1.5; }
+</style>

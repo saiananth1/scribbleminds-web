@@ -1,6 +1,7 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import Icon from '../../../components/Icon.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -11,6 +12,45 @@ interface Props {
 }
 
 const { marketing, slug } = Astro.props;
+
+const gallery = [
+  {
+    title: 'Short link stays compact',
+    payload: 'https://example.com/menu',
+    facts: '24 bytes · version 2',
+    note: 'Keep the vector file for a small sticker and the text file to reprint the identical address.',
+  },
+  {
+    title: 'Full address steps up',
+    payload: 'https://scribbleminds.example.com/summer-menu-2026',
+    facts: '50 bytes · version 4',
+    note: 'Print one test copy first, then scan it in normal light before the full run.',
+  },
+  {
+    title: 'Market note steps up again',
+    payload: 'Weekend market stall 4 by the main gate, maps at the info desk!',
+    facts: '63 bytes · version 5',
+    note: 'Use the text copy as the record of the exact wording when the sign needs reprinting.',
+  },
+];
+
+const anatomy = [
+  {
+    icon: 'eye' as const,
+    title: 'Result line',
+    body: 'Names the symbol and its version, then previews the start of the encoded payload.',
+  },
+  {
+    icon: 'download' as const,
+    title: 'Vector image',
+    body: 'The SVG download keeps sharp edges for stickers, menus, and signs at any print size.',
+  },
+  {
+    icon: 'copy' as const,
+    title: 'Exact wording',
+    body: 'The text download stores the precise characters the modules encode, ready for archives or reprints.',
+  },
+];
 
 const settingChoices = [
   {
@@ -31,10 +71,56 @@ const settingChoices = [
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="qr-example">
-    <h2 id="qr-example" tabindex="-1">Example: a café menu link on the window</h2>
-    <p>Paste the menu page address into Input text and select QR Code Generator. A phone camera opens the menu page straight from the printed sticker.</p>
-    <p>Keep the SVG download for the window display and the plain-text copy for your records. When the menu changes, paste the new address and build a fresh code.</p>
+  <section class="qr-gallery" aria-labelledby="qr-gallery-title">
+    <h2 id="qr-gallery-title" tabindex="-1">Three inputs, three symbols</h2>
+    <p>One box builds every code below. Longer text steps the symbol up, so short links stay compact and full addresses grow denser.</p>
+    <ul>
+      {gallery.map((item) => (
+        <li>
+          <h3>{item.title}</h3>
+          <p class="qr-payload"><code>{item.payload}</code></p>
+          <p class="qr-facts">{item.facts}</p>
+          <p>{item.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="qr-anatomy" aria-labelledby="qr-anatomy-title">
+    <h2 id="qr-anatomy-title" tabindex="-1">Read the result line</h2>
+    <p>Every run returns the same three parts. The line names the symbol and previews the payload, and the two files serve different jobs.</p>
+    <ol>
+      {anatomy.map((item) => (
+        <li>
+          <span aria-hidden="true"><Icon name={item.icon} size={22} /></span>
+          <div>
+            <h3>{item.title}</h3>
+            <p>{item.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <p class="qr-sample"><code>Quick QR (25×25, version 2). Payload: https://example.com/menu</code></p>
+    <p class="qr-caption">A short link reports this line before offering both downloads.</p>
+  </section>
+
+  <section class="qr-budget" aria-labelledby="qr-budget-title">
+    <h2 id="qr-budget-title" tabindex="-1">One box, one ceiling, two files</h2>
+    <dl>
+      <div>
+        <dt>1</dt>
+        <dd>Input box</dd>
+      </div>
+      <div>
+        <dt>180</dt>
+        <dd>UTF-8 byte ceiling</dd>
+      </div>
+      <div>
+        <dt>2</dt>
+        <dd>Downloads per run</dd>
+      </div>
+    </dl>
+    <p>Surrounding spaces are ignored before encoding, so pasted links work as typed. Blank entries build nothing and ask for content, while oversized entries are refused with guidance to shorten or split the text.</p>
   </section>
 
   <ToolGuideOptions
@@ -44,3 +130,127 @@ const settingChoices = [
     options={settingChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .qr-gallery ul {
+    display: grid;
+    gap: 12px;
+    margin-block-start: 20px;
+    padding: 0;
+    list-style: none;
+  }
+  .qr-gallery li {
+    padding: 18px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .qr-gallery h3 {
+    margin: 0;
+    color: var(--deep-blue);
+    font-size: 1rem;
+  }
+  .qr-gallery .qr-payload {
+    margin: 10px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .qr-gallery .qr-payload code {
+    font-size: 0.875rem;
+  }
+  .qr-gallery .qr-facts {
+    margin: 10px 0 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    color: var(--primary-pressed);
+  }
+  .qr-gallery li > p:last-child {
+    margin: 8px 0 0;
+    font-size: 0.9375rem;
+  }
+  .qr-anatomy ol {
+    display: grid;
+    gap: 12px;
+    margin: 20px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .qr-anatomy li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--line-strong);
+    min-inline-size: 0;
+  }
+  .qr-anatomy li > span {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 50%;
+    background: var(--primary-tint);
+    color: var(--primary);
+  }
+  .qr-anatomy h3 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+  }
+  .qr-anatomy li p {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+  .qr-anatomy .qr-sample {
+    margin: 16px 0 0;
+    padding: 14px 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .qr-anatomy .qr-sample code {
+    font-size: 0.875rem;
+  }
+  .qr-anatomy .qr-caption {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .qr-budget dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 20px 0 0;
+  }
+  .qr-budget dl > div {
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    text-align: center;
+    min-inline-size: 0;
+  }
+  .qr-budget dt {
+    font-size: 1.5rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--deep-blue);
+  }
+  .qr-budget dd {
+    margin: 6px 0 0;
+    font-size: 0.875rem;
+  }
+  .qr-budget > p {
+    margin-block-start: 12px;
+  }
+  @media (min-width: 768px) {
+    .qr-gallery ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .qr-anatomy ol {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 35.99rem) {
+    .qr-budget dl {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

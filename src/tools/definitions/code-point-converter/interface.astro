@@ -1,0 +1,573 @@
+---
+/*
+Live code-point inspector for Code Point Converter.
+Decision: the working choice is encode text to U+ tokens versus decode U+ tokens
+back to text, and failures come from invisible characters, short forms like U+41,
+lowercase u+ forms, and values above U+10FFFF. The stock workbench only shows the
+joined result after a run, so this panel adds a read-only preview bound to the same
+Input text box and Mode select: per-character U+ tokens when encoding with astral
+and combining-mark callouts, and per-token validation with a decoded preview plus
+ignored-form warnings when decoding. It never converts, copies, or adds controls.
+*/
+---
+<div class="ucp-live">
+  <slot />
+  <section class="ucp-panel" aria-labelledby="ucp-title" data-ucp-panel>
+    <div class="ucp-head">
+      <h2 id="ucp-title">Live code-point inspector</h2>
+      <p class="ucp-summary" data-ucp-summary aria-live="polite">Type in Input text above to see each character next to its U+ token before selecting Code Point Converter.</p>
+    </div>
+    <p class="ucp-hint">This preview reads the same <strong>Input text</strong> box and <strong>Mode</strong> setting as Code Point Converter. Nothing here converts or copies; the result still comes from the Output panel.</p>
+    <dl class="ucp-stats">
+      <div class="ucp-stat">
+        <dt data-ucp-k1>Input</dt>
+        <dd data-ucp-v1>Waiting for input.</dd>
+      </div>
+      <div class="ucp-stat">
+        <dt data-ucp-k2>Tokens</dt>
+        <dd data-ucp-v2>Waiting for input.</dd>
+      </div>
+      <div class="ucp-stat">
+        <dt data-ucp-k3>Detail</dt>
+        <dd data-ucp-v3>Waiting for input.</dd>
+      </div>
+      <div class="ucp-stat">
+        <dt data-ucp-k4>Status</dt>
+        <dd data-ucp-v4>Waiting for input.</dd>
+      </div>
+    </dl>
+    <div class="ucp-table-wrap">
+      <table class="ucp-table" data-ucp-table aria-label="Live code-point mapping preview">
+        <thead><tr><th scope="col">#</th><th scope="col">Character</th><th scope="col">U+ token</th><th scope="col">Decimal</th></tr></thead>
+        <tbody><tr class="ucp-empty"><td colspan="4">Nothing to preview yet.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="ucp-decoded" data-ucp-decoded-wrap hidden>
+      <p class="ucp-decoded-label">Decoded preview</p>
+      <code class="ucp-decoded-text" data-ucp-decoded></code>
+    </div>
+    <p class="ucp-warn" data-ucp-warn hidden></p>
+    <p class="ucp-foot" data-ucp-encode-note>Encoding spreads text by code point, so spaces, tabs and line breaks each become one token: space is U+0020, tab is U+0009, line feed is U+000A. Astral characters such as emoji use five or six digits, for example U+1F600. A combining mark stays its own token, so e plus U+0301 is two tokens while composed U+00E9 is one.</p>
+    <p class="ucp-foot" data-ucp-decode-note hidden>Decoding finds only uppercase U+ tokens with four to six hex digits, anywhere in the field. Short forms such as U+41, lowercase u+0041, 0x41 and backslash-u escapes are ignored silently. Values above U+10FFFF stop the run, and a seven-digit run like U+1234567 converts its first six digits only.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-ucp-panel]');
+    if (root === null) return;
+    const scope = root.closest('.ucp-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'code-point-converter') return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const mode = form.querySelector<HTMLSelectElement>('select[name="mode"]');
+    if (input === null || mode === null) return;
+    const summary = root.querySelector<HTMLElement>('[data-ucp-summary]');
+    const k1 = root.querySelector<HTMLElement>('[data-ucp-k1]');
+    const v1 = root.querySelector<HTMLElement>('[data-ucp-v1]');
+    const k2 = root.querySelector<HTMLElement>('[data-ucp-k2]');
+    const v2 = root.querySelector<HTMLElement>('[data-ucp-v2]');
+    const k3 = root.querySelector<HTMLElement>('[data-ucp-k3]');
+    const v3 = root.querySelector<HTMLElement>('[data-ucp-v3]');
+    const k4 = root.querySelector<HTMLElement>('[data-ucp-k4]');
+    const v4 = root.querySelector<HTMLElement>('[data-ucp-v4]');
+    const table = root.querySelector<HTMLElement>('[data-ucp-table]');
+    const decodedWrap = root.querySelector<HTMLElement>('[data-ucp-decoded-wrap]');
+    const decodedCode = root.querySelector<HTMLElement>('[data-ucp-decoded]');
+    const warnEl = root.querySelector<HTMLElement>('[data-ucp-warn]');
+    const encodeNote = root.querySelector<HTMLElement>('[data-ucp-encode-note]');
+    const decodeNote = root.querySelector<HTMLElement>('[data-ucp-decode-note]');
+    if (
+      summary === null || k1 === null || v1 === null || k2 === null || v2 === null ||
+      k3 === null || v3 === null || k4 === null || v4 === null || table === null ||
+      decodedWrap === null || decodedCode === null || warnEl === null ||
+      encodeNote === null || decodeNote === null
+    ) return;
+    const thead = table.querySelector('thead');
+    const tbody = table.querySelector('tbody');
+    if (thead === null || tbody === null) return;
+
+    const MAX_ROWS = 120;
+    const MAX_LIVE_CHARS = 5000;
+    const PREVIEW_CHARS = 160;
+
+    const CONTROL_NAMES: Record<number, string> = {
+      0: 'NUL', 1: 'SOH', 2: 'STX', 3: 'ETX', 4: 'EOT', 5: 'ENQ', 6: 'ACK', 7: 'BEL',
+      8: 'Backspace', 9: 'Tab', 10: 'Line feed', 11: 'VT', 12: 'FF', 13: 'Carriage return',
+      14: 'SO', 15: 'SI', 16: 'DLE', 17: 'DC1', 18: 'DC2', 19: 'DC3', 20: 'DC4',
+      21: 'NAK', 22: 'SYN', 23: 'ETB', 24: 'CAN', 25: 'EM', 26: 'SUB', 27: 'ESC',
+      28: 'FS', 29: 'GS', 30: 'RS', 31: 'US', 32: 'Space', 127: 'DEL'
+    };
+
+    function plural(n: number, one: string, many: string): string {
+      return n + ' ' + (n === 1 ? one : many);
+    }
+
+    function toToken(cp: number): string {
+      let hex = cp.toString(16).toUpperCase();
+      while (hex.length < 4) hex = '0' + hex;
+      return 'U+' + hex;
+    }
+
+    function charLabel(ch: string, cp: number): string {
+      if (cp === 32) return 'Space';
+      if (cp === 9) return 'Tab';
+      if (cp === 10) return 'Line feed';
+      if (cp === 13) return 'Carriage return';
+      if (Object.prototype.hasOwnProperty.call(CONTROL_NAMES, String(cp))) return CONTROL_NAMES[cp] as string;
+      return ch;
+    }
+
+    function setStat(k: HTMLElement, v: HTMLElement, key: string, value: string): void {
+      k.textContent = key;
+      v.textContent = value;
+    }
+
+    function el(tag: string, text: string, scopeAttr?: string): HTMLElement {
+      const node = document.createElement(tag);
+      if (scopeAttr !== undefined) node.setAttribute('scope', scopeAttr);
+      node.textContent = text;
+      return node;
+    }
+
+    const setHead = (cols: string[]): void => {
+      thead.replaceChildren();
+      const tr = document.createElement('tr');
+      cols.forEach(function (c: string): void { tr.append(el('th', c, 'col')); });
+      thead.append(tr);
+    };
+
+    const emptyRow = (message: string, span: number): void => {
+      tbody.replaceChildren();
+      const tr = document.createElement('tr');
+      tr.className = 'ucp-empty';
+      const td = document.createElement('td');
+      td.setAttribute('colspan', String(span));
+      td.textContent = message;
+      tr.append(td);
+      tbody.append(tr);
+    };
+
+    const showMode = (isDecode: boolean): void => {
+      decodedWrap.hidden = !isDecode;
+      encodeNote.hidden = isDecode;
+      decodeNote.hidden = !isDecode;
+      if (!isDecode) decodedCode.textContent = '';
+    };
+
+    const setWarn = (message: string): void => {
+      warnEl.textContent = message;
+      warnEl.hidden = message === '';
+    };
+
+    const renderEmpty = (isDecode: boolean): void => {
+      showMode(isDecode);
+      setWarn('');
+      if (!isDecode) {
+        summary.textContent = 'No characters yet. Type text above to see each character next to its U+ token.';
+        setStat(k1, v1, 'Input', 'Waiting for input.');
+        setStat(k2, v2, 'Tokens', 'Waiting for input.');
+        setStat(k3, v3, 'Detail', 'Waiting for input.');
+        setStat(k4, v4, 'Status', 'Waiting for input.');
+        setHead(['#', 'Character', 'U+ token', 'Decimal']);
+        emptyRow('Nothing to preview yet.', 4);
+      } else {
+        summary.textContent = 'No U+ tokens yet. Type uppercase U+ tokens with four to six hex digits, such as U+0041.';
+        setStat(k1, v1, 'Tokens', 'Waiting for input.');
+        setStat(k2, v2, 'Decoded', 'Waiting for input.');
+        setStat(k3, v3, 'First issue', 'Waiting for input.');
+        setStat(k4, v4, 'Ignored', 'Waiting for input.');
+        setHead(['#', 'Token', 'Value', 'Character']);
+        emptyRow('Nothing to preview yet.', 4);
+      }
+    };
+
+    const renderEncode = (raw: string): void => {
+      showMode(false);
+      const chars = Array.from(raw);
+      if (chars.length === 0) {
+        renderEmpty(false);
+        return;
+      }
+      if (raw.length > MAX_LIVE_CHARS) {
+        summary.textContent = 'Long input: ' + plural(chars.length, 'character', 'characters') + '. The per-character table is paused; select Code Point Converter for the full result.';
+        setStat(k1, v1, 'Input', plural(chars.length, 'character', 'characters'));
+        setStat(k2, v2, 'Tokens', plural(chars.length, 'U+ token', 'U+ tokens'));
+        setStat(k3, v3, 'Detail', 'Too long for a live table.');
+        setStat(k4, v4, 'Status', 'Run the tool for the full output.');
+        setHead(['#', 'Character', 'U+ token', 'Decimal']);
+        emptyRow('Too long for a live table. Code Point Converter still processes the full input.', 4);
+        setWarn('');
+        return;
+      }
+      let astral = 0;
+      let invisible = 0;
+      let combining = 0;
+      const cps: number[] = chars.map(function (ch: string): number {
+        const cp = ch.codePointAt(0) as number;
+        if (cp > 0xFFFF) astral += 1;
+        if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') invisible += 1;
+        else if (cp < 32 || cp === 127) invisible += 1;
+        if (cp >= 0x0300 && cp <= 0x036F) combining += 1;
+        return cp;
+      });
+      const shown = chars.slice(0, MAX_ROWS);
+      const shownCps = cps.slice(0, MAX_ROWS);
+      tbody.replaceChildren();
+      shown.forEach(function (ch: string, i: number): void {
+        const cp = shownCps[i] as number;
+        const tr = document.createElement('tr');
+        if (cp > 0xFFFF) tr.className = 'is-astral';
+        if (cp < 32 || cp === 127 || cp === 32) tr.className = tr.className === '' ? 'is-invisible' : tr.className + ' is-invisible';
+        tr.append(el('td', String(i + 1)));
+        const charCell = document.createElement('td');
+        charCell.textContent = charLabel(ch, cp);
+        charCell.className = 'ucp-char';
+        tr.append(charCell);
+        const tokCell = document.createElement('td');
+        tokCell.textContent = toToken(cp);
+        tokCell.className = 'ucp-token';
+        tr.append(tokCell);
+        tr.append(el('td', String(cp)));
+        tbody.append(tr);
+      });
+      const extra = chars.length - shown.length;
+      if (extra > 0) {
+        const more = document.createElement('tr');
+        more.className = 'ucp-more';
+        const td = document.createElement('td');
+        td.setAttribute('colspan', '4');
+        td.textContent = '+' + extra + ' more characters not shown. Code Point Converter still processes the full input.';
+        more.append(td);
+        tbody.append(more);
+      }
+      setHead(['#', 'Character', 'U+ token', 'Decimal']);
+      summary.textContent = 'Ready to encode ' + plural(chars.length, 'character', 'characters') + ' as ' + plural(chars.length, 'U+ token', 'U+ tokens') + '.'
+        + (astral > 0 ? ' ' + plural(astral, 'astral character uses', 'astral characters use') + ' five or six digits.' : ' All characters are in the basic plane, so every token has four digits.')
+        + (combining > 0 ? ' ' + plural(combining, 'combining mark stays', 'combining marks stay') + ' separate from their base letter.' : '');
+      setStat(k1, v1, 'Input', plural(chars.length, 'character', 'characters'));
+      setStat(k2, v2, 'Tokens', plural(chars.length, 'U+ token', 'U+ tokens'));
+      setStat(
+        k3, v3, 'Astral',
+        astral === 0 ? 'None: every token is four digits.' : plural(astral, 'five-or-six-digit token', 'five-or-six-digit tokens')
+      );
+      setStat(
+        k4, v4, 'Invisible',
+        invisible === 0 ? 'None: no spaces, tabs, or line breaks.' : plural(invisible, 'whitespace or control', 'whitespace or controls') + ' named in the table.'
+      );
+      if (combining > 0) {
+        setWarn('Combining marks stay separate tokens here: e plus U+0301 is two tokens, unlike composed U+00E9 which is one.');
+      } else {
+        setWarn('');
+      }
+    };
+
+    const renderDecode = (raw: string): void => {
+      showMode(true);
+      if (raw === '') {
+        renderEmpty(true);
+        return;
+      }
+      if (raw.trim() === '') {
+        summary.textContent = 'Only whitespace: decoding trims the ends, so this converts to an empty result.';
+        setStat(k1, v1, 'Tokens', '0 tokens after trimming.');
+        setStat(k2, v2, 'Decoded', 'Empty result.');
+        setStat(k3, v3, 'First issue', 'None: whitespace is ignored.');
+        setStat(k4, v4, 'Ignored', 'Spaces, tabs and line breaks only separate tokens.');
+        setHead(['#', 'Token', 'Value', 'Character']);
+        emptyRow('Only whitespace: nothing to decode.', 4);
+        decodedCode.textContent = '';
+        setWarn('');
+        return;
+      }
+      const found = raw.match(/U\+[0-9A-Fa-f]{4,6}/g) ?? [];
+      const shortForms = raw.match(/U\+[0-9A-Fa-f]{1,3}(?![0-9A-Fa-f])/g) ?? [];
+      const lowerU = raw.match(/u\+[0-9A-Fa-f]{1,6}/g) ?? [];
+      const longRuns = raw.match(/U\+[0-9A-Fa-f]{7,}/g) ?? [];
+      const ignoredCount = shortForms.length + lowerU.length;
+      if (found.length === 0) {
+        summary.textContent = 'No decodable U+ tokens here. The run converts to an empty result because the text is ignored silently.';
+        setStat(k1, v1, 'Tokens', '0 decodable tokens.');
+        setStat(k2, v2, 'Decoded', 'Empty result.');
+        setStat(k3, v3, 'First issue', 'None: nothing converts, nothing refuses.');
+        setStat(
+          k4, v4, 'Ignored',
+          ignoredCount > 0 ? plural(ignoredCount, 'short or lowercase form ignored', 'short or lowercase forms ignored') + '.' : 'Surrounding prose, short forms, and escapes are ignored.'
+        );
+        setHead(['#', 'Token', 'Value', 'Character']);
+        emptyRow('No U+ tokens with four to six hex digits found.', 4);
+        decodedCode.textContent = '';
+        const hints: string[] = [];
+        if (shortForms.length > 0) hints.push(shortForms.length + ' short ' + (shortForms.length === 1 ? 'form' : 'forms') + ' like ' + (shortForms[0] as string) + ' need four to six digits.');
+        if (lowerU.length > 0) hints.push('Lowercase ' + (lowerU[0] as string) + ' needs an uppercase U.');
+        if (raw.match(/0x[0-9A-Fa-f]+/) !== null) hints.push('0x forms are not U+ notation and stay ignored.');
+        if (raw.match(/\\u([0-9A-Fa-f]{4}|\{[0-9A-Fa-f]+\})/) !== null) hints.push('Backslash-u escapes stay ignored here; use the Unicode escape tool for those.');
+        setWarn(hints.join(' ') + (hints.length > 0 ? ' ' : '') + 'Plain words and numbers without a U+ prefix convert to nothing.');
+        return;
+      }
+      type RowState = { token: string; value: number; ok: boolean; label: string };
+      const rows: RowState[] = found.map(function (tok: string): RowState {
+        const value = parseInt(tok.slice(2), 16);
+        if (!Number.isFinite(value) || value > 0x10FFFF || (value >= 0xD800 && value <= 0xDFFF)) {
+          return { token: tok, value: value, ok: false, label: 'Invalid code point ' + String(value) };
+        }
+        try {
+          const ch = String.fromCodePoint(value);
+          return { token: tok, value: value, ok: true, label: ch === ' ' ? 'Space' : ch === '\t' ? 'Tab' : ch === '\n' ? 'Line feed' : ch === '\r' ? 'Carriage return' : ch };
+        } catch {
+          return { token: tok, value: value, ok: false, label: 'Invalid code point ' + String(value) };
+        }
+      });
+      const invalid = rows.filter(function (r: RowState): boolean { return !r.ok; });
+      const validChars = rows.filter(function (r: RowState): boolean { return r.ok; }).map(function (r: RowState): string {
+        return r.label === 'Space' ? ' ' : r.label === 'Tab' ? '\t' : r.label === 'Line feed' ? '\n' : r.label === 'Carriage return' ? '\r' : r.label;
+      }).join('');
+      const shown = rows.slice(0, MAX_ROWS);
+      setHead(['#', 'Token', 'Value', 'Character']);
+      tbody.replaceChildren();
+      shown.forEach(function (r: RowState, i: number): void {
+        const tr = document.createElement('tr');
+        if (!r.ok) tr.className = 'is-invalid';
+        tr.append(el('td', String(i + 1)));
+        const tokCell = document.createElement('td');
+        tokCell.textContent = r.token;
+        tokCell.className = 'ucp-token';
+        tr.append(tokCell);
+        tr.append(el('td', String(r.value)));
+        const chCell = document.createElement('td');
+        chCell.textContent = r.ok ? r.label : r.label;
+        chCell.className = r.ok ? 'ucp-char' : 'ucp-invalid-reason';
+        tr.append(chCell);
+        tbody.append(tr);
+      });
+      const extra = rows.length - shown.length;
+      if (extra > 0) {
+        const more = document.createElement('tr');
+        more.className = 'ucp-more';
+        const td = document.createElement('td');
+        td.setAttribute('colspan', '4');
+        td.textContent = '+' + extra + ' more tokens not shown. Code Point Converter still checks the full input.';
+        more.append(td);
+        tbody.append(more);
+      }
+      if (invalid.length > 0) {
+        const first = invalid[0] as RowState;
+        summary.textContent = invalid.length + ' of ' + plural(found.length, 'token', 'tokens') + ' cannot decode. The run stops with ' + first.label + '.';
+        setStat(k1, v1, 'Tokens', plural(found.length, 'token', 'tokens') + ' · ' + plural(invalid.length, 'invalid', 'invalid'));
+        setStat(k2, v2, 'Decoded', 'No decoded output: the run refuses.');
+        setStat(k3, v3, 'First issue', first.label);
+        setStat(k4, v4, 'Ignored', ignoredCount > 0 ? plural(ignoredCount, 'other form ignored', 'other forms ignored') + '.' : 'Separators and prose are ignored.');
+        decodedCode.textContent = '';
+        setWarn('Fix ' + first.token + ' first (' + first.label + '). Surrogate halves such as U+D83D need the full astral token like U+1F600 instead of a pair.');
+      } else {
+        const preview = validChars === '' ? '(empty string)' : (Array.from(validChars).length > PREVIEW_CHARS ? Array.from(validChars).slice(0, PREVIEW_CHARS).join('') + '…' : validChars);
+        const decodedLen = Array.from(validChars).length;
+        summary.textContent = 'Valid input: ' + plural(found.length, 'token', 'tokens') + ' decode to ' + plural(decodedLen, 'character', 'characters') + '. Separators, commas and prose between tokens are ignored.';
+        setStat(k1, v1, 'Tokens', plural(found.length, 'token', 'tokens'));
+        setStat(k2, v2, 'Decoded', validChars === '' ? 'Empty result.' : plural(decodedLen, 'character', 'characters'));
+        setStat(k3, v3, 'First issue', 'None: every token is in range.');
+        setStat(k4, v4, 'Ignored', ignoredCount > 0 ? plural(ignoredCount, 'short or lowercase form ignored', 'short or lowercase forms ignored') + '.' : 'Only separators and prose ignored.');
+        decodedCode.textContent = preview;
+        const notes: string[] = [];
+        if (longRuns.length > 0) notes.push('A seven-digit run converts its first six digits only, so ' + (longRuns[0] as string) + ' starts at ' + (found.filter(function (t: string): boolean { return (longRuns[0] as string).indexOf(t) === 0; })[0] ?? 'its first six digits') + '.');
+        if (ignoredCount > 0) notes.push(plural(ignoredCount, 'short or lowercase form was', 'short or lowercase forms were') + ' skipped silently.');
+        setWarn(notes.join(' '));
+      }
+    };
+
+    const render = (): void => {
+      const raw: string = input.value;
+      if (raw === '') {
+        renderEmpty(mode.value === 'decode');
+        return;
+      }
+      if (mode.value === 'decode') renderDecode(raw);
+      else renderEncode(raw);
+    };
+
+    let timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 80);
+    };
+
+    input.addEventListener('input', schedule);
+    mode.addEventListener('change', render);
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', (): void => { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .ucp-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .ucp-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .ucp-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .ucp-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .ucp-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .ucp-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .ucp-hint,
+  .ucp-foot,
+  .ucp-warn {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .ucp-warn {
+    border-inline-start: 3px solid var(--primary);
+    padding-inline-start: 10px;
+    color: var(--ink);
+  }
+  .ucp-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .ucp-stat {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .ucp-stat dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ucp-stat dd {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .ucp-table-wrap {
+    margin-block-start: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .ucp-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    background: var(--canvas);
+  }
+  .ucp-table th,
+  .ucp-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ucp-table thead th {
+    background: var(--canvas-soft);
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .ucp-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+  .ucp-char,
+  .ucp-token {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
+  .ucp-table tr.is-invalid td {
+    background: var(--error-surface);
+  }
+  .ucp-invalid-reason {
+    color: var(--error);
+    font-weight: 600;
+  }
+  .ucp-table tr.is-astral td {
+    background: var(--hover);
+  }
+  .ucp-table tr.is-invisible td.ucp-char {
+    color: var(--muted);
+  }
+  .ucp-empty td,
+  .ucp-more td {
+    color: var(--muted);
+  }
+  .ucp-decoded {
+    margin-block-start: 12px;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .ucp-decoded-label {
+    margin: 0;
+    padding: 6px 12px;
+    background: var(--canvas-softer);
+    border-block-end: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ucp-decoded-text {
+    display: block;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--ink);
+  }
+  @media (max-width: 479px) {
+    .ucp-panel { padding: 16px 14px; }
+    .ucp-table th,
+    .ucp-table td {
+      padding: 8px 10px;
+    }
+  }
+</style>

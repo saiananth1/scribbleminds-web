@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const conversionChoices = [
   {
-    situation: 'Form accepts only PNG uploads',
-    advice: 'Convert with blank size fields to keep display dimensions and orientation. Expect photo bytes to multiply, so check the result against any byte cap before submitting.',
+    situation: 'Keep editing without further compression loss',
+    advice: 'Leave Width (px) and Height (px) blank to preserve every display pixel. Re-saving the PNG in an editor adds no new JPEG block artifacts.',
   },
   {
-    situation: 'Editing the picture again later',
-    advice: 'Convert once, then edit the PNG so repeated saves never add fresh compression damage. The PNG preserves current detail exactly, artifacts included.',
-    next: { label: 'Edit the photo', href: '/image-tools/photo-editor/' },
+    situation: 'Cut out the subject background',
+    advice: 'Format conversion keeps the background opaque because JPG carries no alpha channel. Export the PNG first, then clear the backdrop separately.',
+    next: { label: 'Remove the background from your image', href: '/image-tools/remove-image-background/' },
   },
   {
-    situation: 'Flat graphic with large solid areas',
-    advice: 'Convert and compare: a simple 48 × 24 graphic shrank from 721 to 142 bytes. Photos almost never shrink, so keep the JPG for sharing those.',
-    next: { label: 'Remove a solid background', href: '/image-tools/remove-image-background/' },
+    situation: 'Keep file size low for web uploads',
+    advice: 'If a form rejects the larger PNG, shrink its pixel dimensions before saving or return to a compressed JPG.',
+    next: { label: 'Shrink dimensions with Resize Image', href: '/image-tools/resize-image/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="jpg-sideways-photo">
-    <h2 id="jpg-sideways-photo" tabindex="-1">Example: sideways phone photo keeps its display size</h2>
-    <p>A photo stored as 800 × 600 with EXIF orientation 6 exports as an upright 600 × 800 PNG with blank size fields. Camera and GPS metadata is stripped while the orientation is baked into the pixels.</p>
-    <p>Expect the bytes to grow: a noisy 398,234-byte JPG measured 1,425,625 bytes as PNG. A flat 48 × 24 graphic can go the other way, shrinking from 721 bytes to 142. Type Width (px) 400 to fit the same photo into 400 × 533.</p>
+  <section class="guide-tip" aria-labelledby="jpg-to-png-size-comparison">
+    <h2 id="jpg-to-png-size-comparison" tabindex="-1">Why photo PNGs grow while flat graphics shrink</h2>
+    <p>Converting a textured 800 × 600 JPG (398 KB, saved with EXIF orientation 6) applies the rotation tag to produce an upright 600 × 800 PNG at 1.43 MB — over three times larger because PNG preserves every pixel variation losslessly. Typing 400 in Width (px) fits it proportionally to 400 × 533 at 582 KB.</p>
+    <p>By contrast, a simple 48 × 24 flat-color JPG drops from 721 bytes to a 142-byte PNG. Converting locks in current quality without sharpening existing JPEG blur, and camera GPS tags are removed.</p>
   </section>
 
   <ToolGuideOptions
-    id="when-png-beats-jpg"
-    title="When is PNG worth the bigger file?"
-    intro="PNG pays off for editing rounds and strict format rules, not for shrinking photos."
-    options={settingChoices}
+    id="jpg-to-png-decisions"
+    title="Pick settings and next steps after JPG export"
+    intro="Choose dimensions before exporting, or switch tools if you need smaller files or transparency."
+    options={conversionChoices}
   />
 </ToolLandingGuide>

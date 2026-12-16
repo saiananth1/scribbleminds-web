@@ -1,0 +1,496 @@
+---
+/*
+Permission builder for Unix Chmod Permission Calculator.
+Decision: the tool's real choice is who may read, change or run the file,
+but the stock workbench only accepts an encoded mode (755, rwxr-xr-x or
+u=/g=/o= clauses), so beginners must memorize the 4/2/1 digit math before
+they can decide anything. This panel adds a per-scope Read/Write/Execute
+checkbox grid plus common-mode presets, both bound to the same text input:
+toggling writes the three octal digits back and the tool recalculates, while
+typing still syncs the grid, so neither direction breaks the working result.
+A live caption restates the mode in plain words and a tone-coded note flags
+genuinely risky shapes (777, Other-write) without moralizing safe ones.
+*/
+---
+<div class="chmod-frame">
+  <slot />
+</div>
+
+<script>
+  (() => {
+    const SCOPES: Array<{ key: string; name: string }> = [
+      { key: "u", name: "Owner" },
+      { key: "g", name: "Group" },
+      { key: "o", name: "Other" },
+    ];
+    const PERMS: Array<{ key: string; label: string; bit: number }> = [
+      { key: "r", label: "Read", bit: 4 },
+      { key: "w", label: "Write", bit: 2 },
+      { key: "x", label: "Execute", bit: 1 },
+    ];
+    const PRESETS: Array<{ oct: string; use: string }> = [
+      { oct: "600", use: "Private file" },
+      { oct: "644", use: "Shared file" },
+      { oct: "755", use: "Runnable script" },
+      { oct: "700", use: "Owner only" },
+    ];
+
+    const triad = (s: string): number =>
+      (s.charAt(0) === "r" ? 4 : 0) + (s.charAt(1) === "w" ? 2 : 0) + (s.charAt(2) === "x" ? 1 : 0);
+
+    const parseMode = (raw: string): number[] | null => {
+      const v = raw.trim();
+      if (/^[0-7]{3}$/.test(v)) {
+        return [Number(v.charAt(0)), Number(v.charAt(1)), Number(v.charAt(2))];
+      }
+      if (/^[r-][w-][x-][r-][w-][x-][r-][w-][x-]$/.test(v)) {
+        return [triad(v.slice(0, 3)), triad(v.slice(3, 6)), triad(v.slice(6, 9))];
+      }
+      const flat = v.replace(/\s+/g, "");
+      if (flat !== "" && /^([ugo]+=[rwx-]*,?)+$/.test(flat)) {
+        const acc = [0, 0, 0];
+        const clauses = flat.split(",");
+        for (const clause of clauses) {
+          if (clause === "") continue;
+          const m = /^([ugo]+)=([rwx-]*)$/.exec(clause);
+          if (m === null) return null;
+          const value =
+            (m[2].includes("r") ? 4 : 0) + (m[2].includes("w") ? 2 : 0) + (m[2].includes("x") ? 1 : 0);
+          for (const c of m[1]) {
+            acc[c === "u" ? 0 : c === "g" ? 1 : 2] = value;
+          }
+        }
+        return acc;
+      }
+      return null;
+    };
+
+    const rwx = (digit: number): string =>
+      (digit & 4 ? "r" : "-") + (digit & 2 ? "w" : "-") + (digit & 1 ? "x" : "-");
+
+    const wordsFor = (digit: number): string => {
+      const parts: string[] = [];
+      if (digit & 4) parts.push("Read");
+      if (digit & 2) parts.push("Write");
+      if (digit & 1) parts.push("Execute");
+      if (parts.length === 0) return "None";
+      if (parts.length === 1) return parts[0];
+      if (parts.length === 2) return parts[0] + " and " + parts[1];
+      return parts[0] + ", " + parts[1] + " and " + parts[2];
+    };
+
+    const captionFor = (oct: string, d: number[]): string =>
+      "chmod " +
+      oct +
+      " · " +
+      rwx(d[0]) +
+      rwx(d[1]) +
+      rwx(d[2]) +
+      " — Owner: " +
+      wordsFor(d[0]) +
+      "; Group: " +
+      wordsFor(d[1]) +
+      "; Other: " +
+      wordsFor(d[2]) +
+      ".";
+
+    const safetyFor = (oct: string, d: number[]): { tone: string; text: string } => {
+      const g = d[1];
+      const o = d[2];
+      if (oct === "000") {
+        return {
+          tone: "info",
+          text: "Locked: no scope — not even the owner — can read, change or run this file until the mode changes.",
+        };
+      }
+      if (oct === "777") {
+        return {
+          tone: "warn",
+          text: "Grants Read, Write and Execute to everyone — rarely safe. Start from 755 or 644 and open only the scope that needs it.",
+        };
+      }
+      if (o & 2) {
+        return {
+          tone: "warn",
+          text: "Other has Write: any user on this system can alter or replace this file.",
+        };
+      }
+      if (oct === "600") {
+        return {
+          tone: "info",
+          text: "Private file: only the owner can read or change it; Group and Other have no access.",
+        };
+      }
+      if (g & 2) {
+        return {
+          tone: "info",
+          text:
+            "Group members can change this file" + (o === 0 ? ", while Other has no access." : "."),
+        };
+      }
+      if (o !== 0) {
+        return { tone: "info", text: "Other can read or run this file but cannot change it." };
+      }
+      return {
+        tone: "info",
+        text: g === 0 ? "Only the owner has any access to this file." : "Other has no access to this file.",
+      };
+    };
+
+    interface ScopeRefs {
+      digit: HTMLElement;
+      letters: HTMLElement;
+      boxes: HTMLInputElement[];
+    }
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.chmodEnhanced === "true") return;
+      const input = form.querySelector<HTMLInputElement>('input[name="input"][data-wb-field]');
+      const fields = form.querySelector(".wb-fields");
+      if (!input || !fields) return;
+      const field: HTMLInputElement = input;
+      form.dataset.chmodEnhanced = "true";
+
+      const visual = document.createElement("div");
+      visual.className = "chmod-visual";
+
+      const label = document.createElement("p");
+      label.className = "chmod-visual-label";
+      label.textContent = "Permission builder";
+      visual.append(label);
+
+      const hint = document.createElement("p");
+      hint.className = "chmod-hint";
+      hint.textContent =
+        "Tick boxes to compose a mode — every change writes the three octal digits into the input above, and Calculate Chmod still reports the official result.";
+      visual.append(hint);
+
+      const builder = document.createElement("fieldset");
+      builder.className = "chmod-builder";
+      const legend = document.createElement("legend");
+      legend.textContent = "Read, Write and Execute per scope";
+      builder.append(legend);
+
+      const scopesWrap = document.createElement("div");
+      scopesWrap.className = "chmod-scopes";
+      const scopeRefs: ScopeRefs[] = [];
+      SCOPES.forEach((scope) => {
+        const box = document.createElement("div");
+        box.className = "chmod-scope";
+        const head = document.createElement("div");
+        head.className = "chmod-scope-head";
+        const name = document.createElement("strong");
+        name.textContent = scope.name + " (" + scope.key + ")";
+        const badge = document.createElement("code");
+        badge.className = "chmod-badge";
+        badge.setAttribute("aria-hidden", "true");
+        const digit = document.createElement("span");
+        digit.textContent = "–";
+        const letters = document.createElement("span");
+        letters.textContent = "–––";
+        badge.append(digit, document.createTextNode(" · "), letters);
+        head.append(name, badge);
+        box.append(head);
+        const refs: ScopeRefs = { digit, letters, boxes: [] };
+        PERMS.forEach((perm) => {
+          const lab = document.createElement("label");
+          lab.className = "chmod-check";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.setAttribute("aria-label", scope.name + " can " + perm.label.toLowerCase());
+          const text = document.createElement("span");
+          text.textContent = perm.label + " · " + perm.bit;
+          lab.append(cb, text);
+          box.append(lab);
+          refs.boxes.push(cb);
+          cb.addEventListener("change", writeBack);
+        });
+        scopesWrap.append(box);
+        scopeRefs.push(refs);
+      });
+      builder.append(scopesWrap);
+      visual.append(builder);
+
+      const presets = document.createElement("div");
+      presets.className = "chmod-presets";
+      const presetsLabel = document.createElement("p");
+      presetsLabel.className = "chmod-presets-label";
+      presetsLabel.textContent = "Common modes";
+      presets.append(presetsLabel);
+      const presetRow = document.createElement("div");
+      presetRow.className = "chmod-preset-row";
+      PRESETS.forEach((preset) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chmod-preset";
+        btn.textContent = preset.oct + " · " + preset.use;
+        btn.setAttribute("aria-label", "Use mode " + preset.oct + " for " + preset.use.toLowerCase());
+        btn.addEventListener("click", () => {
+          field.value = preset.oct;
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+          render();
+        });
+        presetRow.append(btn);
+      });
+      presets.append(presetRow);
+      visual.append(presets);
+
+      const caption = document.createElement("p");
+      caption.className = "chmod-caption";
+      caption.setAttribute("aria-live", "polite");
+      visual.append(caption);
+
+      const note = document.createElement("p");
+      note.className = "chmod-note";
+      note.hidden = true;
+      visual.append(note);
+
+      fields.after(visual);
+
+      function render(): void {
+        const raw = field.value;
+        if (raw.trim() === "") {
+          scopeRefs.forEach((refs) => {
+            refs.boxes.forEach((cb) => {
+              cb.checked = false;
+            });
+            refs.digit.textContent = "–";
+            refs.letters.textContent = "–––";
+          });
+          caption.textContent =
+            "Type a mode above — or tick boxes and pick a common mode — to see the matching chmod command in plain words.";
+          note.hidden = true;
+          note.textContent = "";
+          return;
+        }
+        const d = parseMode(raw);
+        if (d === null) {
+          caption.textContent =
+            "Keep typing: enter three digits such as 755, nine letters such as rwxr-xr-x, or assignments such as u=rw,g=r,o=r.";
+          note.hidden = true;
+          note.textContent = "";
+          return;
+        }
+        const oct = "" + d[0] + d[1] + d[2];
+        scopeRefs.forEach((refs, si) => {
+          const digit = d[si];
+          refs.boxes.forEach((cb, pi) => {
+            cb.checked = (digit & PERMS[pi].bit) !== 0;
+          });
+          refs.digit.textContent = String(digit);
+          refs.letters.textContent = rwx(digit);
+        });
+        caption.textContent = captionFor(oct, d);
+        const safety = safetyFor(oct, d);
+        note.hidden = false;
+        note.textContent = safety.text;
+        note.dataset.tone = safety.tone;
+      }
+
+      function writeBack(): void {
+        const digits = scopeRefs.map((refs) =>
+          refs.boxes.reduce((sum, cb, pi) => sum + (cb.checked ? PERMS[pi].bit : 0), 0),
+        );
+        field.value = digits.join("");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        render();
+      }
+
+      field.addEventListener("input", render);
+      form.addEventListener("submit", () => window.setTimeout(render, 0));
+      form.addEventListener("reset", () => window.setTimeout(render, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(render, 0));
+      render();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "chmod-calculator") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+
+<style>
+  .chmod-frame {
+    display: contents;
+  }
+  .chmod-frame :global(.chmod-visual) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    min-inline-size: 0;
+  }
+  .chmod-frame :global(.chmod-visual-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  .chmod-frame :global(.chmod-hint) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+  .chmod-frame :global(.chmod-builder) {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+  .chmod-frame :global(.chmod-builder legend) {
+    padding: 0 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .chmod-frame :global(.chmod-scopes) {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+  .chmod-frame :global(.chmod-scope) {
+    border: 1px solid var(--line);
+    background: var(--canvas-softer);
+    padding: 10px 12px;
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .chmod-frame :global(.chmod-scope-head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block-end: 2px;
+  }
+  .chmod-frame :global(.chmod-scope-head strong) {
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+  .chmod-frame :global(.chmod-badge) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--primary-pressed);
+    background: var(--primary-tint);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 2px 10px;
+  }
+  .chmod-frame :global(.chmod-check) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-block-size: var(--touch);
+    cursor: pointer;
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+  .chmod-frame :global(.chmod-check input) {
+    inline-size: 18px;
+    block-size: 18px;
+    flex: none;
+    margin: 0;
+    accent-color: var(--primary);
+  }
+  .chmod-frame :global(.chmod-presets) {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .chmod-frame :global(.chmod-presets-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  .chmod-frame :global(.chmod-preset-row) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .chmod-frame :global(.chmod-preset) {
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+  }
+  .chmod-frame :global(.chmod-preset:hover) {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary-pressed);
+  }
+  .chmod-frame :global(.chmod-preset:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .chmod-frame :global(.chmod-caption) {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .chmod-frame :global(.chmod-note) {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--hover);
+    border-inline-start: 3px solid var(--primary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .chmod-frame :global(.chmod-note[data-tone="warn"]) {
+    background: var(--error-surface);
+    border-color: var(--error);
+    color: var(--error);
+    font-weight: 600;
+  }
+  @media (max-width: 479px) {
+    .chmod-frame :global(.chmod-builder) {
+      padding: 10px;
+    }
+    .chmod-frame :global(.chmod-scope) {
+      padding: 8px 10px;
+    }
+  }
+</style>

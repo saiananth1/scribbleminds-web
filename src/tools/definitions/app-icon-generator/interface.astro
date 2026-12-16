@@ -1,0 +1,172 @@
+---
+---<div class="aig" data-aig>
+  
+  <slot />
+<p class="tool-interface-prehero aig-cover">
+    One square master in, 12 launcher PNGs out in <strong>app-icons.zip</strong> —
+    1024 for the store listing, phone and tablet sizes, down to 48 for the small-size check.
+    Wide artwork is centre-cropped, so keep the symbol in the middle square.
+  </p>
+  <ul class="aig-sizes" aria-label="Exported icon sizes in pixels">
+    <li>1024</li>
+    <li>512</li>
+    <li>192</li>
+    <li>180</li>
+    <li>167</li>
+    <li>152</li>
+    <li>144</li>
+    <li>128</li>
+    <li>120</li>
+    <li>96</li>
+    <li>72</li>
+    <li>48</li>
+  </ul>
+  <div class="aig-check" data-aig-check hidden>
+    <p class="aig-meta" data-aig-meta role="status"></p>
+    <p class="aig-crop" data-aig-crop></p>
+    <ul class="aig-true" aria-label="True-size preview of your upload">
+      <li><img data-aig-thumb data-aig-size="48" alt="" width="48" height="48" /><span>48 px</span></li>
+      <li><img data-aig-thumb data-aig-size="32" alt="" width="32" height="32" /><span>32 px</span></li>
+      <li><img data-aig-thumb data-aig-size="16" alt="" width="16" height="16" /><span>16 px</span></li>
+    </ul>
+    <p class="aig-note">Approximate preview — the final PNGs are centre-cropped the same way.
+      After download, open <strong>icon-48.png</strong> first. Preview stays on this device.</p>
+  </div>
+</div>
+<script>
+  for (const root of document.querySelectorAll('[data-aig]')) {
+    const form = root.querySelector('form[data-workbench-tool]');
+    const input = form?.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const check = root.querySelector<HTMLElement>('[data-aig-check]');
+    const meta = root.querySelector<HTMLElement>('[data-aig-meta]');
+    const crop = root.querySelector<HTMLElement>('[data-aig-crop]');
+    const thumbs = [...root.querySelectorAll<HTMLImageElement>('[data-aig-thumb]')];
+    if (!(form instanceof HTMLFormElement) || !(input instanceof HTMLInputElement) || !check || !meta || !crop) continue;
+    let url: string | undefined;
+    const hide = () => {
+      check.hidden = true;
+      if (url) {
+        URL.revokeObjectURL(url);
+        url = undefined;
+      }
+      for (const thumb of thumbs) thumb.removeAttribute('src');
+    }
+    const preview = (file?: File) => {
+      if (!file || file.size === 0) {
+        hide();
+        return;
+      }
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(file);
+      const selectedUrl = url;
+      const probe = new Image();
+      probe.onload = () => {
+        if (selectedUrl !== url) return;
+        const w = probe.naturalWidth;
+        const h = probe.naturalHeight;
+        if (!w || !h) {
+          hide();
+          return;
+        }
+        const side = Math.min(w, h);
+        const square = w === h;
+        meta.textContent = `${file.name} — ${w} × ${h} px · ${square ? 'square, nothing cropped' : `centre ${side} × ${side} used`}`;
+        crop.textContent = square
+          ? 'Every export keeps the full artwork.'
+          : w > h
+            ? `Left and right edges are cut away — keep the symbol inside the middle ${side} px.`
+            : `Top and bottom are cut away — keep the symbol inside the middle ${side} px.`;
+        for (const thumb of thumbs) thumb.src = selectedUrl;
+        check.hidden = false;
+      };
+      probe.onerror = () => { if (selectedUrl === url) hide(); };
+      probe.src = url;
+    };
+    input.addEventListener('change', () => preview(input.files?.[0]));
+    form.querySelector<HTMLElement>('[data-wb-drop]')?.addEventListener('drop', (event) => preview(event.dataTransfer?.files[0]));
+    form.querySelector<HTMLElement>('[data-wb-clear]')?.addEventListener('click', hide);
+    form.addEventListener('reset', hide);
+  }
+</script>
+<style>
+  .aig {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .aig-cover {
+    margin: 0;
+    max-inline-size: 72ch;
+    overflow-wrap: anywhere;
+  }
+  .aig-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-inline-size: 100%;
+  }
+  .aig-sizes li {
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    background: var(--canvas-softer);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .aig-check {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .aig-check[hidden] {
+    display: none !important;
+  }
+  .aig-meta,
+  .aig-crop,
+  .aig-note {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .aig-meta {
+    font-weight: 600;
+  }
+  .aig-crop,
+  .aig-note {
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .aig-true {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: end;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-inline-size: 100%;
+  }
+  .aig-true li {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .aig-true img {
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 12px 12px;
+    border: 1px solid var(--line);
+  }
+</style>

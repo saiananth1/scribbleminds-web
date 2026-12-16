@@ -2,44 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose a still PNG.",
-  "Leave the size fields blank for the original dimensions, or enter the largest width and height that fit.",
-  "Select Convert PNG to JPG. Check the preview and download the JPG.",
-];
-const settingChoices = [
+const { marketing, slug } = Astro.props;
+
+const exportChoices = [
   {
-    situation: 'Photo or screenshot for an upload form',
-    advice: 'Convert with blank size fields at quality 92, then compare the download with the byte limit. If it overshoots, fit Width (px) before dropping quality further.',
-    next: { label: 'Compress the JPG copy', href: '/image-tools/compress-image/' },
+    situation: 'Keep a logo or icon transparent',
+    advice: 'JPG cannot hold transparency. Switch formats instead of flattening onto white when artwork must sit over colored backgrounds.',
+    next: { label: 'Convert PNG to WebP with transparency', href: '/image-tools/png-to-webp/' },
   },
   {
-    situation: 'Logo or icon with a clear background',
-    advice: 'Keep the PNG when the graphic must sit over colored backgrounds or stay pixel-exact. JPG flattens transparency and can soften thin lines.',
-    next: { label: 'Convert JPG back to PNG', href: '/image-tools/jpg-to-png/' },
+    situation: 'Meet a strict KB upload limit',
+    advice: 'Lower Width (px) first, then test JPG quality around 75–85. For an exact byte cap, shrink the downloaded JPG afterward.',
+    next: { label: 'Compress JPG to an exact byte target', href: '/image-tools/compress-image/' },
   },
   {
-    situation: 'File still too large after converting',
-    advice: 'Fit both dimensions to the display size the destination actually needs, then lower quality in small steps while checking edges for blur.',
-    next: { label: 'Shrink pixel dimensions', href: '/image-tools/resize-image/' },
+    situation: 'Convert an animated PNG (APNG)',
+    advice: 'Animated PNG files trigger an animation error here. Export one frame in your editor first, or convert an animated GIF or WebP source.',
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Check the background before exporting</h2>
-    <p>JPG replaces transparent areas with white. Keep the PNG for a logo that needs to sit over a coloured background.</p>
-    <p>Leave quality blank to start at 92. If the result is still too large, reduce the width before lowering quality further.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="png-white-background-example">
+    <h2 id="png-white-background-example" tabindex="-1">How PNG transparency and resizing map to JPG</h2>
+    <p>JPG replaces transparent areas with white. Keep the PNG for a logo that needs to sit over a coloured background. Converting a 96 × 48 transparent red-edge graphic turns transparent pixels into solid white (#FFFFFF) and half-transparent edges into soft pink (RGB 255, 137, 137).</p>
+    <p>Leave quality blank to start at 92. If the result is still too large, reduce the width before lowering quality further — entering 24 in both Width (px) and Height (px) scales a 48 × 24 PNG down to 24 × 12 without stretching.</p>
   </section>
+
   <ToolGuideOptions
-    id="when-jpg-beats-png"
-    title="When does JPG beat keeping the PNG?"
-    intro="JPG suits photos and uploads with byte limits. PNG stays better for transparency and razor-sharp graphics."
-    options={settingChoices}
+    id="png-to-jpg-settings"
+    title="Choose quality, sizing, or another format"
+    intro="Adjust the export fields based on whether you are submitting a photo, UI screenshot, or transparent logo."
+    options={exportChoices}
   />
 </ToolLandingGuide>

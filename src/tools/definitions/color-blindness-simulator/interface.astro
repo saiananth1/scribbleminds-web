@@ -1,0 +1,370 @@
+<div class="cbs-scope" data-cbs>
+  
+  <slot />
+<section class="tool-interface-prehero cbs-helper" aria-labelledby="cbs-title">
+    <h2 class="cbs-title" id="cbs-title">See what each type confuses before you run</h2>
+    <p class="cbs-lead">One image produces one simulation. Pick a type, run, then change the type and run again to collect the set. Red-green pairings fail most often in charts and status dots.</p>
+    <div class="cbs-cols">
+      <div class="cbs-block">
+        <h3 class="cbs-sub">Current type</h3>
+        <p class="cbs-line" data-cbs-type-note aria-live="polite">Deuteranopia (green-blind, the default): greens and reds merge into similar browns. Check green success states and red-green chart series first.</p>
+        <ul class="cbs-types">
+          <li><strong>Protanopia</strong> <span>red-blind: reds look darker, red-green pairs merge.</span></li>
+          <li><strong>Deuteranopia</strong> <span>green-blind: green-red confusion, the most common red-green form.</span></li>
+          <li><strong>Tritanopia</strong> <span>blue-yellow confusion: blues drift toward green, yellows wash out.</span></li>
+          <li><strong>Achromatopsia</strong> <span>no colour: brightness only, so equal greys become identical.</span></li>
+        </ul>
+        <p class="cbs-fine">Changing the type does not re-run automatically. Change it and run again to compare all four.</p>
+      </div>
+      <div class="cbs-block">
+        <h3 class="cbs-sub">Palette check</h3>
+        <p class="cbs-fine" data-cbs-legend aria-live="polite">Left half original, right half simulated for deuteranopia. Same matrices as the download.</p>
+        <ul class="cbs-chips">
+          <li class="cbs-chip" data-cbs-chip data-r="229" data-g="72" data-b="77">
+            <span class="cbs-halves" aria-hidden="true"><span data-cbs-orig style="background:#E5484D"></span><span data-cbs-sim style="background:#E5484D"></span></span>
+            <span class="cbs-chipmeta">Red #E5484D <span data-cbs-simhex></span></span>
+          </li>
+          <li class="cbs-chip" data-cbs-chip data-r="247" data-g="107" data-b="21">
+            <span class="cbs-halves" aria-hidden="true"><span data-cbs-orig style="background:#F76B15"></span><span data-cbs-sim style="background:#F76B15"></span></span>
+            <span class="cbs-chipmeta">Orange #F76B15 <span data-cbs-simhex></span></span>
+          </li>
+          <li class="cbs-chip" data-cbs-chip data-r="48" data-g="164" data-b="108">
+            <span class="cbs-halves" aria-hidden="true"><span data-cbs-orig style="background:#30A46C"></span><span data-cbs-sim style="background:#30A46C"></span></span>
+            <span class="cbs-chipmeta">Green #30A46C <span data-cbs-simhex></span></span>
+          </li>
+          <li class="cbs-chip" data-cbs-chip data-r="62" data-g="99" data-b="221">
+            <span class="cbs-halves" aria-hidden="true"><span data-cbs-orig style="background:#3E63DD"></span><span data-cbs-sim style="background:#3E63DD"></span></span>
+            <span class="cbs-chipmeta">Blue #3E63DD <span data-cbs-simhex></span></span>
+          </li>
+          <li class="cbs-chip" data-cbs-chip data-r="142" data-g="78" data-b="198">
+            <span class="cbs-halves" aria-hidden="true"><span data-cbs-orig style="background:#8E4EC6"></span><span data-cbs-sim style="background:#8E4EC6"></span></span>
+            <span class="cbs-chipmeta">Purple #8E4EC6 <span data-cbs-simhex></span></span>
+          </li>
+          <li class="cbs-chip" data-cbs-chip data-r="139" data-g="141" data-b="152">
+            <span class="cbs-halves" aria-hidden="true"><span data-cbs-orig style="background:#8B8D98"></span><span data-cbs-sim style="background:#8B8D98"></span></span>
+            <span class="cbs-chipmeta">Gray #8B8D98 <span data-cbs-simhex></span></span>
+          </li>
+        </ul>
+        <p class="cbs-line" data-cbs-file-note aria-live="polite">Choose an image to see its dimensions and download name here.</p>
+        <p class="cbs-fine">Files stay in your browser. Images over the 40-megapixel canvas cap are refused, so shrink those first.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function (): void {
+    const scope = document.querySelector<HTMLElement>('[data-cbs]');
+    if (!scope) return;
+    const inner = scope.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    const outer = document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    const form: HTMLFormElement | null = inner ?? outer;
+    if (!form) return;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'color-blindness-simulator') return;
+    const typeEl = form.querySelector<HTMLSelectElement>('select[name="type"]');
+    const fileEl = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const dropEl = form.querySelector<HTMLElement>('[data-wb-drop]');
+    const clearEl = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    const typeNote = scope.querySelector<HTMLElement>('[data-cbs-type-note]');
+    const legend = scope.querySelector<HTMLElement>('[data-cbs-legend]');
+    const fileNote = scope.querySelector<HTMLElement>('[data-cbs-file-note]');
+    if (!typeEl || !typeNote || !legend || !fileNote) return;
+    const typeSelect: HTMLSelectElement = typeEl;
+    const typeNoteEl: HTMLElement = typeNote;
+    const legendEl: HTMLElement = legend;
+    const fileNoteEl: HTMLElement = fileNote;
+    const chips: HTMLElement[] = Array.from(scope.querySelectorAll<HTMLElement>('[data-cbs-chip]'));
+    const matrices: Record<string, number[]> = {
+      protanopia: [0.567, 0.433, 0, 0.558, 0.442, 0, 0, 0.242, 0.758],
+      deuteranopia: [0.625, 0.375, 0, 0.7, 0.3, 0, 0, 0.3, 0.7],
+      tritanopia: [0.95, 0.05, 0, 0, 0.433, 0.567, 0, 0.475, 0.525],
+      achromatopsia: [0.299, 0.587, 0.114, 0.299, 0.587, 0.114, 0.299, 0.587, 0.114],
+    };
+    const notes: Record<string, string> = {
+      protanopia: 'Protanopia (red-blind): reds look darker and red-green pairs merge. Check red badges, error states and red-green chart series.',
+      deuteranopia: 'Deuteranopia (green-blind, the default): greens and reds merge into similar browns. Check green success states and red-green chart series first.',
+      tritanopia: 'Tritanopia (blue-yellow): blues drift toward green and yellows wash out. Check blue links, yellow warnings and blue-purple series.',
+      achromatopsia: 'Achromatopsia: no colour, luminance only. Where two areas share brightness they become identical, so add labels, shapes or patterns.',
+    };
+    let dims: { w: number; h: number } | null = null;
+    let currentUrl: string | null = null;
+    function clampByte(n: number): number {
+      return Math.max(0, Math.min(255, Math.round(n)));
+    }
+    function channelHex(v: number): string {
+      const s: string = v.toString(16).toUpperCase();
+      return s.length === 1 ? '0' + s : s;
+    }
+    function stemOf(name: string): string {
+      const i: number = name.lastIndexOf('.');
+      return i > 0 ? name.slice(0, i) : name;
+    }
+    function currentType(): string {
+      return typeSelect.value;
+    }
+    function currentFile(): File | null {
+      if (fileEl && fileEl.files && fileEl.files.length > 0) {
+        const first: File | null = fileEl.files.item(0);
+        return first;
+      }
+      return null;
+    }
+    function syncChips(kind: string): void {
+      const m: number[] = matrices[kind] ?? matrices['deuteranopia'] as number[];
+      for (const chip of chips) {
+        const r: number = Number(chip.getAttribute('data-r') ?? '0');
+        const g: number = Number(chip.getAttribute('data-g') ?? '0');
+        const b: number = Number(chip.getAttribute('data-b') ?? '0');
+        const sr: number = clampByte(m[0] * r + m[1] * g + m[2] * b);
+        const sg: number = clampByte(m[3] * r + m[4] * g + m[5] * b);
+        const sb: number = clampByte(m[6] * r + m[7] * g + m[8] * b);
+        const sim = chip.querySelector<HTMLElement>('[data-cbs-sim]');
+        const hex = chip.querySelector<HTMLElement>('[data-cbs-simhex]');
+        if (sim) sim.style.backgroundColor = 'rgb(' + sr + ', ' + sg + ', ' + sb + ')';
+        if (hex) hex.textContent = '→ #' + channelHex(sr) + channelHex(sg) + channelHex(sb);
+      }
+    }
+    function syncFileNote(): void {
+      const kind: string = currentType();
+      const f: File | null = currentFile();
+      if (!f) {
+        fileNoteEl.textContent = 'Choose an image to see its dimensions and download name here.';
+        return;
+      }
+      const outName: string = stemOf(f.name || 'image') + '-' + kind + '.png';
+      if (!dims) {
+        fileNoteEl.textContent = f.name + ' staged. Reading dimensions. Exports ' + outName + ' at the same size.';
+        return;
+      }
+      const mp: string = (Math.round(((dims.w * dims.h) / 1000000) * 10) / 10).toString();
+      if (dims.w * dims.h > 40000000) {
+        fileNoteEl.textContent = dims.w + ' by ' + dims.h + ' (' + mp + ' MP) is over the 40-megapixel canvas cap, so this file will be refused. Shrink it first, then simulate.';
+        return;
+      }
+      fileNoteEl.textContent = dims.w + ' by ' + dims.h + ' (' + mp + ' MP). Exports ' + outName + ' at the same size.';
+    }
+    function syncType(): void {
+      const kind: string = currentType();
+      const note: string = notes[kind] ?? notes['deuteranopia'] as string;
+      typeNoteEl.textContent = note;
+      legendEl.textContent = 'Left half original, right half simulated for ' + kind + '. Same matrices as the download.';
+      syncChips(kind);
+      syncFileNote();
+    }
+    function revokeCurrent(): void {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+        currentUrl = null;
+      }
+    }
+    function probe(f: File | null): void {
+      revokeCurrent();
+      dims = null;
+      if (!f) {
+        syncFileNote();
+        return;
+      }
+      syncFileNote();
+      try {
+        const url: string = URL.createObjectURL(f);
+        currentUrl = url;
+        const img: HTMLImageElement = new Image();
+        img.onload = (): void => {
+          if (currentUrl !== url) return;
+          if (img.naturalWidth && img.naturalHeight) dims = { w: img.naturalWidth, h: img.naturalHeight };
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncFileNote();
+        };
+        img.onerror = (): void => {
+          if (currentUrl !== url) return;
+          dims = null;
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncFileNote();
+        };
+        img.src = url;
+      } catch {
+        dims = null;
+        syncFileNote();
+      }
+    }
+    typeSelect.addEventListener('input', syncType);
+    typeSelect.addEventListener('change', syncType);
+    if (fileEl) {
+      fileEl.addEventListener('change', (): void => {
+        probe(currentFile());
+      });
+    }
+    if (dropEl) {
+      dropEl.addEventListener('drop', (e: DragEvent): void => {
+        const dt: DataTransfer | null = e.dataTransfer;
+        if (dt && dt.files && dt.files.length > 0) {
+          const first: File | null = dt.files.item(0);
+          if (first) probe(first);
+        }
+      });
+    }
+    if (clearEl) {
+      clearEl.addEventListener('click', (): void => {
+        window.setTimeout((): void => {
+          dims = null;
+          revokeCurrent();
+          syncType();
+        }, 0);
+      });
+    }
+    form.addEventListener('reset', (): void => {
+      window.setTimeout((): void => {
+        dims = null;
+        revokeCurrent();
+        syncType();
+      }, 0);
+    });
+    syncType();
+  })();
+</script>
+<style>
+  .cbs-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .cbs-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .cbs-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cbs-lead {
+    margin: 0 0 14px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-inline-size: 72ch;
+  }
+  .cbs-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .cbs-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .cbs-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .cbs-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cbs-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cbs-types {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .cbs-types li {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--ink);
+    border-inline-start: 3px solid var(--line-strong);
+    padding-inline-start: 8px;
+    overflow-wrap: anywhere;
+  }
+  .cbs-types strong {
+    font-weight: 700;
+  }
+  .cbs-types span {
+    color: var(--muted);
+  }
+  .cbs-chips {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .cbs-chip {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+    border: 1px solid var(--line);
+    padding: 8px;
+    background: var(--canvas-soft);
+  }
+  .cbs-halves {
+    display: flex;
+    min-inline-size: 0;
+  }
+  .cbs-halves [data-cbs-orig],
+  .cbs-halves [data-cbs-sim] {
+    flex: 1 1 0;
+    block-size: 2rem;
+    min-inline-size: 0;
+  }
+  .cbs-halves [data-cbs-orig] {
+    border: 1px solid var(--line-strong);
+    border-inline-end: 0;
+  }
+  .cbs-halves [data-cbs-sim] {
+    border: 1px solid var(--line-strong);
+  }
+  .cbs-chipmeta {
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cbs-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

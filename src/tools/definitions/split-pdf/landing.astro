@@ -4,38 +4,44 @@ import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent; locale: Locale }
+interface Props {
+  slug: string;
+  marketing: ToolMarketingContent;
+  locale: Locale;
+}
 
 const { slug, marketing } = Astro.props;
+
 const splitChoices = [
   {
-    situation: 'Chapters of different lengths',
-    advice: 'Stay here with Custom ranges. One group per output keeps uneven sections — such as 1–3; 6; 8–10 — in separate files.',
+    situation: 'Keep selected pages together in one new PDF',
+    advice: 'Enter those pages in a single Custom ranges group with commas, or pick pages visually from page thumbnails.',
+    next: { label: 'Pick pages visually in Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
   },
   {
-    situation: 'A single file with just some pages',
-    advice: 'Tick pages visually and save one combined PDF instead of splitting the whole document into many parts.',
-    next: { label: 'Save selected pages with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+    situation: 'Drop just a few unwanted pages from a long packet',
+    advice: 'Instead of typing ranges around every skipped sheet, check only the pages you want gone and keep the rest intact.',
+    next: { label: 'Remove pages with Delete PDF Pages', href: '/pdf-tools/delete-pdf-pages/' },
   },
   {
-    situation: 'Chapters still in the wrong order',
-    advice: 'Fix the sequence first, then split the ordered file so every part starts on the right page.',
-    next: { label: 'Reorder pages with Reorder PDF Pages', href: '/pdf-tools/organize-pdf/' },
+    situation: 'Split a PDF over 30 pages or recombine parts later',
+    advice: 'Every page caps at 30 files per run. Switch to Every N pages, run Custom ranges in batches, or join exported parts into one PDF later.',
+    next: { label: 'Combine parts with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="split-groups-example">
-    <h2 id="split-groups-example" tabindex="-1">Groups from a ten-page packet</h2>
-    <p>Open a ten-page report and choose Every N pages with 3 in Pages per file. The Outputs preview lists four groups — pages 1–3, 4–6, 7–9, and a shorter last group with page 10 — and Split PDF saves report-part-1.pdf through report-part-4.pdf. For uneven chapters, choose Custom ranges and type 1–3; 6; 8–10 in Page ranges: commas keep pages in one file, semicolons start a new file.</p>
-    <p>Count from the first page of the PDF, including the cover sheet, even when printed numbers begin later. Every page mode on a file over 30 pages is refused with the 30-file message, and visual Break after page toggles appear only on PDFs with 2–30 pages.</p>
+  <section class="guide-tip" aria-labelledby="split-example-title">
+    <h2 id="split-example-title" tabindex="-1">Example: splitting a 12-page packet into three files</h2>
+    <p>Open <code>q3-board-packet.pdf</code> (12 pages), choose <strong>Custom ranges</strong> under <strong>Split by</strong>, and enter <code>1, 3–6; 7–10; 12</code>. The live <strong>Outputs</strong> line confirms three files before you run: <code>q3-board-packet-part-1.pdf</code> holds pages 1 and 3–6, <code>part-2.pdf</code> holds pages 7–10, and <code>part-3.pdf</code> holds page 12, omitting pages 2 and 11. Using <strong>Every N pages</strong> with <strong>Pages per file</strong> set to 5 creates three parts of 5, 5, and 2 pages.</p>
+    <p>Count pages from physical page 1 (cover sheets included), even when printed page numbers start later. Password-protected PDFs need <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> first, and document-level bookmarks, interactive form widgets, and signatures may not transfer into split copies.</p>
   </section>
 
   <ToolGuideOptions
-    id="split-or-extract"
-    title="One file out, or many files out?"
-    intro="Splitting produces several downloads at once. Choose the output shape you actually need."
+    id="names-and-order"
+    title="Choose a split mode or switch to a page tool"
+    intro="Check the Outputs preview and generated filenames before splitting; switch tools if you need thumbnail picking or page removal."
     options={splitChoices}
   />
 </ToolLandingGuide>

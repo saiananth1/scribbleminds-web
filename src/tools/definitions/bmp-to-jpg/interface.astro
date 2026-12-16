@@ -1,0 +1,281 @@
+---
+---<div class="bmpjpg" data-bmpjpg>
+  
+  <slot />
+<section class="tool-interface-prehero bmpjpg-helper" aria-labelledby="bmpjpg-title">
+    <h2 class="bmpjpg-title" id="bmpjpg-title">Shrink a BMP for sharing without surprises</h2>
+    <div class="bmpjpg-cols">
+      <div class="bmpjpg-block">
+        <h3 class="bmpjpg-sub">What quality do you need?</h3>
+        <p class="bmpjpg-line">Blank means <strong>92</strong>, the balanced default for uploads and forms. Lower numbers shrink the file but soften text edges.</p>
+        <div class="bmpjpg-presets" role="group" aria-label="JPG quality shortcuts" data-bmpjpg-presets>
+          <button type="button" data-bmpjpg-preset="" aria-pressed="true">Default 92</button>
+          <button type="button" data-bmpjpg-preset="80" aria-pressed="false">80 · Web upload</button>
+          <button type="button" data-bmpjpg-preset="60" aria-pressed="false">60 · Smallest</button>
+        </div>
+        <p class="bmpjpg-hint" data-bmpjpg-hint aria-live="polite">Blank = 92 — leave it unless the form caps file size.</p>
+      </div>
+      <div class="bmpjpg-block">
+        <h3 class="bmpjpg-sub">Your BMP and export size</h3>
+        <p class="bmpjpg-line" data-bmpjpg-source aria-live="polite">No BMP chosen yet — pick a file to see its size here.</p>
+        <p class="bmpjpg-line" data-bmpjpg-size aria-live="polite">Both size fields blank — the JPG keeps the original dimensions.</p>
+        <p class="bmpjpg-fine">JPG keeps no transparency: see-through areas in 32-bit BMPs arrive on solid white. BMPs are usually uncompressed, so the JPG often reads much smaller.</p>
+        <p class="bmpjpg-links">
+          <a href="/image-tools/bmp-to-png/">Keep transparency: convert BMP to PNG</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/image-tools/compress-image/">File still too large? Compress the JPG</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function () {
+    const root = document.querySelector<HTMLElement>('[data-bmpjpg]');
+    if (!root || root.dataset.bmpjpgReady) return;
+    const form = root.querySelector<HTMLFormElement>('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      const config = JSON.parse(form.getAttribute('data-browser-tool') || '{}') as { slug?: string };
+      if (config.slug && config.slug !== 'bmp-to-jpg') return;
+    } catch {
+      /* bind by field name when config is unreadable */
+    }
+    const quality = form.querySelector<HTMLInputElement>('input[name="quality"]');
+    const widthInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+    const heightInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+    const sourceNote = root.querySelector<HTMLElement>('[data-bmpjpg-source]');
+    const sizeNote = root.querySelector<HTMLElement>('[data-bmpjpg-size]');
+    const hint = root.querySelector<HTMLElement>('[data-bmpjpg-hint]');
+    const presets = Array.prototype.slice.call(root.querySelectorAll<HTMLElement>('[data-bmpjpg-preset]')) as HTMLElement[];
+    if (!quality || !widthInput || !heightInput || !sourceNote || !sizeNote || !hint || presets.length === 0) return;
+    const qualityField: HTMLInputElement = quality;
+    const widthField: HTMLInputElement = widthInput;
+    const heightField: HTMLInputElement = heightInput;
+    const sourceEl: HTMLElement = sourceNote;
+    const sizeEl: HTMLElement = sizeNote;
+    const hintEl: HTMLElement = hint;
+    root.dataset.bmpjpgReady = 'true';
+
+    let selected: File | null = null;
+
+    function formatBytes(bytes: number): string {
+      if (!isFinite(bytes) || bytes < 0) return '';
+      if (bytes < 1024) return bytes + ' bytes';
+      if (bytes < 1048576) return (Math.round((bytes / 1024) * 10) / 10) + ' KB';
+      return (Math.round((bytes / 1048576) * 100) / 100) + ' MB';
+    }
+
+    function describeQuality(value: string): string {
+      if (value === '') return 'Blank = 92 — leave it unless the form caps file size.';
+      const n = Number(value);
+      if (!isFinite(n)) return 'Type 1–100, or clear the field for the 92 default.';
+      if (n >= 90) return Math.round(n) + ' — near-maximum detail, larger file. Best when text edges must stay crisp.';
+      if (n >= 75) return Math.round(n) + ' — smaller file, photos still clean. Try 80 first when the export is too large.';
+      return Math.round(n) + ' — smallest files, but soft detail and blocky gradients. Check the download before uploading.';
+    }
+
+    type Bound = { kind: 'blank' } | { kind: 'invalid' } | { kind: 'value'; value: number };
+
+    function parseBound(raw: string): Bound {
+      const text = raw.trim();
+      if (text === '') return { kind: 'blank' };
+      if (!/^\d+$/.test(text)) return { kind: 'invalid' };
+      const n = Number(text);
+      if (!Number.isInteger(n) || n < 1 || n > 4096) return { kind: 'invalid' };
+      return { kind: 'value', value: n };
+    }
+
+    function syncQuality(): void {
+      const value = qualityField.value.trim();
+      for (const button of presets) {
+        button.setAttribute('aria-pressed', String(button.getAttribute('data-bmpjpg-preset') === value));
+      }
+      hintEl.textContent = describeQuality(value);
+    }
+
+    function updateSource(): void {
+      if (!selected) {
+        sourceEl.textContent = 'No BMP chosen yet — pick a file to see its size here.';
+        return;
+      }
+      const name = selected.name || 'BMP source';
+      sourceEl.textContent = 'Staged ' + name + ' · ' + formatBytes(selected.size) + ' — the JPG export usually reads much smaller.';
+    }
+
+    function updateSize(): void {
+      const w = parseBound(widthField.value);
+      const h = parseBound(heightField.value);
+      if (w.kind === 'invalid' || h.kind === 'invalid') {
+        sizeEl.textContent = 'Size fields accept whole pixels from 1 to 4096, or blank for the original size.';
+        return;
+      }
+      if (w.kind === 'blank' && h.kind === 'blank') {
+        sizeEl.textContent = 'Both size fields blank — the JPG keeps the original dimensions.';
+      } else if (w.kind === 'value' && h.kind === 'blank') {
+        sizeEl.textContent = 'Width ' + w.value + ' px — height scales proportionally from the BMP.';
+      } else if (w.kind === 'blank' && h.kind === 'value') {
+        sizeEl.textContent = 'Height ' + h.value + ' px — width scales proportionally from the BMP.';
+      } else if (w.kind === 'value' && h.kind === 'value') {
+        sizeEl.textContent = 'Fits within ' + w.value + ' × ' + h.value + ' px — the JPG scales proportionally without cropping.';
+      }
+    }
+
+    function refresh(): void {
+      syncQuality();
+      updateSource();
+      updateSize();
+    }
+
+    presets.forEach(function (button: HTMLElement): void {
+      button.addEventListener('click', function (): void {
+        qualityField.value = button.getAttribute('data-bmpjpg-preset') || '';
+        qualityField.dispatchEvent(new Event('input', { bubbles: true }));
+        qualityField.dispatchEvent(new Event('change', { bubbles: true }));
+        refresh();
+        try {
+          qualityField.focus({ preventScroll: true });
+        } catch {
+          /* older browsers */
+        }
+      });
+    });
+
+    qualityField.addEventListener('input', syncQuality);
+    qualityField.addEventListener('change', syncQuality);
+    widthField.addEventListener('input', updateSize);
+    widthField.addEventListener('change', updateSize);
+    heightField.addEventListener('input', updateSize);
+    heightField.addEventListener('change', updateSize);
+
+    form.addEventListener('tool-files', function (event: Event): void {
+      if (!(event instanceof CustomEvent)) return;
+      const files = event.detail as File[] | undefined;
+      selected = files && files.length > 0 ? files[0] : null;
+      updateSource();
+    });
+
+    form.addEventListener('reset', function (): void {
+      window.setTimeout(refresh, 0);
+    });
+    form.addEventListener('click', function (event: Event): void {
+      const target = event.target instanceof Element ? event.target.closest('button') : null;
+      if (!target || target.hasAttribute('data-bmpjpg-preset')) return;
+      window.setTimeout(refresh, 0);
+    });
+
+    refresh();
+  })();
+</script>
+<style>
+  .bmpjpg {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .bmpjpg-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .bmpjpg-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bmpjpg-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 56.25rem) {
+    .bmpjpg-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .bmpjpg-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .bmpjpg-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bmpjpg-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .bmpjpg-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bmpjpg-presets button {
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .bmpjpg-presets button:hover {
+    background: var(--hover);
+  }
+  .bmpjpg-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bmpjpg-presets button[aria-pressed='true'] {
+    background: var(--active);
+    border-color: var(--primary);
+  }
+  .bmpjpg-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .bmpjpg-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .bmpjpg-links {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .bmpjpg-links a {
+    color: var(--primary);
+    text-underline-offset: 2px;
+  }
+  .bmpjpg-links a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+</style>

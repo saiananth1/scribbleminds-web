@@ -1,0 +1,465 @@
+---
+---<div class="brz" data-brz>
+  
+  <slot />
+<section class="tool-interface-prehero brz-helper" aria-labelledby="brz-title">
+    <h2 class="brz-title" id="brz-title">One rule for the whole batch</h2>
+    <p class="brz-lede">The same <strong>Resize method</strong> applies to every image, and each file downloads as its own PNG — there is no ZIP step. Use <strong>Fit</strong> to keep mixed portrait and landscape shapes undistorted, <strong>Exact</strong> only when every file must share identical pixels, and <strong>Scale</strong> to shrink or enlarge the whole set by one percentage.</p>
+    <div class="brz-cols">
+      <div class="brz-block">
+        <h3 class="brz-sub">Which rule fits this batch?</h3>
+        <div class="brz-presets" role="group" aria-label="Batch size shortcuts">
+          <button type="button" data-brz-preset="fit-800" data-mode="fit" data-width="800" data-height="800" aria-pressed="false">Fit 800 × 800</button>
+          <button type="button" data-brz-preset="exact-512" data-mode="exact" data-width="512" data-height="512" aria-pressed="false">Exact 512 × 512</button>
+          <button type="button" data-brz-preset="scale-50" data-mode="scale" data-scale="50" aria-pressed="false">Scale 50%</button>
+        </div>
+        <p class="brz-hint" data-brz-rule aria-live="polite">Fit needs at least one side — enter Width, Height, or both. Blank on both sides stops the whole run.</p>
+        <p class="brz-fine">Exact with both sides filled stretches dissimilar shapes to identical pixels. Fit, single-sided Exact, and Scale keep every shape proportional; smaller images enlarge to reach the requested box.</p>
+      </div>
+      <div class="brz-block">
+        <h3 class="brz-sub">Batch status</h3>
+        <p class="brz-count" data-brz-count aria-live="polite">No images staged yet — add 1 to 10 files (16 MiB each, 32 MiB combined).</p>
+        <div class="brz-roster" data-brz-roster hidden>
+          <ul data-brz-roster-list></ul>
+        </div>
+        <p class="brz-warn" data-brz-warn hidden></p>
+        <p class="brz-fine">Up to 10 files per run — 16 MiB each, 32 MiB combined input, 48 MiB of PNG downloads. Outputs are 8-bit sRGB PNGs named like wide-landscape-resize.png with duplicates numbered. An unreadable file is skipped by name while the rest finish; blank dimensions stop the whole run. Everything runs locally in your browser.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function (): void {
+    const root: HTMLElement | null = document.querySelector<HTMLElement>('[data-brz]');
+    if (!root || root.dataset.brzReady) return;
+    const form: HTMLFormElement | null = root.querySelector<HTMLFormElement>('form[data-browser-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-browser-tool') || '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'bulk-resize-images') return;
+    const mode: HTMLSelectElement | null = form.querySelector<HTMLSelectElement>('select[name="mode"]');
+    const widthInput: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="width"]');
+    const heightInput: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="height"]');
+    const scaleInput: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="scale"]');
+    const fileInput: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[type="file"][data-file]');
+    const ruleHint: HTMLElement | null = root.querySelector<HTMLElement>('[data-brz-rule]');
+    const countNote: HTMLElement | null = root.querySelector<HTMLElement>('[data-brz-count]');
+    const roster: HTMLElement | null = root.querySelector<HTMLElement>('[data-brz-roster]');
+    const rosterList: HTMLUListElement | null = root.querySelector<HTMLUListElement>('[data-brz-roster-list]');
+    const warn: HTMLElement | null = root.querySelector<HTMLElement>('[data-brz-warn]');
+    const presetBtns: HTMLButtonElement[] = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-brz-preset]'));
+    if (!mode || !widthInput || !heightInput || !scaleInput || !fileInput || !ruleHint || !countNote || !roster || !rosterList || !warn) return;
+    const modeEl: HTMLSelectElement = mode;
+    const widthEl: HTMLInputElement = widthInput;
+    const heightEl: HTMLInputElement = heightInput;
+    const scaleEl: HTMLInputElement = scaleInput;
+    const fileEl: HTMLInputElement = fileInput;
+    const ruleEl: HTMLElement = ruleHint;
+    const countEl: HTMLElement = countNote;
+    const rosterEl: HTMLElement = roster;
+    const rosterListEl: HTMLUListElement = rosterList;
+    const warnEl: HTMLElement = warn;
+    root.dataset.brzReady = 'true';
+
+    type Dim = { kind: 'blank' } | { kind: 'invalid' } | { kind: 'value'; value: number };
+
+    function parseSide(raw: string): Dim {
+      const text: string = raw.trim();
+      if (text === '') return { kind: 'blank' };
+      if (!(/^[0-9]+$/.test(text))) return { kind: 'invalid' };
+      const n: number = Number(text);
+      if (!Number.isInteger(n) || n < 1 || n > 4096) return { kind: 'invalid' };
+      return { kind: 'value', value: n };
+    }
+
+    function parseScale(raw: string): Dim {
+      const text: string = raw.trim();
+      if (text === '') return { kind: 'blank' };
+      if (!(/^[0-9]+$/.test(text))) return { kind: 'invalid' };
+      const n: number = Number(text);
+      if (!Number.isInteger(n) || n < 1 || n > 400) return { kind: 'invalid' };
+      return { kind: 'value', value: n };
+    }
+
+    function formatBytes(n: number): string {
+      if (!Number.isFinite(n) || n < 0) return '0 B';
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (Math.round((n / 1024) * 10) / 10) + ' KB';
+      return (Math.round((n / 1048576) * 100) / 100) + ' MB';
+    }
+
+    function stemOf(name: string): string {
+      const dot: number = name.lastIndexOf('.');
+      const noExt: string = dot > 0 ? name.slice(0, dot) : name;
+      const clean: string = noExt.split('/').join('_').split(String.fromCharCode(92)).join('_').trim();
+      return clean === '' ? 'image' : clean;
+    }
+
+    function outputNames(files: File[]): string[] {
+      const used: string[] = [];
+      const out: string[] = [];
+      for (const file of files) {
+        const base: string = stemOf(file.name || 'image');
+        let candidate: string = base + '-resize.png';
+        let duplicate = 2;
+        while (used.indexOf(candidate) !== -1) {
+          candidate = base + '-resize-' + duplicate + '.png';
+          duplicate += 1;
+        }
+        used.push(candidate);
+        out.push(candidate);
+      }
+      return out;
+    }
+
+    function setField(input: HTMLInputElement | HTMLSelectElement, value: string): void {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function markIdle(input: HTMLInputElement | HTMLSelectElement, idle: boolean): void {
+      const field: HTMLElement | null = input.closest<HTMLElement>('[data-option]');
+      if (!field) return;
+      if (idle) field.setAttribute('data-brz-idle', 'true');
+      else field.removeAttribute('data-brz-idle');
+    }
+
+    function syncIdle(): void {
+      const scaleMode: boolean = modeEl.value === 'scale';
+      markIdle(scaleEl, !scaleMode);
+      markIdle(widthEl, scaleMode);
+      markIdle(heightEl, scaleMode);
+    }
+
+    function syncRule(): void {
+      const m: string = modeEl.value;
+      if (m === 'scale') {
+        const s: Dim = parseScale(scaleEl.value);
+        if (s.kind === 'value') {
+          ruleEl.textContent = 'Scale ' + s.value + '% — every side multiplies by ' + (s.value / 100) + ', so a 240 × 120 photo becomes ' + Math.max(1, Math.round(240 * s.value / 100)) + ' × ' + Math.max(1, Math.round(120 * s.value / 100)) + ' px. Width and Height are ignored.';
+        } else if (s.kind === 'blank') {
+          ruleEl.textContent = 'Scale needs a whole number from 1 to 400 — blank stops the whole run.';
+        } else {
+          ruleEl.textContent = 'Scale accepts whole numbers from 1 to 400 only — check the value and try again.';
+        }
+        return;
+      }
+      const w: Dim = parseSide(widthEl.value);
+      const h: Dim = parseSide(heightEl.value);
+      if (w.kind === 'invalid' || h.kind === 'invalid') {
+        ruleEl.textContent = 'Width and Height accept whole pixels from 1 to 4096 — fix the highlighted field and try again.';
+        return;
+      }
+      if (w.kind === 'blank' && h.kind === 'blank') {
+        ruleEl.textContent = 'Fit needs at least one side — enter Width, Height, or both. Blank on both sides stops the whole run.';
+        return;
+      }
+      if (m === 'exact' && w.kind === 'value' && h.kind === 'value') {
+        ruleEl.textContent = 'Exact ' + w.value + ' × ' + h.value + ' px — every PNG arrives at identical pixels, so mixed landscape and portrait shapes stretch. Use Fit to preserve shapes.';
+        return;
+      }
+      if (m === 'exact') {
+        const side: number = w.kind === 'value' ? w.value : (h.kind === 'value' ? h.value : 0);
+        ruleEl.textContent = 'Exact with one side (' + side + ' px) behaves like Fit — the other side follows proportionally. Fill both sides only to force identical pixels.';
+        return;
+      }
+      if (w.kind === 'value' && h.kind === 'value') {
+        const k: number = Math.min(w.value / 240, h.value / 120);
+        ruleEl.textContent = 'Fit within ' + w.value + ' × ' + h.value + ' px — every image keeps its shape inside that box; a 240 × 120 landscape becomes ' + Math.max(1, Math.round(240 * k)) + ' × ' + Math.max(1, Math.round(120 * k)) + ' px. Smaller images enlarge.';
+        return;
+      }
+      const side: number = w.kind === 'value' ? w.value : (h.kind === 'value' ? h.value : 0);
+      const axis: string = w.kind === 'value' ? 'Width ' + side + ' px caps the wide side' : 'Height ' + side + ' px caps the tall side';
+      ruleEl.textContent = 'Fit within ' + side + ' px — ' + axis + ' and the other side follows proportionally. Add the missing side to cap both.';
+    }
+
+    function syncPresets(): void {
+      const m: string = modeEl.value;
+      for (const btn of presetBtns) {
+        const pm: string | null = btn.getAttribute('data-mode');
+        const pw: string | null = btn.getAttribute('data-width');
+        const ph: string | null = btn.getAttribute('data-height');
+        const ps: string | null = btn.getAttribute('data-scale');
+        let match: boolean = pm !== null && pm === m;
+        if (match && pw !== null) match = widthEl.value.trim() === pw;
+        if (match && ph !== null) match = heightEl.value.trim() === ph;
+        if (match && ps !== null) match = scaleEl.value.trim() === ps;
+        btn.setAttribute('aria-pressed', String(match));
+      }
+    }
+
+    function refresh(): void {
+      syncIdle();
+      syncRule();
+      syncPresets();
+    }
+
+    function syncRoster(files: File[]): void {
+      const total: number = files.reduce((sum: number, f: File) => sum + f.size, 0);
+      if (!files.length) {
+        rosterEl.hidden = true;
+        rosterListEl.replaceChildren();
+        countEl.textContent = 'No images staged yet — add 1 to 10 files (16 MiB each, 32 MiB combined).';
+        warnEl.textContent = '';
+        warnEl.hidden = true;
+        return;
+      }
+      rosterEl.hidden = false;
+      const names: string[] = outputNames(files);
+      if (files.length === 1) {
+        countEl.textContent = '1 of 10 staged · ' + formatBytes(total) + ' total · downloads as ' + names[0] + ' with no ZIP step.';
+      } else {
+        countEl.textContent = files.length + ' of 10 staged · ' + formatBytes(total) + ' total · each downloads separately as its own -resize.png.';
+      }
+      rosterListEl.replaceChildren();
+      const shown: File[] = files.slice(0, 10);
+      for (let i = 0; i < shown.length; i++) {
+        const li: HTMLLIElement = document.createElement('li');
+        li.textContent = shown[i].name + ' (' + formatBytes(shown[i].size) + ') → ' + names[i];
+        rosterListEl.append(li);
+      }
+      if (files.length > shown.length) {
+        const li: HTMLLIElement = document.createElement('li');
+        li.textContent = '…and ' + (files.length - shown.length) + ' more.';
+        rosterListEl.append(li);
+      }
+      if (total > 32 * 1024 * 1024) {
+        warnEl.hidden = false;
+        warnEl.textContent = 'Staged total is ' + formatBytes(total) + ' — over the 32 MiB combined input cap. Remove a file before running.';
+      } else {
+        warnEl.textContent = '';
+        warnEl.hidden = true;
+      }
+    }
+
+    for (const btn of presetBtns) {
+      btn.addEventListener('click', (): void => {
+        const pm: string | null = btn.getAttribute('data-mode');
+        if (pm !== null) setField(modeEl, pm);
+        const pw: string | null = btn.getAttribute('data-width');
+        if (pw !== null) setField(widthEl, pw);
+        const ph: string | null = btn.getAttribute('data-height');
+        if (ph !== null) setField(heightEl, ph);
+        const ps: string | null = btn.getAttribute('data-scale');
+        if (ps !== null) setField(scaleEl, ps);
+        refresh();
+      });
+    }
+
+    modeEl.addEventListener('input', refresh);
+    modeEl.addEventListener('change', refresh);
+    widthEl.addEventListener('input', refresh);
+    widthEl.addEventListener('change', refresh);
+    heightEl.addEventListener('input', refresh);
+    heightEl.addEventListener('change', refresh);
+    scaleEl.addEventListener('input', refresh);
+    scaleEl.addEventListener('change', refresh);
+
+    form.addEventListener('tool-files', (event: Event): void => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail: unknown = event.detail;
+      if (!Array.isArray(detail)) {
+        syncRoster([]);
+        return;
+      }
+      const files: File[] = detail.filter((item: unknown): item is File => item instanceof File);
+      syncRoster(files);
+    });
+
+    fileEl.addEventListener('change', (): void => {
+      const attempted: number = fileEl.files ? fileEl.files.length : 0;
+      window.setTimeout((): void => {
+        if (attempted > 10) {
+          rosterEl.hidden = false;
+          warnEl.hidden = false;
+          warnEl.textContent = attempted + ' files chosen — the batch accepts up to 10; split into smaller runs. Showing the previously staged files.';
+        }
+        syncPresets();
+      }, 0);
+    });
+
+    form.addEventListener('drop', (e: DragEvent): void => {
+      const dt: DataTransfer | null = e.dataTransfer;
+      const n: number = dt && dt.files ? dt.files.length : 0;
+      if (n > 10) {
+        window.setTimeout((): void => {
+          rosterEl.hidden = false;
+          warnEl.hidden = false;
+          warnEl.textContent = n + ' files dropped — the batch accepts up to 10; split into smaller runs. Showing the previously staged files.';
+        }, 0);
+      }
+    }, true);
+
+    form.addEventListener('reset', (): void => {
+      window.setTimeout((): void => {
+        syncRoster([]);
+        refresh();
+      }, 0);
+    });
+    const clearBtn: HTMLButtonElement | null = form.querySelector<HTMLButtonElement>('[data-clear]');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', (): void => {
+        window.setTimeout((): void => {
+          syncRoster([]);
+          refresh();
+        }, 0);
+      });
+    }
+
+    refresh();
+    syncRoster([]);
+  })();
+</script>
+<style>
+  .brz {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .brz-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .brz-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .brz-lede {
+    margin: 0 0 14px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-inline-size: 72ch;
+  }
+  .brz-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 56.25rem) {
+    .brz-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .brz-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .brz-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .brz-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .brz-presets button {
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .brz-presets button:hover {
+    background: var(--hover);
+  }
+  .brz-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .brz-presets button[aria-pressed='true'] {
+    background: var(--active);
+    border-color: var(--primary);
+  }
+  .brz-hint {
+    margin: 0;
+    border-inline-start: 3px solid var(--primary);
+    background: var(--canvas-soft);
+    padding: 6px 10px;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .brz-count {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .brz-roster {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .brz-roster[hidden],
+  .brz-warn[hidden] {
+    display: none !important;
+  }
+  .brz-roster ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    min-inline-size: 0;
+    max-block-size: 12rem;
+    overflow: auto;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .brz-warn {
+    margin: 0;
+    color: var(--error);
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .brz-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .brz :global([data-option][data-brz-idle='true'] input),
+  .brz :global([data-option][data-brz-idle='true'] select) {
+    border-style: dashed;
+  }
+</style>

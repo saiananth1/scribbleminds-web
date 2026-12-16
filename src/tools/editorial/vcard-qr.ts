@@ -4,47 +4,42 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Contact QR Code — vCard for Phones',
-      description: 'Build a vCard 3.0 QR from name, phone, email, and organization with blank-field omission, plus SVG and payload-text downloads.',
+      title: 'vCard QR Code Generator — Contact Card SVG',
+      description: 'Create a vCard 3.0 contact QR code SVG and text payload with name, phone, email, and organization fields up to 180 UTF-8 bytes.',
     },
     marketing: {
-      subtitle: 'Enter a name, phone, email, and organization to assemble a vCard payload phones save as a contact after one scan.',
-      howToHeading: 'Build a contact QR code',
+      subtitle: 'Turn a name, phone number, email, and organization into a scannable vCard 3.0 QR code and plain-text card.',
+      howToHeading: 'Build a scannable contact card',
       howToSteps: [
-        'Enter the contact in Name, Phone, Email, and Organization.',
-        'Select Contact QR Code (vCard) to encode the payload and read the size line.',
-        'Download contact-qr.svg for print or contact-qr.txt to inspect the encoded vCard.',
+        'Enter Name on the launch form and select Contact QR Code (vCard) to reveal all contact fields.',
+        'Fill in Phone, Email, and Organization as needed; blank fields omit their lines automatically.',
+        'Download contact-qr.svg for print or contact-qr.txt to inspect the exact vCard lines.',
       ],
       features: [
         {
-          icon: 'check',
-          title: 'Blank fields drop out cleanly',
-          body: 'Empty Phone, Email, or Organization lines are omitted, and an empty Name becomes FN:Contact, so partial cards stay valid.',
-        },
-        {
           icon: 'file-text',
-          title: 'Fixed vCard 3.0 line order',
-          body: 'Writes BEGIN:VCARD, VERSION:3.0, FN, ORG, TEL;TYPE=CELL, and EMAIL in that order, ending with END:VCARD every time.',
+          title: 'Compact vCard 3.0 layout',
+          body: 'Outputs FN, ORG, TEL;TYPE=CELL, and EMAIL with Unix line breaks and skips any field left empty.',
         },
         {
-          icon: 'download',
-          title: 'Text file mirrors the payload',
-          body: 'contact-qr.txt holds the exact bytes the modules encode, so you can archive or compare the card without rescanning.',
+          icon: 'check',
+          title: 'Side-by-side .txt verification',
+          body: 'Provides contact-qr.txt containing the exact encoded payload so you can check bytes and formatting before printing.',
         },
       ],
       faqsHeading: 'Contact QR Code questions',
       faqs: [
         {
-          question: 'Do commas and semicolons in names need escaping?',
-          answer: 'No. Commas, semicolons, and backslashes pass through exactly as typed, with no backslash escapes added. Strict contact importers may still split a name like Doe, Jane; Ops into separate fields on import.',
+          question: 'What happens if I leave Name or optional fields blank?',
+          answer: 'Leaving Phone, Email, or Organization blank omits those lines completely. Leaving Name empty sets FN:Contact as a minimal four-line vCard at version 4 (33×33 modules).',
         },
         {
-          question: 'What is the smallest possible contact code?',
-          answer: 'Running with every field blank encodes a four-line card with FN:Contact only, which renders as a 33×33 symbol at version 4.',
+          question: 'Why are commas and semicolons not escaped in the vCard output?',
+          answer: 'The generator writes Name and Organization verbatim rather than adding backslash escapes, keeping payloads compact and predictable—inspect contact-qr.txt if you use commas in a field.',
         },
         {
-          question: 'Why does a very long name fail to encode?',
-          answer: 'The shared QR engine caps payloads at 180 UTF-8 bytes at ECC medium. A 200-character name is refused with a shorten-or-split message, so trim titles or move details into Organization.',
+          question: 'How long can my contact details be?',
+          answer: 'The complete vCard 3.0 payload, including BEGIN:VCARD, VERSION:3.0, property labels, and line breaks, must stay within 180 UTF-8 bytes at ECC level M.',
         },
       ],
       relatedSlugs: ['qr-generator', 'wifi-qr', 'qr-scanner'],

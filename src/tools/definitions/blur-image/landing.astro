@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props { slug: string; marketing: ToolMarketingContent }
@@ -10,6 +11,23 @@ const howToSteps = [
   "Set Blur radius (px).",
   "Apply Blur, then download.",
 ];
+const blurChoices = [
+  {
+    situation: 'A full-frame backdrop or calm texture',
+    advice: 'Favor a higher radius and judge the PNG at full size. The download keeps the same dimensions with the whole frame smoothed, which suits hero backgrounds and quiet placeholders.',
+    next: { label: 'Compress the blurred PNG', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'One face, plate, or label inside a sharp photo',
+    advice: 'Keep the rest of the shot crisp and cover only that spot. Position a box over the detail and raise the strength until it stays hidden at full size.',
+    next: { label: 'Blur only that area', href: '/image-tools/blur-faces/' },
+  },
+  {
+    situation: 'Small text that must stay unreadable',
+    advice: 'Blur softens instead of removing, so raise the radius gradually and re-check at full size. When letters still ghost through, a mosaic hides them more reliably.',
+    next: { label: 'Pixelate instead', href: '/image-tools/image-pixelate/' },
+  },
+];
 ---
 
 <ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
@@ -18,4 +36,10 @@ const howToSteps = [
     <p>Increase the radius gradually until distracting detail fades. The same radius looks stronger on a small image than on a large one.</p>
     <p>The effect covers the whole picture. For a specific area, use Blur Faces and position the box over it.</p>
   </section>
+  <ToolGuideOptions
+    id="blur-image-decisions"
+    title="Pick the right cover"
+    intro="Whole-picture blur fits some jobs. Targeted cover fits others."
+    options={blurChoices}
+  />
 </ToolLandingGuide>

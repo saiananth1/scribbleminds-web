@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'SVG to PNG — Rasterize Vectors Lossless',
-      description: 'Rasterize a self-contained SVG to PNG at its declared size or a size you set. Transparency is preserved; linked fonts and remote images are omitted.',
+      title: 'SVG to PNG Converter — Crisp Alpha & Sizing',
+      description: 'Rasterize self-contained SVG graphics to transparent 8-bit sRGB PNG on your device. Resolves width, height, or viewBox bounds and fits custom pixel sizes.',
     },
     marketing: {
-      subtitle: 'Turn a self-contained SVG into a PNG image at its declared dimensions or a size you choose.',
-      howToHeading: 'Rasterize an SVG to PNG',
+      subtitle: 'Turn a self-contained SVG graphic into a transparent PNG at its declared dimensions or custom pixel bounds.',
+      howToHeading: 'Rasterize an SVG file to PNG',
       howToSteps: [
-        'Choose one self-contained .svg file; linked images, fonts, and scripts are omitted.',
-        'Leave Width (px) and Height (px) blank for the declared or viewBox size, or set them to fit proportionally.',
-        'Select Convert SVG to PNG, then check edges and transparency before using the download.',
+        'Click Choose SVG to load a self-contained .svg file up to 16 MB.',
+        'Leave Width (px) and Height (px) blank to use the SVG size, or enter custom bounds up to 4,096 px.',
+        'Select Convert SVG to PNG, review any omitted-asset notice, then click Download image.',
       ],
       features: [
         {
-          icon: 'grid',
-          title: 'Declared size decides the pixels',
-          body: 'Explicit width and height attributes win; missing or percentage sides fall back to the viewBox, capped at 4,096 px per side.',
-        },
-        {
-          icon: 'eye',
-          title: 'Linked artwork stays out',
-          body: 'Remote images, web fonts, scripts, and SMIL animation never load; only artwork stored inside the file is rasterized.',
-        },
-        {
           icon: 'layers',
-          title: 'Alpha preserved for overlays',
-          body: 'Transparent regions remain transparent in the PNG, so icons and logos composite cleanly over any background.',
+          title: 'Keeps clean alpha and transparent backgrounds',
+          body: 'Preserves empty background areas and semi-transparent fills as 8-bit RGBA PNG pixels without white padding.',
+        },
+        {
+          icon: 'sliders',
+          title: 'Respects attributes and viewBox dimensions',
+          body: 'Reads explicit pixel width and height attributes first, falling back per side to viewBox when sizes are omitted or percentages.',
+        },
+        {
+          icon: 'shield',
+          title: 'Blocks external fetches and SVG scripts',
+          body: 'Strips animation tags and ignores remote fonts or linked images, displaying a notice when external assets are omitted.',
         },
       ],
       faqsHeading: 'SVG to PNG questions',
       faqs: [
         {
-          question: 'How are pixel dimensions chosen for my SVG?',
-          answer: 'Explicit width and height attributes on the root tag win. Percentage or missing sides fall back to the matching viewBox dimension, capped at 4,096 px per side and 12.5 megapixels. A 64 × 32 viewBox with no sizes rasterizes at 64 × 32.',
+          question: 'How are pixel dimensions chosen when an SVG uses percentages or lacks width and height?',
+          answer: 'Explicit plain or px width and height attributes on the root tag take priority. Missing or percentage values fall back per side to viewBox dimensions, and non-pixel units like cm or pt are rejected.',
         },
         {
-          question: 'Why do linked images or fonts disappear?',
-          answer: 'External images, web fonts, scripts, and SMIL animation are excluded so rasterization stays offline and safe. The result carries a notice that only artwork stored inside the file was converted.',
+          question: 'Why did an external font or linked image disappear in the PNG?',
+          answer: 'For safety and offline consistency, SVG files render in an isolated image context that omits remote URLs, @import rules, scripts, and SMIL animations. Convert text to outlines and embed assets inside the SVG first.',
         },
         {
-          question: 'Can I rasterize an SVG larger than its drawing?',
-          answer: 'Yes. Type Width (px) to fit the artwork proportionally inside smaller or larger bounds; the vector re-renders rather than stretching pixels. Typed sizes still cannot exceed the pixel caps.',
+          question: 'Can I scale a small SVG up to a large PNG without losing sharpness?',
+          answer: 'If your SVG declares a small size like 64 × 32, typing a larger Width (px) scales the rasterized bitmap rather than re-rendering the vectors at high DPI. Edit the SVG width and height attributes for crisp high-resolution exports.',
         },
       ],
-      relatedSlugs: ['svg-to-jpg', 'resize-image', 'compress-image'],
+      relatedSlugs: ['svg-to-jpg', 'svg-to-webp', 'image-to-ico'],
     },
   },
 };

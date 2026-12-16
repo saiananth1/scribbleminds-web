@@ -1,0 +1,251 @@
+<div class="cc-scope" data-circle-crop>
+  
+  <slot />
+<section class="tool-interface-prehero cc-helper" aria-labelledby="cc-helper-title">
+    <h2 class="cc-title" id="cc-helper-title">Check the centre before you crop</h2>
+    <p class="cc-lead">The crop takes a centred square with sides equal to the shorter edge, then cuts that square into a circle. Anything outside the middle band is discarded and the corners turn transparent.</p>
+    <div class="cc-cols">
+      <div class="cc-diagram" aria-hidden="true">
+        <span class="cc-frame cc-wide"><span class="cc-square"><span class="cc-circle"></span></span></span>
+        <span class="cc-frame cc-tall"><span class="cc-square"><span class="cc-circle"></span></span></span>
+      </div>
+      <div class="cc-block">
+        <p class="cc-line" data-cc-photo-note aria-live="polite">Choose an image to see its dimensions and output size here.</p>
+        <p class="cc-fine">Centre the subject first if it sits near an edge. The result downloads as a transparent PNG named after your file. Need soft corners instead of a full circle? Try <a href="/image-tools/rounded-corners/">Rounded Corners</a>.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function (): void {
+    const scope = document.querySelector<HTMLElement>('[data-circle-crop]');
+    if (!scope) return;
+    const form = scope.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'circle-crop') return;
+    const file = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const drop = form.querySelector<HTMLElement>('[data-wb-drop]');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    const noteEl = scope.querySelector<HTMLElement>('[data-cc-photo-note]');
+    if (!file || !noteEl) return;
+    const note: HTMLElement = noteEl;
+    const idleText: string = note.textContent || '';
+    let dims: { w: number; h: number } | null = null;
+    let currentUrl: string | null = null;
+    function stemOf(name: string): string {
+      const i: number = name.lastIndexOf('.');
+      return i > 0 ? name.slice(0, i) : name;
+    }
+    function currentFile(): File | null {
+      if (file && file.files && file.files.length > 0) {
+        const first: File | null = file.files.item(0);
+        return first;
+      }
+      return null;
+    }
+    function syncNote(): void {
+      const f: File | null = currentFile();
+      if (!f) {
+        if (!dims) note.textContent = idleText;
+        return;
+      }
+      const outName: string = stemOf(f.name || 'image') + '-circle-crop.png';
+      if (!dims) {
+        note.textContent = f.name + ' staged. Reading dimensions. Exports ' + outName + '.';
+        return;
+      }
+      const w: number = dims.w;
+      const h: number = dims.h;
+      const side: number = Math.min(w, h);
+      if (side * side > 40000000) {
+        note.textContent = w + ' by ' + h + ' squares to a ' + side + ' px circle, past the 40-megapixel canvas cap, so this file will be refused. Shrink it first, then crop.';
+        return;
+      }
+      const trimmed: string = w === h ? 'Nothing is trimmed. ' : (w > h ? 'The left and right edges are trimmed. ' : 'The top and bottom are trimmed. ');
+      note.textContent = w + ' by ' + h + '. ' + trimmed + 'Exports a ' + side + ' by ' + side + ' px transparent circle PNG as ' + outName + '.';
+    }
+    function revokeCurrent(): void {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+        currentUrl = null;
+      }
+    }
+    function probe(f: File | null): void {
+      revokeCurrent();
+      dims = null;
+      if (!f) {
+        syncNote();
+        return;
+      }
+      syncNote();
+      try {
+        const url: string = URL.createObjectURL(f);
+        currentUrl = url;
+        const img: HTMLImageElement = new Image();
+        img.onload = (): void => {
+          if (currentUrl !== url) return;
+          if (img.naturalWidth && img.naturalHeight) dims = { w: img.naturalWidth, h: img.naturalHeight };
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncNote();
+        };
+        img.onerror = (): void => {
+          if (currentUrl !== url) return;
+          dims = null;
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncNote();
+        };
+        img.src = url;
+      } catch {
+        dims = null;
+        syncNote();
+      }
+    }
+    file.addEventListener('change', (): void => {
+      probe(currentFile());
+    });
+    if (drop) {
+      drop.addEventListener('drop', (e: DragEvent): void => {
+        const dt: DataTransfer | null = e.dataTransfer;
+        if (dt && dt.files && dt.files.length > 0) {
+          const first: File | null = dt.files.item(0);
+          if (first) probe(first);
+        }
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', (): void => {
+        window.setTimeout((): void => {
+          dims = null;
+          revokeCurrent();
+          note.textContent = idleText;
+        }, 0);
+      });
+    }
+    form.addEventListener('reset', (): void => {
+      window.setTimeout((): void => {
+        dims = null;
+        revokeCurrent();
+        note.textContent = idleText;
+      }, 0);
+    });
+  })();
+</script>
+<style>
+  .cc-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .cc-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .cc-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cc-lead {
+    margin: 0 0 14px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-inline-size: 72ch;
+  }
+  .cc-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .cc-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+  }
+  .cc-diagram {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+    min-inline-size: 0;
+  }
+  .cc-frame {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--canvas-soft);
+    border: 1px solid var(--line-strong);
+    overflow: hidden;
+  }
+  .cc-wide {
+    inline-size: 148px;
+    block-size: 76px;
+  }
+  .cc-tall {
+    inline-size: 76px;
+    block-size: 148px;
+  }
+  .cc-square {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--primary);
+    inline-size: 74px;
+    block-size: 74px;
+    flex: none;
+  }
+  .cc-circle {
+    inline-size: 62px;
+    block-size: 62px;
+    border: 2px solid var(--primary-pressed);
+    border-radius: 50%;
+  }
+  .cc-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .cc-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cc-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .cc-fine a {
+    color: var(--primary-pressed);
+    text-underline-offset: 3px;
+  }
+</style>

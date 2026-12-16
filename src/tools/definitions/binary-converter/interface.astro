@@ -1,0 +1,540 @@
+---
+/*
+Live bit inspector for Binary Text Encoder & Decoder.
+Decision: the tool's real choice is encode-vs-decode plus UTF-8 grouping, and
+failures come from non-binary digits, 9+ bit groups and unseparated runs. The
+stock workbench only shows the converted result after a run, so this panel adds
+a read-only preview bound to the same textarea and Mode select: live byte and
+bit counts, a per-character binary breakdown when encoding, and per-group
+validation with the verbatim per-group error plus a decoded preview when
+decoding. It never duplicates the Convert action and only reads real controls.
+*/
+---
+<div class="bnv-live">
+  <slot />
+  <section class="bnv-panel" aria-labelledby="bnv-title" data-bnv-panel>
+    <div class="bnv-head">
+      <h2 id="bnv-title">Live bit inspector</h2>
+      <p class="bnv-summary" data-bnv-summary aria-live="polite">Type in Input text or binary above to see bytes, bits and grouping before selecting Convert Binary.</p>
+    </div>
+    <p class="bnv-note">This preview reads the same <strong>Input text or binary</strong> box and <strong>Mode</strong> setting as Convert Binary. Nothing here converts or copies; the result still comes from the Output panel.</p>
+    <dl class="bnv-stats">
+      <div class="bnv-stat">
+        <dt data-bnv-k1>Input</dt>
+        <dd data-bnv-v1>Waiting for input.</dd>
+      </div>
+      <div class="bnv-stat">
+        <dt data-bnv-k2>Groups</dt>
+        <dd data-bnv-v2>Waiting for input.</dd>
+      </div>
+      <div class="bnv-stat">
+        <dt data-bnv-k3>Bits</dt>
+        <dd data-bnv-v3>Waiting for input.</dd>
+      </div>
+      <div class="bnv-stat">
+        <dt data-bnv-k4>Status</dt>
+        <dd data-bnv-v4>Waiting for input.</dd>
+      </div>
+    </dl>
+    <div class="bnv-table-wrap">
+      <table class="bnv-table" data-bnv-table aria-label="Binary grouping preview">
+        <thead><tr><th scope="col">#</th><th scope="col">Item</th><th scope="col">Detail</th></tr></thead>
+        <tbody><tr class="bnv-empty"><td colspan="3">Nothing to preview yet.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="bnv-decoded" data-bnv-decoded-wrap hidden>
+      <p class="bnv-decoded-label">Decoded preview</p>
+      <code class="bnv-decoded-text" data-bnv-decoded></code>
+    </div>
+    <p class="bnv-foot" data-bnv-encode-note>Encoding reads text as UTF-8: plain ASCII gives one 8-bit group per character, while accented characters need two groups, the euro sign needs three and emoji need four. Groups are joined with single spaces.</p>
+    <p class="bnv-foot" data-bnv-decode-note hidden>Decoding splits on any whitespace run, so single spaces, double spaces, tabs and line breaks all separate groups the same way. Each group must be 1 to 8 binary digits; anything else stops the run with the per-group message shown below.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-bnv-panel]');
+    if (root === null) return;
+    const scope = root.closest('.bnv-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const mode = form.querySelector<HTMLSelectElement>('select[name="action"]');
+    if (input === null || mode === null) return;
+    const summary = root.querySelector<HTMLElement>('[data-bnv-summary]');
+    const k1 = root.querySelector<HTMLElement>('[data-bnv-k1]');
+    const v1 = root.querySelector<HTMLElement>('[data-bnv-v1]');
+    const k2 = root.querySelector<HTMLElement>('[data-bnv-k2]');
+    const v2 = root.querySelector<HTMLElement>('[data-bnv-v2]');
+    const k3 = root.querySelector<HTMLElement>('[data-bnv-k3]');
+    const v3 = root.querySelector<HTMLElement>('[data-bnv-v3]');
+    const k4 = root.querySelector<HTMLElement>('[data-bnv-k4]');
+    const v4 = root.querySelector<HTMLElement>('[data-bnv-v4]');
+    const table = root.querySelector<HTMLElement>('[data-bnv-table]');
+    const decodedWrap = root.querySelector<HTMLElement>('[data-bnv-decoded-wrap]');
+    const decodedCode = root.querySelector<HTMLElement>('[data-bnv-decoded]');
+    const encodeNote = root.querySelector<HTMLElement>('[data-bnv-encode-note]');
+    const decodeNote = root.querySelector<HTMLElement>('[data-bnv-decode-note]');
+    if (
+      summary === null || k1 === null || v1 === null || k2 === null || v2 === null ||
+      k3 === null || v3 === null || k4 === null || v4 === null || table === null ||
+      decodedWrap === null || decodedCode === null || encodeNote === null || decodeNote === null
+    ) return;
+    const thead = table.querySelector('thead');
+    const tbody = table.querySelector('tbody');
+    if (thead === null || tbody === null) return;
+
+    var MAX_ROWS = 120;
+    var MAX_LIVE_CHARS = 5000;
+    var PREVIEW_CHARS = 160;
+
+    var CONTROL_NAMES: Record<number, string> = {
+      0: 'NUL', 1: 'SOH', 2: 'STX', 3: 'ETX', 4: 'EOT', 5: 'ENQ', 6: 'ACK', 7: 'BEL',
+      8: 'Backspace', 9: 'Tab', 10: 'Line feed', 11: 'VT', 12: 'FF', 13: 'Carriage return',
+      14: 'SO', 15: 'SI', 16: 'DLE', 17: 'DC1', 18: 'DC2', 19: 'DC3', 20: 'DC4',
+      21: 'NAK', 22: 'SYN', 23: 'ETB', 24: 'CAN', 25: 'EM', 26: 'SUB', 27: 'ESC',
+      28: 'FS', 29: 'GS', 30: 'RS', 31: 'US', 32: 'Space', 127: 'DEL'
+    };
+
+    function printableLabel(ch: string, code: number): string {
+      if (Object.prototype.hasOwnProperty.call(CONTROL_NAMES, String(code))) return CONTROL_NAMES[code] as string;
+      return ch;
+    }
+
+    function codePointLabel(ch: string): string {
+      var cp = ch.codePointAt(0);
+      if (cp === undefined) return 'U+????';
+      var hex = cp.toString(16).toUpperCase();
+      while (hex.length < 4) hex = '0' + hex;
+      return 'U+' + hex;
+    }
+
+    function encodeGroups(ch: string): string[] {
+      var bytes = new TextEncoder().encode(ch);
+      var out: string[] = [];
+      for (var i = 0; i < bytes.length; i += 1) out.push((bytes[i] as number).toString(2).padStart(8, '0'));
+      return out;
+    }
+
+    function truncate(value: string, max: number): string {
+      return value.length > max ? value.slice(0, max) + '…' : value;
+    }
+
+    function plural(n: number, one: string, many: string): string {
+      return n + ' ' + (n === 1 ? one : many);
+    }
+
+    function setStat(k: HTMLElement, v: HTMLElement, key: string, value: string): void {
+      k.textContent = key;
+      v.textContent = value;
+    }
+
+    function el(tag: string, text: string, scopeAttr?: string): HTMLElement {
+      var node = document.createElement(tag);
+      if (scopeAttr !== undefined) node.setAttribute('scope', scopeAttr);
+      node.textContent = text;
+      return node;
+    }
+
+    const setHead = (cols: string[]): void => {
+      thead.replaceChildren();
+      var tr = document.createElement('tr');
+      cols.forEach(function (c: string) { tr.append(el('th', c, 'col')); });
+      thead.append(tr);
+    }
+
+    const emptyRow = (message: string, span: number): void => {
+      tbody.replaceChildren();
+      var tr = document.createElement('tr');
+      tr.className = 'bnv-empty';
+      var td = document.createElement('td');
+      td.setAttribute('colspan', String(span));
+      td.textContent = message;
+      tr.append(td);
+      tbody.append(tr);
+    }
+
+    const showMode = (isDecode: boolean): void => {
+      decodedWrap.hidden = !isDecode;
+      encodeNote.hidden = isDecode;
+      decodeNote.hidden = !isDecode;
+      if (!isDecode) decodedCode.textContent = '';
+    }
+
+    const renderEmpty = (isDecode: boolean): void => {
+      showMode(isDecode);
+      if (!isDecode) {
+        summary.textContent = 'No characters yet. Type text above to see each character next to its 8-bit groups.';
+        setStat(k1, v1, 'Input', 'Waiting for input.');
+        setStat(k2, v2, 'Groups', 'Waiting for input.');
+        setStat(k3, v3, 'Bits', 'Waiting for input.');
+        setStat(k4, v4, 'Status', 'Waiting for input.');
+        setHead(['#', 'Character', 'Binary groups']);
+        emptyRow('Nothing to preview yet.', 3);
+      } else {
+        summary.textContent = 'No binary groups yet. Type groups of 1 to 8 binary digits, separated by spaces, tabs or line breaks.';
+        setStat(k1, v1, 'Groups', 'Waiting for input.');
+        setStat(k2, v2, 'Decoded size', 'Waiting for input.');
+        setStat(k3, v3, 'First issue', 'Waiting for input.');
+        setStat(k4, v4, 'Separators', 'Waiting for input.');
+        setHead(['#', 'Group', 'Status']);
+        emptyRow('Nothing to preview yet.', 3);
+      }
+    }
+
+    const renderEncode = (raw: string): void => {
+      showMode(false);
+      var chars = Array.from(raw);
+      if (chars.length === 0) {
+        renderEmpty(false);
+        return;
+      }
+      if (raw.length > MAX_LIVE_CHARS) {
+        var preBytes = new TextEncoder().encode(raw).length;
+        summary.textContent = 'Long input: ' + plural(chars.length, 'character', 'characters') + ' (' + plural(preBytes, 'UTF-8 byte', 'UTF-8 bytes') + '). The per-character table is paused; select Convert Binary for the full result.';
+        setStat(k1, v1, 'Input', plural(chars.length, 'character', 'characters'));
+        setStat(k2, v2, 'Groups', plural(preBytes, '8-bit group', '8-bit groups'));
+        setStat(k3, v3, 'Bits', plural(preBytes * 8, 'content bit', 'content bits'));
+        setStat(k4, v4, 'Status', 'Too long for a live table.');
+        setHead(['#', 'Character', 'Binary groups']);
+        emptyRow('Too long for a live table. Convert Binary still processes the full input.', 3);
+        return;
+      }
+      var groupsPerChar: string[][] = chars.map(function (ch: string) { return encodeGroups(ch); });
+      var totalBytes = 0;
+      var multi = 0;
+      groupsPerChar.forEach(function (g: string[]) {
+        totalBytes += g.length;
+        if (g.length > 1) multi += 1;
+      });
+      var totalBits = totalBytes * 8;
+      if (multi > 0) {
+        summary.textContent = 'Ready to encode ' + plural(chars.length, 'character', 'characters') + ' as ' + plural(totalBytes, '8-bit group', '8-bit groups') + ' (' + plural(totalBits, 'bit', 'bits') + '). ' + plural(multi, 'character needs', 'characters need') + ' more than one group (UTF-8).';
+      } else {
+        summary.textContent = 'Ready to encode ' + plural(chars.length, 'character', 'characters') + ' as ' + plural(totalBytes, '8-bit group', '8-bit groups') + ' (' + plural(totalBits, 'bit', 'bits') + '). Plain ASCII here: one group per character.';
+      }
+      setStat(k1, v1, 'Input', plural(chars.length, 'character', 'characters'));
+      setStat(k2, v2, 'UTF-8 bytes', plural(totalBytes, 'byte', 'bytes') + ' = ' + plural(totalBytes, 'group', 'groups'));
+      setStat(k3, v3, 'Total bits', plural(totalBits, 'bit', 'bits') + ' in groups, plus single-space separators.');
+      setStat(
+        k4, v4, 'Multibyte',
+        multi === 0 ? 'None: every character is one byte.' : plural(multi, 'character uses', 'characters use') + ' 2-4 groups each.'
+      );
+      setHead(['#', 'Character', 'Binary groups']);
+      var shown = chars.slice(0, MAX_ROWS);
+      tbody.replaceChildren();
+      shown.forEach(function (ch: string, i: number) {
+        var groups = groupsPerChar[i] as string[];
+        var cp = ch.codePointAt(0) as number;
+        var tr = document.createElement('tr');
+        if (groups.length > 1) tr.className = 'is-multi';
+        tr.append(el('td', String(i + 1)));
+        var charCell = document.createElement('td');
+        charCell.textContent = printableLabel(ch, cp) + ' (' + codePointLabel(ch) + ')';
+        charCell.className = 'bnv-char';
+        tr.append(charCell);
+        var binCell = document.createElement('td');
+        binCell.textContent = groups.join(' ');
+        binCell.className = 'bnv-bin';
+        tr.append(binCell);
+        tbody.append(tr);
+      });
+      var extra = chars.length - shown.length;
+      if (extra > 0) {
+        var more = document.createElement('tr');
+        more.className = 'bnv-more';
+        var td = document.createElement('td');
+        td.setAttribute('colspan', '3');
+        td.textContent = '+' + extra + ' more characters not shown. Convert Binary still processes the full input.';
+        more.append(td);
+        tbody.append(more);
+      }
+    }
+
+    const renderDecode = (raw: string): void => {
+      showMode(true);
+      if (raw === '') {
+        renderEmpty(true);
+        return;
+      }
+      if (raw.trim() === '') {
+        summary.textContent = 'Only whitespace: decoding trims the ends, so this converts to an empty result.';
+        setStat(k1, v1, 'Groups', '0 groups after trimming.');
+        setStat(k2, v2, 'Decoded size', 'Empty result.');
+        setStat(k3, v3, 'First issue', 'None: whitespace is ignored.');
+        setStat(k4, v4, 'Separators', 'Spaces, tabs and line breaks all split groups.');
+        setHead(['#', 'Group', 'Status']);
+        emptyRow('Only whitespace: nothing to decode.', 3);
+        decodedCode.textContent = '';
+        return;
+      }
+      var tokens = raw.trim().split(/\s+/).filter(function (t: string) { return t.length > 0; });
+      var invalidIndexes: number[] = [];
+      tokens.forEach(function (tok: string, i: number) {
+        if (!/^[01]{1,8}$/.test(tok)) invalidIndexes.push(i);
+      });
+      var invalidCount = invalidIndexes.length;
+      var firstBad = invalidCount > 0 ? (tokens[invalidIndexes[0] as number] as string) : '';
+      var shown = tokens.slice(0, MAX_ROWS);
+      if (invalidCount === 0) {
+        var bytes = new Uint8Array(tokens.map(function (tok: string) { return parseInt(tok, 2); }));
+        var text = '';
+        try {
+          text = new TextDecoder().decode(bytes);
+        } catch {
+          text = '';
+        }
+        var decChars = Array.from(text).length;
+        var preview = text === '' ? '(empty string)' : truncate(text, PREVIEW_CHARS);
+        if (tokens.length > MAX_ROWS) {
+          summary.textContent = 'Valid so far: showing the first ' + MAX_ROWS + ' of ' + plural(tokens.length, 'group', 'groups') + '. Select Convert Binary for the full ' + plural(decChars, 'character', 'characters') + '.';
+        } else {
+          summary.textContent = 'Valid input: ' + plural(tokens.length, 'group', 'groups') + ' decode to ' + plural(decChars, 'character', 'characters') + ' (' + plural(bytes.length, 'UTF-8 byte', 'UTF-8 bytes') + '). Short groups such as 101 are accepted as-is.';
+        }
+        setStat(k1, v1, 'Groups', plural(tokens.length, 'group', 'groups'));
+        setStat(k2, v2, 'Decoded size', text === '' ? 'Empty result.' : plural(decChars, 'character', 'characters') + ' · ' + plural(bytes.length, 'UTF-8 byte', 'UTF-8 bytes'));
+        setStat(k3, v3, 'First issue', 'None: every group is 1-8 binary digits.');
+        setStat(k4, v4, 'Separators', 'Whitespace runs split groups; commas and missing spaces do not.');
+        setHead(['#', 'Group', 'Decimal']);
+        tbody.replaceChildren();
+        shown.forEach(function (tok: string, i: number) {
+          var tr = document.createElement('tr');
+          tr.append(el('td', String(i + 1)));
+          var gCell = document.createElement('td');
+          gCell.textContent = tok;
+          gCell.className = 'bnv-bin';
+          tr.append(gCell);
+          tr.append(el('td', String(parseInt(tok, 2))));
+          tbody.append(tr);
+        });
+        if (tokens.length > shown.length) {
+          var more = document.createElement('tr');
+          more.className = 'bnv-more';
+          var mtd = document.createElement('td');
+          mtd.setAttribute('colspan', '3');
+          mtd.textContent = '+' + (tokens.length - shown.length) + ' more groups not shown. Convert Binary still processes the full input.';
+          more.append(mtd);
+          tbody.append(more);
+        }
+        decodedCode.textContent = tokens.length > MAX_ROWS
+          ? preview + ' (showing first ' + PREVIEW_CHARS + ' characters at most; Convert Binary gives the full text.)'
+          : preview;
+      } else {
+        summary.textContent = invalidCount + ' of ' + tokens.length + (tokens.length === 1 ? ' group' : ' groups') + ' cannot decode. Convert Binary stops with ' + 'Invalid binary byte: "' + firstBad + '". Fix 9+ bit runs, commas, letters and missing spaces first.';
+        setStat(k1, v1, 'Groups', plural(tokens.length, 'group', 'groups') + ' · ' + plural(invalidCount, 'invalid', 'invalid'));
+        setStat(k2, v2, 'Decoded size', 'No decoded output.');
+        setStat(k3, v3, 'First issue', 'Invalid binary byte: "' + firstBad + '"');
+        setStat(k4, v4, 'Separators', 'Only whitespace splits groups; commas and joined runs stay one group.');
+        setHead(['#', 'Group', 'Status']);
+        tbody.replaceChildren();
+        shown.forEach(function (tok: string, i: number) {
+          var ok = /^[01]{1,8}$/.test(tok);
+          var tr = document.createElement('tr');
+          if (!ok) tr.className = 'is-invalid';
+          tr.append(el('td', String(i + 1)));
+          var gCell = document.createElement('td');
+          gCell.textContent = tok;
+          gCell.className = 'bnv-bin';
+          tr.append(gCell);
+          var sCell = document.createElement('td');
+          if (ok) {
+            sCell.textContent = 'Valid (' + parseInt(tok, 2) + ')';
+          } else {
+            sCell.textContent = 'Invalid binary byte: "' + tok + '"';
+            sCell.className = 'bnv-invalid-reason';
+          }
+          tr.append(sCell);
+          tbody.append(tr);
+        });
+        if (tokens.length > shown.length) {
+          var moreBad = document.createElement('tr');
+          moreBad.className = 'bnv-more';
+          var btd = document.createElement('td');
+          btd.setAttribute('colspan', '3');
+          btd.textContent = '+' + (tokens.length - shown.length) + ' more groups not shown. Convert Binary still checks the full input.';
+          moreBad.append(btd);
+          tbody.append(moreBad);
+        }
+        decodedCode.textContent = '';
+      }
+    }
+
+    const render = (): void => {
+      var raw = input.value;
+      if (raw === '') {
+        renderEmpty(mode.value === 'decode');
+        return;
+      }
+      if (mode.value === 'decode') renderDecode(raw);
+      else renderEncode(raw);
+    }
+
+    var timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 80);
+    }
+
+    input.addEventListener('input', schedule);
+    mode.addEventListener('change', render);
+    var clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', function (): void { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .bnv-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .bnv-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .bnv-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .bnv-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .bnv-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bnv-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .bnv-note,
+  .bnv-foot {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .bnv-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .bnv-stat {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .bnv-stat dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bnv-stat dd {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bnv-table-wrap {
+    margin-block-start: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .bnv-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    background: var(--canvas);
+  }
+  .bnv-table th,
+  .bnv-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .bnv-table thead th {
+    background: var(--canvas-soft);
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .bnv-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+  .bnv-char,
+  .bnv-bin {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
+  .bnv-table tr.is-multi td {
+    background: var(--hover);
+  }
+  .bnv-table tr.is-invalid td {
+    background: var(--error-surface);
+  }
+  .bnv-invalid-reason {
+    color: var(--error);
+    font-weight: 600;
+  }
+  .bnv-empty td,
+  .bnv-more td {
+    color: var(--muted);
+  }
+  .bnv-decoded {
+    margin-block-start: 12px;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .bnv-decoded-label {
+    margin: 0;
+    padding: 6px 12px;
+    background: var(--canvas-softer);
+    border-block-end: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bnv-decoded-text {
+    display: block;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--ink);
+  }
+  @media (max-width: 479px) {
+    .bnv-panel { padding: 16px 14px; }
+    .bnv-table th,
+    .bnv-table td {
+      padding: 8px 10px;
+    }
+  }
+</style>

@@ -12,36 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const barcodeChoices = [
   {
-    situation: 'The code is for a retail product package',
-    advice: 'Use EAN-13, which computes the GS1 check digit and draws the guard patterns checkout scanners expect.',
-    next: { label: 'Generate EAN-13 retail codes', href: '/utilities-tools/ean-barcode/' },
+    situation: 'Internal warehouse SKUs, asset tags, or alphanumeric IDs',
+    advice: 'Use Code 128B here so letters, digits, hyphens, and punctuation encode cleanly in one compact symbol without switching standards.',
   },
   {
-    situation: 'The code is for a North American UPC package',
-    advice: 'Use UPC-A with its automatic check digit rather than a general-purpose Code 128B symbol.',
-    next: { label: 'Generate UPC-A retail codes', href: '/utilities-tools/upc-barcode/' },
+    situation: '13-digit international retail product packaging',
+    advice: 'Use EAN-13 with automatic GS1 check-digit calculation when checkout scanners or distributors expect a standard 13-digit retail number.',
+    next: { label: 'Generate GS1 codes with EAN-13 Barcode', href: '/utilities-tools/ean-barcode/' },
   },
   {
-    situation: 'Phones must read the label instead of laser scanners',
-    advice: 'Encode the same SKU as a QR code, which phone cameras read without a dedicated barcode reader.',
-    next: { label: 'Encode SKUs with QR Generator', href: '/utilities-tools/qr-generator/' },
+    situation: '12-digit North American retail product codes',
+    advice: 'Enter 11 digits into the UPC-A generator so it computes the trailing check digit and formats standard retail guard bars.',
+    next: { label: 'Create retail labels with UPC-A Barcode', href: '/utilities-tools/upc-barcode/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="barcode-generator-a12-example">
-    <h2 id="barcode-generator-a12-example" tabindex="-1">Example: A12 checksums to 19 in a 168 px SVG</h2>
-    <p>Entering <code>A12</code> reports <code>Code 128B (A12)</code>: checksum 19 from (104 + 33×1 + 17×2 + 18×3) mod 103, drawn as 68 modules in a 168 by 114 SVG with 34 bars. A longer serial such as <code>WIDGET-SKU-8842-X</code> spans 222 modules at 476 px wide with 114 bars — longer text widens the symbol instead of shrinking the bars.</p>
-    <p>Only printable ASCII 32 to 127 is accepted, so accented letters, emoji, and tabs stop with a clear message; whitespace-only input is refused while a fully empty field encodes the default SCRIBBLEMINDS-2026. SVG is the only format, with fixed 2 px modules, 16 px quiet margins, and the readable label printed under the bars.</p>
+  <section class="guide-tip" aria-labelledby="barcode-code128b-examples">
+    <h2 id="barcode-code128b-examples" tabindex="-1">Code 128B checksum examples and ASCII rules</h2>
+    <p>Encoding <strong>A12</strong> computes Start B (104) plus data values 33, 17, 18 for checksum <strong>19</strong> and <strong>68 modules</strong>, rendering a <strong>168 × 114 px</strong> SVG. Encoding <strong>WIDGET-SKU-8842-X</strong> gives weighted total 4871, checksum <strong>30</strong>, and <strong>222 modules</strong> (<strong>476 × 114 px</strong> SVG), because longer text produces a wider SVG rather than narrower bars.</p>
+    <p>Only printable ASCII codes 32 to 127 are accepted (maximum 64 characters), so accented letters, tabs, and emoji fail validation. Whitespace-only input stops with an error while a completely empty field encodes <strong>SCRIBBLEMINDS-2026</strong>, and filenames sanitize spaces or punctuation to underscores (for example, <code>barcode-generator-HELLO_WORLD.svg</code>). SVG is the sole output format.</p>
   </section>
 
   <ToolGuideOptions
-    id="barcode-generator-choices"
-    title="Picking the right barcode format"
-    intro="Code 128B fits internal labels and serials; retail packaging needs a different symbology."
-    options={settingChoices}
+    id="barcode-standard-choices"
+    title="Pick the right barcode standard for your label"
+    intro="Code 128B suits internal alphanumeric IDs, while retail checkout tags require GS1 EAN-13 or UPC-A formatting."
+    options={barcodeChoices}
   />
 </ToolLandingGuide>

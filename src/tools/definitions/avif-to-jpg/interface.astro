@@ -1,0 +1,248 @@
+---
+// AVIF → JPG decision helper: quality presets bound to the real JPG quality
+// field plus a static transparency explainer. Wraps the generic browser
+// workflow on both routes; the working form stays untouched in the slot.
+// Presets only write input[name="quality"] and re-emit input/change so the
+// existing validation and result-clearing keep working. No file reads, no
+// network, no hiding of workflow content.
+---
+<div class="avifjpg" data-avifjpg>
+  
+  <slot />
+<section class="tool-interface-prehero avifjpg-helper" aria-labelledby="avifjpg-title">
+    <h2 class="avifjpg-title" id="avifjpg-title">Pick quality, then check the background</h2>
+    <div class="avifjpg-cols">
+      <div class="avifjpg-block">
+        <h3 class="avifjpg-sub">What quality do you need?</h3>
+        <p class="avifjpg-line">Blank means <strong>92</strong>, the balanced default for portals and photos. Lower numbers shrink the file but soften text edges and gradients.</p>
+        <div class="avifjpg-presets" role="group" aria-label="JPG quality shortcuts" data-avifjpg-presets>
+          <button type="button" data-avifjpg-preset="" aria-pressed="true">Default 92</button>
+          <button type="button" data-avifjpg-preset="80" aria-pressed="false">80 · Web upload</button>
+          <button type="button" data-avifjpg-preset="60" aria-pressed="false">60 · Smallest</button>
+        </div>
+        <p class="avifjpg-hint" id="avifjpg-quality-hint" aria-live="polite" data-avifjpg-hint>Blank = 92 — leave it unless the form caps file size.</p>
+      </div>
+      <div class="avifjpg-block">
+        <h3 class="avifjpg-sub">Will a white background work?</h3>
+        <div class="avifjpg-swap" aria-hidden="true">
+          <span class="avifjpg-swatch avifjpg-checker"><span class="avifjpg-shape"></span><span class="avifjpg-tag">see-through</span></span>
+          <span class="avifjpg-arrow">→</span>
+          <span class="avifjpg-swatch avifjpg-white"><span class="avifjpg-shape"></span><span class="avifjpg-tag">white in JPG</span></span>
+        </div>
+        <p class="avifjpg-line">JPG keeps no transparency: see-through AVIF areas arrive on solid white (#FFFFFF).</p>
+        <p class="avifjpg-links">
+          <a href="/image-tools/avif-to-png/">Keep transparency: convert AVIF to PNG</a>
+          <span aria-hidden="true"> · </span>
+          <a href="/image-tools/compress-image/">File still too large? Compress the JPG</a>
+        </p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function () {
+    const root = document.querySelector<HTMLElement>('[data-avifjpg]');
+    if (!root || root.dataset.avifjpgReady) return;
+    var form = root.querySelector('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-browser-tool') || '{}');
+      if (config.slug && config.slug !== 'avif-to-jpg') return;
+    } catch (e) { /* bind by field name when config is unreadable */ }
+    const quality = form.querySelector<HTMLInputElement>('input[name="quality"]');
+    var presets = Array.prototype.slice.call(root.querySelectorAll<HTMLElement>('[data-avifjpg-preset]'));
+    const hint = root.querySelector<HTMLElement>('[data-avifjpg-hint]');
+    if (!quality || !presets.length || !hint) return;
+    root.dataset.avifjpgReady = 'true';
+
+    function describe(value: string) {
+      if (value === '') return 'Blank = 92 — leave it unless the form caps file size.';
+      var n = Number(value);
+      if (!isFinite(n)) return 'Type 1–100, or clear the field for the 92 default.';
+      if (n >= 90) return n + ' — near-maximum detail, larger file. Best when text edges must stay crisp.';
+      if (n >= 75) return n + ' — smaller file, photos still clean. Try 80 first when the export is too large.';
+      return n + ' — smallest files, but soft detail and blocky gradients. Check the download before uploading.';
+    }
+
+    const sync = () => {
+      var value = quality.value.trim();
+      for (var i = 0; i < presets.length; i += 1) {
+        presets[i].setAttribute('aria-pressed', String(presets[i].getAttribute('data-avifjpg-preset') === value));
+      }
+      hint.textContent = describe(value);
+    }
+
+    presets.forEach(function (button) {
+      button.addEventListener('click', function () {
+        quality.value = button.getAttribute('data-avifjpg-preset') || '';
+        quality.dispatchEvent(new Event('input', { bubbles: true }));
+        quality.dispatchEvent(new Event('change', { bubbles: true }));
+        sync();
+        quality.focus({ preventScroll: true });
+      });
+    });
+    quality.addEventListener('input', sync);
+    quality.addEventListener('change', sync);
+    form.addEventListener('reset', function () { window.setTimeout(sync, 0); });
+    // Start over calls form.reset() programmatically (no reset event) and the
+    // workflow builds its buttons without data hooks, so re-sync after any
+    // other button in the form settles. Sync is idempotent and cheap.
+    form.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target.closest('button') : null;
+      if (!target || target.hasAttribute('data-avifjpg-preset')) return;
+      window.setTimeout(sync, 0);
+    });
+    sync();
+  })();
+</script>
+<style>
+  .avifjpg {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .avifjpg-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .avifjpg-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .avifjpg-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 56.25rem) {
+    .avifjpg-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .avifjpg-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .avifjpg-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .avifjpg-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .avifjpg-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .avifjpg-presets button {
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .avifjpg-presets button:hover {
+    background: var(--hover);
+  }
+  .avifjpg-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .avifjpg-presets button[aria-pressed='true'] {
+    background: var(--active);
+    border-color: var(--primary);
+  }
+  .avifjpg-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .avifjpg-swap {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .avifjpg-swatch {
+    flex: 1 1 0;
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+    padding: 10px 8px 8px;
+    border: 1px solid var(--line-strong);
+    min-inline-size: 0;
+  }
+  .avifjpg-checker {
+    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px;
+  }
+  .avifjpg-white {
+    background: #ffffff;
+  }
+  .avifjpg-shape {
+    inline-size: 44px;
+    block-size: 28px;
+    border-radius: 14px;
+    background: #4f7cff;
+    opacity: 0.85;
+  }
+  .avifjpg-white .avifjpg-shape {
+    opacity: 1;
+  }
+  .avifjpg-tag {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: 1px 8px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .avifjpg-arrow {
+    align-self: center;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .avifjpg-links {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .avifjpg-links a {
+    color: var(--primary);
+    text-underline-offset: 2px;
+  }
+  .avifjpg-links a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+</style>

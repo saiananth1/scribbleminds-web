@@ -14,57 +14,58 @@ const { marketing, slug } = Astro.props;
 
 const splitChoices = [
   {
-    situation: 'A full name into first and last',
-    advice: 'Set Column name to the exact header, such as full_name, and Parts to 2. Alice Smith becomes Alice and Smith in full_name_1 and full_name_2.',
+    situation: 'Values hold three or more space-separated words',
+    advice: 'Increase Parts up to 6 so trailing words are not discarded when splitting multi-word names or addresses, because extra chunks past Parts are dropped.',
   },
   {
-    situation: 'A value with more words than Parts',
-    advice: 'Only the first Parts chunks are kept, so New York City with Parts 2 becomes New and York while City is dropped. Raise Parts or shorten values first when every word matters.',
-    next: { label: 'Join columns back together in CSV Merge Columns', href: '/data-tools/csv-merge-columns/' },
+    situation: 'Need to join columns back together afterward',
+    advice: 'Combine two or more columns back into one field using any separator you specify, such as a space, hyphen, or pipe.',
+    next: { label: 'Join columns with CSV Merge Columns', href: '/data-tools/csv-merge-columns/' },
   },
   {
-    situation: 'Single words or coded values',
-    advice: 'One word is chopped mid-word at an even width, so check the status line and preview before importing. Codes and IDs belong in text columns elsewhere.',
-    next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+    situation: 'Need to export the split CSV with semicolons or tabs',
+    advice: 'Copy output gives comma-separated text. Paste the copied CSV into CSV Formatter to switch the output delimiter.',
+    next: { label: 'Change delimiter in CSV Formatter', href: '/data-tools/csv-formatter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="split-guide guide-tip" aria-labelledby="split-example">
-    <h2 id="split-example" tabindex="-1">Example: full_name becomes full_name_1 and full_name_2</h2>
-    <p>Each cell is divided into non-space chunks of even width and written to new columns named after the source, such as full_name_1. There is no delimiter setting: spaces are skipped between chunks, and punctuation stays attached to its chunk.</p>
-    <div class="split-example">
-      <p class="split-example-label">Pasted input</p>
+  <section class="spc-guide guide-tip" aria-labelledby="csv-split-example">
+    <h2 id="csv-split-example" tabindex="-1">Split names into parts and check single-word limits</h2>
+    <p>Each cell splits on whitespace into chunks no longer than <code>ceil(length / Parts)</code>, replacing the target header with numbered columns like <code>full_name_1</code> and <code>full_name_2</code>. Strings without spaces split mid-word at that character limit.</p>
+    <div class="spc-example">
+      <p class="spc-example-label">Pasted input (Column: full_name, Parts: 2)</p>
       <pre><code>full_name,city,score
 Alice Smith,New York,98
-Bob Jones,Tokyo,85</code></pre>
-      <p class="split-example-label">Split output</p>
+Bob Jones,Tokyo,85
+Madonna,Rome,91</code></pre>
+      <p class="spc-example-label">Split output</p>
       <pre><code>full_name_1,full_name_2,city,score
 Alice,Smith,New York,98
-Bob,Jones,Tokyo,85</code></pre>
+Bob,Jones,Tokyo,85
+Mado,nna,Rome,91</code></pre>
     </div>
-    <p>Other columns pass through untouched, including surrounding spaces. Cells with fewer chunks than Parts gain empty cells, while extra chunks are dropped rather than merged. A blank or unmatched Column name silently splits the first column, and the status line names the column actually split.</p>
+    <p>Two-word names divide cleanly at the space, while 7-character <code>Madonna</code> breaks into 4- and 3-character chunks (<code>Mado</code>, <code>nna</code>). Leave Column name blank to split the first column, and use Copy output for the complete text even when the preview table truncates at 50 rows.</p>
   </section>
-
   <ToolGuideOptions
-    id="split-parts-choice"
-    title="How many parts should you ask for?"
-    intro="Parts accepts 2 through 6 and rounds decimals; the right value depends on your longest cell."
+    id="split-column-considerations"
+    title="When to adjust CSV Split Column settings"
+    intro="Avoid cut-off tokens and know how untouched columns and delimiters behave."
     options={splitChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .split-example {
+  .spc-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .split-example-label { font-weight: 600; }
-  .split-example pre {
+  .spc-example-label { font-weight: 600; }
+  .spc-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -73,7 +74,7 @@ Bob,Jones,Tokyo,85</code></pre>
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .split-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .split-example-label { grid-row: 1; }
+    .spc-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spc-example-label { grid-row: 1; }
   }
 </style>

@@ -1,0 +1,118 @@
+---
+---
+<div class="axiosgen" data-axiosgen>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-axiosgen]');
+    if (!root || root.dataset.axiosgenReady === 'true') return;
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'axios-generator') return;
+    root.dataset.axiosgenReady = 'true';
+
+    const urlEl = form.querySelector<HTMLInputElement>('input[name="url"]');
+    const methodEl = form.querySelector<HTMLSelectElement>('select[name="method"]');
+    const bodyEl = form.querySelector<HTMLTextAreaElement>('textarea[name="body"]');
+    const headersEl = form.querySelector<HTMLTextAreaElement>('textarea[name="headers"]');
+    const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
+    const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (!urlEl || !methodEl || !bodyEl || !headersEl || !inputPanel || !submitRow) return;
+
+    const hint = document.createElement('p');
+    hint.setAttribute('data-axiosgen-hint', '');
+    hint.setAttribute('aria-live', 'polite');
+    inputPanel.insertBefore(hint, submitRow);
+
+    const update = (): void => {
+      const url = urlEl.value.trim();
+      const method = (methodEl.value || 'GET').toUpperCase();
+      const emittedMethod = method.toLowerCase();
+      const rawHeaders: string = headersEl.value;
+      const lines: string[] = rawHeaders.split(/\r?\n/);
+      let valid = 0;
+      let dropped = 0;
+      for (const line of lines) {
+        const trimmed: string = line.trim();
+        if (!trimmed) continue;
+        const colon: number = trimmed.indexOf(':');
+        if (colon > 0) {
+          valid += 1;
+        } else {
+          dropped += 1;
+        }
+      }
+      const bodyTrimmed: string = bodyEl.value.trim();
+      let bodyNote: string;
+      if (!bodyTrimmed) {
+        bodyNote = 'no data block';
+      } else {
+        let pretty = bodyTrimmed;
+        let isJson = false;
+        try {
+          pretty = JSON.stringify(JSON.parse(pretty), null, 2) as string;
+          isJson = true;
+        } catch {
+          isJson = false;
+        }
+        if (isJson && (pretty.startsWith('{') || pretty.startsWith('['))) {
+          bodyNote = 'data as pretty-printed JSON';
+        } else if (!isJson && (bodyTrimmed.startsWith('{') || bodyTrimmed.startsWith('['))) {
+          bodyNote = 'data kept verbatim (not valid JSON)';
+        } else {
+          bodyNote = 'data as quoted string';
+        }
+      }
+      const parts: string[] = [];
+      parts.push(`method "${emittedMethod}"`);
+      parts.push(valid > 0 ? `headers (${valid})` : 'no headers block');
+      parts.push(bodyNote);
+      if (dropped > 0) {
+        parts.push(`${dropped} header ${dropped === 1 ? 'line' : 'lines'} skipped (needs Name: value)`);
+      }
+      if (!url) {
+        parts.push('empty URL still generates with ""');
+      }
+      hint.textContent = `Snippet will include ${parts.join(' · ')}.`;
+      if (dropped > 0 || !url) {
+        hint.setAttribute('data-warn', '');
+      } else {
+        hint.removeAttribute('data-warn');
+      }
+    };
+
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+    update();
+  })();
+</script>
+<style>
+  .axiosgen {
+    display: contents;
+  }
+  .axiosgen :global([data-axiosgen-hint]) {
+    margin: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .axiosgen :global([data-axiosgen-hint][data-warn]) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+</style>

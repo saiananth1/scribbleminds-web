@@ -1,0 +1,277 @@
+<div class="aj-wrap">
+  <slot />
+  <section class="aj-queue" aria-labelledby="aj-queue-title">
+    <div class="aj-queue-head">
+      <h2 id="aj-queue-title">Join queue</h2>
+      <p class="aj-count" data-aj-count aria-live="polite">No clips chosen yet.</p>
+    </div>
+    <p class="aj-hint">Selection order is playback order — the first file also sets the output Hz rate. To reorder, choose the files again in the right order.</p>
+    <ol class="aj-list" data-aj-list>
+      <li class="aj-empty">Pick 2–20 clips above. They join back to back with no gaps or crossfades.</li>
+    </ol>
+    <ul class="aj-facts">
+      <li>Up to 20 files · 50 MB each</li>
+      <li>Output <code>joined-audio.wav</code> · 100 MB ceiling</li>
+      <li>Mono + stereo → mono fills left channel only</li>
+      <li>Runs locally — files never leave this browser</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  function formatBytes(n: number) {
+    if (!Number.isFinite(n)) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1048576).toFixed(2) + ' MB';
+  }
+
+  function render(wrap: HTMLElement, files: File[]) {
+    const list = wrap.querySelector<HTMLElement>('[data-aj-list]');
+    var count = wrap.querySelector<HTMLElement>('[data-aj-count]');
+    if (!list || !count) return;
+    list.replaceChildren();
+    if (!files.length) {
+      var empty = document.createElement('li');
+      empty.className = 'aj-empty';
+      empty.textContent = 'Pick 2–20 clips above. They join back to back with no gaps or crossfades.';
+      list.append(empty);
+      count.textContent = 'No clips chosen yet.';
+      return;
+    }
+    var total = files.reduce(function (s, f) { return s + (f.size || 0); }, 0);
+    count.textContent =
+      files.length + (files.length === 1 ? ' clip · ' : ' clips · ') +
+      formatBytes(total) + ' total' +
+      (files.length === 1 ? ' — add at least one more to join.' : '') +
+      (files.length > 20 ? ' — only the first 20 will be joined.' : '');
+    files.forEach(function (f, i) {
+      var li = document.createElement('li');
+      if (i >= 20) li.classList.add('aj-ignored');
+      var num = document.createElement('span');
+      num.className = 'aj-num';
+      num.setAttribute('aria-hidden', 'true');
+      num.textContent = String(i + 1);
+      var name = document.createElement('span');
+      name.className = 'aj-name';
+      name.textContent = f.name || 'clip ' + (i + 1);
+      name.title = f.name || '';
+      var size = document.createElement('span');
+      size.className = 'aj-size';
+      size.textContent = formatBytes(f.size || 0);
+      li.append(num, name, size);
+      if (i === 0) {
+        var first = document.createElement('span');
+        first.className = 'aj-tag';
+        first.textContent = 'sets Hz rate';
+        li.append(first);
+      }
+      if ((f.size || 0) > 50 * 1024 * 1024) {
+        var over = document.createElement('span');
+        over.className = 'aj-tag aj-tag-warn';
+        over.textContent = 'over 50 MB';
+        li.append(over);
+      } else if (i >= 20) {
+        var skip = document.createElement('span');
+        skip.className = 'aj-tag aj-tag-dim';
+        skip.textContent = 'ignored';
+        li.append(skip);
+      }
+      list.append(li);
+    });
+  }
+
+  function bind(wrap: HTMLElement) {
+    var form = wrap.querySelector('form[data-workbench-tool]');
+    if (!form) return;
+    const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    var drop = form.querySelector<HTMLElement>('[data-wb-drop]');
+    var clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+    var appReset = document.querySelector<HTMLElement>('[data-app-reset]');
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        render(wrap, fileInput.files ? Array.from(fileInput.files) : []);
+      });
+    }
+    if (drop) {
+      drop.addEventListener('drop', function (e) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          render(wrap, Array.from(e.dataTransfer.files));
+        }
+      });
+    }
+    form.addEventListener('reset', function () {
+      render(wrap, []);
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        render(wrap, []);
+      });
+    }
+    if (appReset) {
+      appReset.addEventListener('click', function () {
+        render(wrap, []);
+      });
+    }
+  }
+
+  document.querySelectorAll<HTMLElement>('.aj-wrap').forEach(bind);
+})();
+</script>
+
+<style>
+  .aj-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+  .aj-queue {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin-block-start: 16px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .aj-queue-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-inline-size: 0;
+  }
+  .aj-queue-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--deep-blue);
+  }
+  .aj-count {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .aj-hint {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    max-inline-size: 70ch;
+    overflow-wrap: anywhere;
+  }
+  .aj-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .aj-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-inline-size: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 8px 10px;
+    border-radius: 8px;
+  }
+  .aj-list li.aj-empty {
+    display: block;
+    border-style: dashed;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .aj-list li.aj-ignored {
+    opacity: 0.72;
+  }
+  .aj-num {
+    flex: none;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--canvas);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .aj-name {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .aj-size {
+    flex: none;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .aj-tag {
+    flex: none;
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1.4;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--hover);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .aj-tag-warn {
+    border-color: var(--error);
+    color: var(--error);
+    background: var(--error-surface);
+  }
+  .aj-tag-dim {
+    color: var(--muted);
+  }
+  .aj-facts {
+    list-style: none;
+    margin: 0;
+    padding: 12px 0 0;
+    border-block-start: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    min-inline-size: 0;
+  }
+  .aj-facts code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+  }
+  @media (max-width: 30rem) {
+    .aj-list li {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+    .aj-name {
+      flex-basis: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+</style>

@@ -1,0 +1,382 @@
+---
+// Trim-timeline enhancement for audio-trim only. The working workbench form
+// stays untouched in the default outlet below; this file injects a duration
+// preview with draggable Start/End handles bound to the real number fields.
+// Everything is progressive enhancement: no-JS and decode failures leave the
+// stock file picker, Start/End inputs and Trim Audio button fully working.
+---
+<div class="atrim" data-atrim>
+  <slot />
+</div>
+<script>
+  (() => {
+    const fmt = (s: number) => `${s.toFixed(2)}s`;
+    const toNum = (el: HTMLInputElement) => {
+      const v = parseFloat(el.value);
+      return Number.isFinite(v) ? v : NaN;
+    };
+    const fire = (el: HTMLInputElement) => {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    for (const root of document.querySelectorAll<HTMLElement>('[data-atrim]')) {
+      if (root.dataset.atrimReady) continue;
+      const form = root.querySelector('form[data-workbench-tool]');
+      if (!form) continue;
+      let slug = '';
+      try {
+        slug = JSON.parse(form.getAttribute('data-workbench-tool') || '{}').slug || '';
+      } catch {
+        slug = '';
+      }
+      if (slug !== 'audio-trim') continue;
+      root.dataset.atrimReady = 'true';
+
+      const startInput = form.querySelector<HTMLInputElement>('input[name="start"]');
+      const endInput = form.querySelector<HTMLInputElement>('input[name="end"]');
+      const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+      const fileDrop = form.querySelector<HTMLElement>('[data-wb-drop]');
+      const fields = form.querySelector('.wb-fields');
+      const errorEl = form.querySelector<HTMLElement>('[data-wb-error]');
+      const submitRow = form.querySelector('.wb-submit-row');
+      const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+      if (!(startInput instanceof HTMLInputElement) || !(endInput instanceof HTMLInputElement)) continue;
+      if (!(fileInput instanceof HTMLInputElement) || !fields || !submitRow) continue;
+
+      const panel = document.createElement('div');
+      panel.setAttribute('data-atrim-panel', '');
+      panel.hidden = true;
+
+      const clip = document.createElement('p');
+      clip.setAttribute('data-atrim-clip', '');
+      panel.append(clip);
+
+      const track = document.createElement('div');
+      track.setAttribute('data-atrim-track', '');
+      track.setAttribute('aria-hidden', 'true');
+      const keep = document.createElement('div');
+      keep.setAttribute('data-atrim-keep', '');
+      keep.hidden = true;
+      track.append(keep);
+      panel.append(track);
+
+      const sliders = document.createElement('div');
+      sliders.setAttribute('data-atrim-sliders', '');
+      const makeSlider = (labelText: string, ariaText: string) => {
+        const label = document.createElement('label');
+        label.setAttribute('data-atrim-slider', '');
+        const text = document.createElement('span');
+        const val = document.createElement('strong');
+        val.setAttribute('data-atrim-val', '');
+        val.textContent = '—';
+        text.textContent = `${labelText} `;
+        text.append(val);
+        const input = document.createElement('input');
+        input.type = 'range';
+        input.min = '0';
+        input.max = '2';
+        input.step = '0.1';
+        input.value = '0';
+        input.disabled = true;
+        input.setAttribute('aria-label', ariaText);
+        label.append(text, input);
+        return { label, input, val };
+      };
+      const sStart = makeSlider('Start handle', 'Trim start handle in seconds');
+      const sEnd = makeSlider('End handle', 'Trim end handle in seconds');
+      sliders.append(sStart.label, sEnd.label);
+      panel.append(sliders);
+
+      const keepLine = document.createElement('p');
+      keepLine.setAttribute('data-atrim-keep-line', '');
+      keepLine.setAttribute('aria-live', 'polite');
+      panel.append(keepLine);
+
+      const warn = document.createElement('p');
+      warn.setAttribute('data-atrim-warn', '');
+      warn.hidden = true;
+      panel.append(warn);
+
+      const actions = document.createElement('div');
+      actions.setAttribute('data-atrim-actions', '');
+      const fullBtn = document.createElement('button');
+      fullBtn.type = 'button';
+      fullBtn.textContent = 'Use full length';
+      const snapBtn = document.createElement('button');
+      snapBtn.type = 'button';
+      snapBtn.textContent = 'Set end to clip end';
+      actions.append(fullBtn, snapBtn);
+      panel.append(actions);
+
+      const privacy = document.createElement('p');
+      privacy.setAttribute('data-atrim-privacy', '');
+      privacy.textContent = 'Timeline preview decodes locally in your browser — nothing is uploaded.';
+      panel.append(privacy);
+
+      if (errorEl) errorEl.before(panel);
+      else submitRow.before(panel);
+
+      let duration = NaN;
+      let decodeToken = 0;
+      let cacheKey = '';
+      let sharedCtx: AudioContext | null = null;
+      const audioCtx = () => {
+        const Ctor = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) return null;
+        if (!sharedCtx) {
+          try {
+            sharedCtx = new Ctor();
+          } catch {
+            return null;
+          }
+        }
+        if (sharedCtx.state === 'suspended') sharedCtx.resume().catch(() => {});
+        return sharedCtx;
+      };
+      const setEnabled = (on: boolean) => {
+        sStart.input.disabled = !on;
+        sEnd.input.disabled = !on;
+      };
+
+      const update = () => {
+        if (!Number.isFinite(duration) || duration <= 0) return;
+        const start = toNum(startInput);
+        const end = toNum(endInput);
+        if (Number.isFinite(start)) {
+          sStart.input.value = String(Math.min(Math.max(start, 0), duration));
+          sStart.val.textContent = fmt(start);
+        } else {
+          sStart.val.textContent = '—';
+        }
+        if (Number.isFinite(end)) {
+          sEnd.input.value = String(Math.min(Math.max(end, 0), duration));
+          sEnd.val.textContent = fmt(end);
+        } else {
+          sEnd.val.textContent = '—';
+        }
+        const endClamped = Math.min(end, duration);
+        const valid =
+          Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > 0 && start < endClamped;
+        if (valid) {
+          const kept = endClamped - start;
+          keep.hidden = false;
+          keep.style.left = `${(start / duration) * 100}%`;
+          keep.style.width = `${(kept / duration) * 100}%`;
+          keepLine.textContent = `Keep ${fmt(kept)} (${((kept / duration) * 100).toFixed(1)}% of clip) · ${fmt(start)} → ${fmt(endClamped)}`;
+          if (end > duration) {
+            warn.hidden = false;
+            warn.setAttribute('data-tone', 'note');
+            warn.textContent = `End is past the ${fmt(duration)} clip end and will clamp to the final frame.`;
+          } else {
+            warn.hidden = true;
+            warn.textContent = '';
+          }
+        } else {
+          keep.hidden = true;
+          keepLine.textContent = 'Keep — fix the range to enable export.';
+          warn.hidden = false;
+          warn.setAttribute('data-tone', 'error');
+          warn.textContent = `Choose a valid range within 0–${fmt(duration)}. Start must be before End.`;
+        }
+      }
+
+      async function decode(file: File) {
+        const key = `${file.name}|${file.size}|${file.lastModified}`;
+        if (key === cacheKey && Number.isFinite(duration)) {
+          panel.hidden = false;
+          update();
+          return;
+        }
+        const token = ++decodeToken;
+        panel.hidden = false;
+        setEnabled(false);
+        clip.textContent = `Reading ${file.name}…`;
+        keepLine.textContent = '';
+        warn.hidden = true;
+        warn.textContent = '';
+        try {
+          const ctx = audioCtx();
+          if (!ctx) throw new Error('no audio context');
+          const ab = await file.arrayBuffer();
+          if (token !== decodeToken) return;
+          const buf = await ctx.decodeAudioData(ab.slice(0));
+          if (token !== decodeToken) return;
+          duration = buf.duration;
+          cacheKey = key;
+          sStart.input.max = String(duration);
+          sEnd.input.max = String(duration);
+          setEnabled(true);
+          clip.textContent = `Clip length ${fmt(duration)} — drag the handles or type exact seconds. End defaults to 2, so raise it for later sections.`;
+          update();
+        } catch {
+          if (token !== decodeToken) return;
+          duration = NaN;
+          clip.textContent = 'Could not read a duration preview for this file — Trim Audio will report the error.';
+        }
+      }
+
+      function reset() {
+        decodeToken += 1;
+        duration = NaN;
+        cacheKey = '';
+        panel.hidden = true;
+        setEnabled(false);
+      }
+
+      sStart.input.addEventListener('input', () => {
+        startInput.value = sStart.input.value;
+        fire(startInput);
+        update();
+      });
+      sEnd.input.addEventListener('input', () => {
+        endInput.value = sEnd.input.value;
+        fire(endInput);
+        update();
+      });
+      startInput.addEventListener('input', update);
+      endInput.addEventListener('input', update);
+      startInput.addEventListener('change', update);
+      endInput.addEventListener('change', update);
+
+      fullBtn.addEventListener('click', () => {
+        if (!Number.isFinite(duration)) return;
+        startInput.value = '0';
+        endInput.value = duration.toFixed(2);
+        fire(startInput);
+        fire(endInput);
+        update();
+      });
+      snapBtn.addEventListener('click', () => {
+        if (!Number.isFinite(duration)) return;
+        endInput.value = duration.toFixed(2);
+        fire(endInput);
+        update();
+      });
+
+      fileInput.addEventListener('change', () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (f) void decode(f);
+        else reset();
+      });
+      if (fileDrop) {
+        fileDrop.addEventListener('drop', (ev) => {
+          const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+          if (f) void decode(f);
+        });
+      }
+      if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(reset, 0));
+
+      if (fileInput.files && fileInput.files[0]) void decode(fileInput.files[0]);
+    }
+  })();
+</script>
+<style>
+  .atrim {
+    display: contents;
+  }
+  .atrim :global([data-atrim-panel]) {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .atrim :global([data-atrim-panel][hidden]) {
+    display: none;
+  }
+  .atrim :global([data-atrim-clip]),
+  .atrim :global([data-atrim-keep-line]) {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .atrim :global([data-atrim-track]) {
+    position: relative;
+    block-size: 14px;
+    background: var(--line);
+    border: 1px solid var(--line-strong);
+    min-inline-size: 0;
+  }
+  .atrim :global([data-atrim-keep]) {
+    position: absolute;
+    inset-block: 0;
+    background: var(--primary);
+  }
+  .atrim :global([data-atrim-keep][hidden]) {
+    display: none;
+  }
+  .atrim :global([data-atrim-sliders]) {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  }
+  .atrim :global([data-atrim-slider]) {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .atrim :global([data-atrim-slider] input[type='range']) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 40px;
+    accent-color: var(--primary);
+  }
+  .atrim :global([data-atrim-slider] strong) {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .atrim :global([data-atrim-warn]) {
+    margin: 0;
+    min-inline-size: 0;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  .atrim :global([data-atrim-warn][hidden]) {
+    display: none;
+  }
+  .atrim :global([data-atrim-warn][data-tone='error']) {
+    color: var(--error);
+    font-weight: 600;
+  }
+  .atrim :global([data-atrim-warn][data-tone='note']) {
+    color: var(--muted);
+  }
+  .atrim :global([data-atrim-actions]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .atrim :global([data-atrim-actions] button) {
+    min-block-size: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .atrim :global([data-atrim-actions] button:hover) {
+    border-color: var(--primary);
+    background: var(--hover);
+  }
+  .atrim :global([data-atrim-actions] button:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .atrim :global([data-atrim-privacy]) {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+</style>

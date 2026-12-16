@@ -12,35 +12,39 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const paceChoices = [
+const pacingModes = [
   {
-    situation: 'Timing a talk or voiceover script',
-    advice: 'Drop Reading speed (WPM) to roughly 130–160, since narration runs slower than the 220 silent-reading default. The duration row recomputes from whatever pace you set.',
-    next: { label: 'Check sentence pacing too', href: '/text-tools/sentence-counter/' },
+    situation: 'Silent blog post or newsletter reading check',
+    advice: 'Leave Reading speed (WPM) at the default 220 WPM, or bump it to 250 WPM for light skimmable prose. Check the rounded ~N min summary for article badges.',
   },
   {
-    situation: 'Checking a long article against a limit',
-    advice: 'Keep 220 WPM and compare Words with Estimated Duration in minutes and seconds. A 1,100-word draft shows 5m 0s; tighten long sentences when it overshoots.',
+    situation: 'Keynote, video voiceover, or podcast script',
+    advice: 'Lower Reading speed (WPM) to 120–150 WPM and watch the exact minutes and seconds in Estimated Duration. Remove stage notes beforehand or read a tough section aloud to verify.',
   },
   {
-    situation: 'Comparing draft lengths across revisions',
-    advice: 'Use the Words row rather than the rounded headline, which never drops below one minute. Character-limited fields need a second check.',
-    next: { label: 'Check characters with Word Counter', href: '/text-tools/word-count/' },
+    situation: 'Draft pasted from an HTML page or CMS editor',
+    advice: 'HTML tags and script blocks inside a raw paste get counted as words. Strip HTML markup first so your duration reflects spoken or visible words only.',
+    next: { label: 'Remove markup with Strip HTML Tags', href: '/text-tools/strip-html-tags/' },
+  },
+  {
+    situation: 'Need sentence length and word frequency alongside read time',
+    advice: 'Open Text Analyzer when you also want unique words, paragraph counts, and your top repeated words at the fixed 220 WPM benchmark.',
+    next: { label: 'Open Text Analyzer for full stats', href: '/text-tools/text-analyzer/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="reading-time-example">
-    <h2 id="reading-time-example" tabindex="-1">Example: a 330-word note at 220 WPM</h2>
-    <p>Paste a 330-word announcement into <strong>Article or script</strong> with the default <strong>Reading speed (WPM)</strong> of 220. The table reports <strong>Words 330</strong> and <strong>Estimated Duration 1m 30s</strong>, headlined <strong>~2 min read</strong> because the headline rounds up to whole minutes.</p>
-    <p>Word boundaries follow spaces: <code>well-known</code> counts once, while rewriting it as <code>well known</code> raises Words by one and nudges the duration. Blank or whitespace-only input reports 0 words, entries below 60 WPM count as 60, and a cleared speed falls back to 220.</p>
+    <h2 id="reading-time-example" tabindex="-1">Example: timing a 330-word draft for reading vs. speaking</h2>
+    <p>Paste a <strong>330-word</strong> draft at the default <strong>220 WPM</strong> and <strong>Estimated Duration</strong> calculates <code>330 ÷ 220 = 1.5</code> minutes, displaying <strong>1m 30s</strong> in the table and <strong>~2 min read at 220 WPM</strong> in the summary line above it.</p>
+    <p>Lower <strong>Reading speed (WPM)</strong> to <strong>150</strong> for a calm spoken delivery and the exact same 330 words shift to <strong>2m 12s</strong> (<code>~3 min read at 150 WPM</code>). Note two quirks: leaving the input empty reports <code>0 Words</code> and <code>0m 0s</code> in the table while the summary line still rounds up to a minimum of <code>~1 min read</code>, and clearing WPM or typing under <code>60</code> falls back to <code>220</code> or clamps to <code>60 WPM</code>.</p>
   </section>
 
   <ToolGuideOptions
     id="reading-time-decisions"
-    title="Matching the pace to reading aloud or silently"
-    intro="Set the speed to how the text will actually be delivered before trusting the minutes."
-    options={paceChoices}
+    title="Choosing the right WPM speed for your draft"
+    intro="Use one adjustable WPM field to switch between silent reader estimates and live spoken delivery."
+    options={pacingModes}
   />
 </ToolLandingGuide>

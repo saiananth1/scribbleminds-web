@@ -4,47 +4,47 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Trim Video — Cut a Clip by Start, End Time',
-      description: 'Cut the exact seconds you want from a browser-playable MP4, WebM, MOV, or MKV and save the span as a re-encoded clip on your device.',
+      title: 'Trim Video — Cut Exact Start to End Clips',
+      description: 'Cut a section between start and end seconds from an MP4, WebM, MOV, or MKV video in real time on your device and download the trimmed clip.',
     },
     marketing: {
-      subtitle: 'Enter start and end times in seconds to cut one span out of a video and download it as a re-encoded clip.',
-      howToHeading: 'Cut a clip out of a video',
+      subtitle: 'Set start and end timestamps in seconds to re-record and download a shorter clip from your video.',
+      howToHeading: 'Cut a clip from your video',
       howToSteps: [
-        'Choose a video under Choose file(s) — MP4, WebM, MOV, or MKV your browser can play.',
-        'Set Start and End in seconds to mark the exact span, keeping at least 0.1 seconds between them.',
-        'Select Trim Video, keep the tab visible while it replays the span, then download the trimmed clip.',
+        'Click Choose file or drop an MP4, WebM, MOV, or MKV video into the workspace.',
+        'Enter Start and End times in seconds (defaults are 0 and 10; minimum span is 0.1 s).',
+        'Select Trim Video, keep the tab open during playback, and download the -trim clip.',
       ],
       features: [
         {
           icon: 'scissors',
-          title: 'Second-level span selection',
-          body: 'Start defaults to 0 and End to 10 seconds; End clamps to the real duration and spans under 0.1 seconds stop with a clear range error.',
+          title: 'Keeps full dimensions and audio',
+          body: 'Re-records the chosen span at original even-rounded pixel dimensions with the source audio track intact.',
         },
         {
-          icon: 'zap',
-          title: 'Real-time span capture',
-          body: 'The tool seeks to your start time and records only that span, so a 12-second highlight takes about 12 seconds to finish.',
+          icon: 'sliders',
+          title: 'Minimum 0.1-second clip guard',
+          body: 'Checks that End is at least 0.1 seconds after Start within the file’s duration before recording begins.',
         },
         {
-          icon: 'check',
-          title: 'Audio stays with the picture',
-          body: 'The source soundtrack is captured alongside the trimmed frames, keeping speech aligned through the cut points.',
+          icon: 'info',
+          title: 'Capped at 120 seconds per run',
+          body: 'Plays the selected slice at 1× speed in real time and stops automatically at 120 seconds.',
         },
       ],
       faqsHeading: 'Trim Video questions',
       faqs: [
         {
-          question: 'Why did trimming ask for an end time after the start?',
-          answer: 'End must land at least 0.1 seconds after Start and inside the real duration, for example within 0–84.32s. Raise End above Start or shorten Start to fix it.',
+          question: 'Why did my trim stop at 10 seconds when I only changed Start?',
+          answer: 'End starts at a default of 10 seconds. If your video is 30 seconds long and you set Start to 8 without raising End, only 8 s to 10 s is recorded.',
         },
         {
-          question: 'Why did I get the opening seconds instead of my span?',
-          answer: 'Start defaults to 0 and End defaults to 10, so untouched fields keep the opening 10 seconds. Set both timestamps explicitly, and note End clamps to the full duration on shorter clips.',
+          question: 'Does Trim Video keep the exact original frames without re-encoding?',
+          answer: 'No. It seeks to Start, plays the segment at 1× speed through a 30 fps canvas at roughly 2.5 Mbps, and saves a re-encoded WebM or MP4 file named with a -trim suffix.',
         },
         {
-          question: 'The trimmed file is WebM though my source was MP4 — why?',
-          answer: 'Trimming re-records through MediaRecorder rather than cutting the original bytes, usually saving clip-trim.webm; MP4 appears only where your browser encodes it.',
+          question: 'How long can the trimmed output be?',
+          answer: 'Each run records up to 120 seconds of playback. Keep the browser tab focused while it runs so frames are not skipped.',
         },
       ],
       relatedSlugs: ['video-compress', 'video-to-gif', 'mute-video'],

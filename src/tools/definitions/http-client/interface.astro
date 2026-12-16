@@ -1,0 +1,128 @@
+---
+---
+<div class="hc-scope" data-hc-scope><slot /></div>
+<style>
+  .hc-scope { display: contents; }
+  .hc-scope :global([data-status]) {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .hc-scope :global([data-status]:empty) { font-weight: 400; }
+  .hc-scope :global([data-meta]) {
+    display: inline-block;
+    max-inline-size: 100%;
+    padding: 4px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas-softer);
+    color: var(--ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  .hc-scope :global([data-meta]:empty) { display: none; }
+  .hc-scope :global([data-meta][data-hc-tone="ok"]) {
+    background: color-mix(in srgb, var(--primary-tint) 75%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--line-strong));
+  }
+  .hc-scope :global([data-meta][data-hc-tone="redir"]) {
+    background: var(--canvas-softer);
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--line-strong));
+  }
+  .hc-scope :global([data-meta][data-hc-tone="warn"]),
+  .hc-scope :global([data-meta][data-hc-tone="bad"]) {
+    background: var(--error-surface);
+    border-color: var(--error);
+    color: var(--error);
+  }
+  .hc-scope :global([data-meta][data-hc-tone="sending"]) {
+    background: var(--primary-tint);
+    border-color: var(--primary);
+  }
+  .hc-scope :global([data-output]) {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+    max-block-size: 32rem;
+  }
+  @media (max-width: 47.99rem) {
+    .hc-scope :global([data-meta]) {
+      white-space: normal;
+      border-radius: 12px;
+      line-height: 1.5;
+    }
+  }
+</style>
+<script>
+  (() => {
+    const parseMeta = (raw: string): { code: number; ms: number; chars: number } | null => {
+      const m: RegExpMatchArray | null = raw.match(/(\d{3})[^·]*·\s*([\d,]+)\s*ms\s*·\s*([\d,]+)\s*chars/);
+      if (!m) return null;
+      const code: number = Number.parseInt(m[1] ?? "", 10);
+      const ms: number = Number.parseInt((m[2] ?? "").replace(/,/g, ""), 10);
+      const chars: number = Number.parseInt((m[3] ?? "").replace(/,/g, ""), 10);
+      if (Number.isNaN(code) || Number.isNaN(ms) || Number.isNaN(chars)) return null;
+      return { code: code, ms: ms, chars: chars };
+    };
+    const toneFor = (code: number): string => {
+      if (code >= 200 && code < 300) return "ok";
+      if (code >= 300 && code < 400) return "redir";
+      if (code >= 400 && code < 500) return "warn";
+      return "bad";
+    };
+    const updateTone = (studio: HTMLElement, meta: HTMLElement, status: HTMLElement): void => {
+      const rawMeta: string = (meta.textContent ?? "").trim();
+      const rawStatus: string = (status.textContent ?? "").trim();
+      const parsed = parseMeta(rawMeta);
+      if (parsed) {
+        const tone: string = toneFor(parsed.code);
+        studio.dataset.hcTone = tone;
+        meta.dataset.hcTone = tone;
+        meta.setAttribute("aria-label", "Status " + String(parsed.code) + ", " + String(parsed.ms) + " milliseconds, " + String(parsed.chars) + " characters");
+        return;
+      }
+      meta.removeAttribute("aria-label");
+      if (rawStatus.indexOf("Sending") === 0) {
+        studio.dataset.hcTone = "sending";
+        meta.dataset.hcTone = "sending";
+      } else if (rawStatus.indexOf("blocked") >= 0 || rawStatus.indexOf("failed") >= 0 || rawMeta.indexOf("Fetch failed") === 0) {
+        studio.dataset.hcTone = "bad";
+        if (rawMeta !== "") meta.dataset.hcTone = "bad";
+      } else if (rawStatus === "" && rawMeta === "") {
+        delete studio.dataset.hcTone;
+        delete meta.dataset.hcTone;
+      }
+    };
+    const enhance = (scope: HTMLElement): void => {
+      if (scope.dataset.hcReady === "true") return;
+      const studio = scope.querySelector<HTMLElement>("section.studio");
+      const meta = scope.querySelector<HTMLElement>("[data-meta]");
+      const status = scope.querySelector<HTMLElement>("[data-status]");
+      if (!studio || !meta || !status) return;
+      scope.dataset.hcReady = "true";
+      const update = (): void => updateTone(studio, meta, status);
+      if (typeof MutationObserver !== "undefined") {
+        const observer = new MutationObserver(update);
+        observer.observe(meta, { childList: true, characterData: true, subtree: true });
+        observer.observe(status, { childList: true, characterData: true, subtree: true });
+      }
+      studio.addEventListener("studio-reset", update);
+      update();
+    };
+    const boot = (): void => {
+      const scopes = document.querySelectorAll<HTMLElement>("[data-hc-scope]");
+      scopes.forEach((scope: HTMLElement) => enhance(scope));
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

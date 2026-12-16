@@ -528,9 +528,10 @@ test('text workbench guidance matches its available controls', async ({ page }) 
 
 test('guides index and articles render and link to working tools without 320px overflow', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /free tools for your files\./, level: 1 })).toBeVisible();
-  await expect(page.locator('.hero-chips a')).toHaveCount(4);
-  await expect(page.locator('.hero-facts')).toContainText('tools');
+  await expect(page.getByRole('heading', { name: /^Free tools for your files\./, level: 1 })).toBeVisible();
+  await expect(page.locator('.hero-chips')).toHaveCount(0);
+  await expect(page.locator('.hero-facts')).toHaveCount(0);
+  await expect(page.locator('.directory-count')).toHaveCount(0);
   // Homepage is a tool finder only: no smart dropzone, launch CTA, trust/pillars, guides, or directory.
   await expect(page.locator('[data-smart-dropzone]')).toHaveCount(0);
   await expect(page.locator('.catalog-launch')).toHaveCount(0);

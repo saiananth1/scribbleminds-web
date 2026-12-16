@@ -4,55 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'PDF to WebP — Small Page Images at 1.5×',
-      description: 'Render the first pages of a PDF as WebP images at quality 0.9 on your device. Set Max pages up to 30 and Scale from 0.5 to 3.',
-      heading: 'Convert PDF to WebP',
+      title: 'PDF to WebP Converter — Render Pages for Web',
+      description: 'Convert PDF pages 1 to 30 into 90%-quality WebP images at 0.5× to 3× scale (max 2,600 px), and download one image or a ZIP bundle.',
     },
     marketing: {
-      subtitle: 'Turn the opening pages of a PDF into lightweight WebP images for slides, chats, and galleries.',
-      howToHeading: 'Render PDF pages as WebP',
+      subtitle: 'Render the opening pages of a PDF as compact WebP images with configurable scale for web docs and previews.',
+      howToHeading: 'Render PDF pages to WebP',
       howToSteps: [
-        'Choose a PDF file to convert.',
-        'Set Max pages (up to 30) and Scale (0.5 to 3, starting at 1.5).',
-        'Select PDF To WebP, then download the single WebP or the ZIP bundle.',
+        'Pick an unlocked PDF up to 20 MB and 100 pages using Choose file.',
+        'Set Max pages (1–30, within your document’s page count) and Scale (0.5–3).',
+        'Select PDF To WebP, then save the WebP or ZIP archive with Download.',
       ],
       features: [
         {
           icon: 'sliders',
-          title: 'First N pages at your scale',
-          body: 'Max pages keeps 1 to 30 opening pages; Scale runs 0.5 to 3 from 1.5. One page downloads alone, more arrive as a ZIP.',
+          title: 'Adjustable 0.5× to 3× page scale',
+          body: 'Default 1.5× turns US Letter into 918 × 1,188 px WebP, while 3× outputs up to 2,600 px per side.',
         },
         {
           icon: 'compress',
-          title: 'WebP quality without the bloat',
-          body: 'Pages encode at WebP quality 0.9 with a 2,600 px side cap, so decks and galleries stay sharp while weighing less than PNG.',
+          title: '90%-quality WebP encoding on white',
+          body: 'Encodes pages at 0.9 WebP quality on a solid white canvas, giving smaller web payloads than lossless PNG.',
         },
         {
-          icon: 'info',
-          title: 'Know the browser fallback',
-          body: 'If the browser cannot write WebP, the run reports it directly. Render the same pages with PDF to PNG instead.',
+          icon: 'download',
+          title: 'Direct image preview or ZIP export',
+          body: 'Exports a single page directly as page-01.webp with preview, or packages two to 30 pages into one ZIP.',
         },
       ],
       faqsHeading: 'PDF to WebP questions',
       faqs: [
         {
-          question: 'Which pages export when I set Max pages to 5?',
-          answer: 'The first five pages, 1 through 5. This tool takes no page ranges — to export later pages, use PDF to PNG or PDF to JPG with a Pages to export range.',
+          question: 'What should I set Max pages to for a short PDF?',
+          answer: 'Set Max pages to the number of pages you want exported, starting from page 1 and capped at 30. If your PDF has only four pages, lower Max pages from the default 10 to 4 so rendering stops at the end of the file.',
         },
         {
-          question: 'What do I download for one page versus many?',
-          answer: 'One page downloads on its own as report-page-01.webp. Two or more arrive bundled in a report-webp.zip with one numbered WebP per page.',
+          question: 'Can I export a middle page range like pages 5–8?',
+          answer: 'No. This tool always exports sequentially from page 1 up to Max pages. To extract specific non-contiguous pages or ranges such as 5–8, use Convert PDF to JPG or Convert PDF to PNG instead.',
         },
         {
-          question: 'What does the Scale number change?',
-          answer: 'Scale multiplies the render size from 0.5 to 3, starting at 1.5. Larger values sharpen small text but grow each file; every page stays within a 2,600 px side and 16 megapixels.',
+          question: 'How does Scale affect WebP pixel dimensions?',
+          answer: 'A 595 × 842 pt A4 page renders at 892 × 1,263 px at the default 1.5× scale, or 1,785 × 2,526 px at 3× scale. Any side above 2,600 px or 16 megapixels is capped automatically.',
         },
         {
-          question: 'Why did the export point me at PNG?',
-          answer: 'Some browsers cannot encode WebP from a canvas. When that happens the run fails with a message pointing at PDF to PNG, which every modern browser supports.',
+          question: 'What happens if my browser cannot encode WebP?',
+          answer: 'Canvas WebP encoding depends on browser support; if WebP export fails, use Convert PDF to PNG or Convert PDF to JPG for universal canvas rendering.',
         },
       ],
-      relatedSlugs: ['pdf-to-png', 'pdf-to-jpg', 'compress-pdf'],
+      relatedSlugs: ['pdf-to-png', 'pdf-to-jpg', 'pdf-screenshot'],
     },
   },
 };

@@ -4,54 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'CSV Split Column — Divide One Column',
-      description: 'Split one CSV column into two to six new fields named header_1, header_2, and more. Set Column name and Parts, then copy the expanded output.',
+      title: 'CSV Split Column — Split Text into 2–6 Parts',
+      description: 'Split a CSV column into 2 to 6 numbered columns on whitespace and equal character width, preview the table, and copy the comma-separated output.',
     },
     marketing: {
-      subtitle: 'Divide a chosen CSV column into numbered fields like full_name_1 and full_name_2, keeping every other column untouched.',
-      howToHeading: 'Split one CSV column into several',
+      subtitle: 'Split one CSV column into 2 to 6 numbered columns by whitespace and chunk width, then copy the updated CSV.',
+      howToHeading: 'Split a CSV column into numbered parts',
       howToSteps: [
-        'Paste rows with a header row into Input text.',
-        'Select CSV Split Column, then set Column name and Parts.',
-        'Read the status line, then select Copy output.',
+        'Paste CSV or delimited rows with a header into Input text.',
+        'Select CSV Split Column, then enter the exact Column name and set Parts from 2 to 6.',
+        'Verify the numbered column headers in the preview and select Copy output.',
       ],
       features: [
         {
           icon: 'scissors',
-          title: 'Chunked splits named header_1 on',
-          body: 'Divides each cell into non-space chunks of even width and writes them to new columns named after the source field.',
+          title: 'Whitespace and width splitting',
+          body: 'Breaks each cell on whitespace into chunks up to ceil(length / parts) characters without needing a delimiter option.',
         },
         {
-          icon: 'sliders',
-          title: 'Parts clamped between two and six',
-          body: 'Parts accepts 2 through 6 and rounds decimals, so 2.6 becomes 3; an empty or unknown Column name splits the first column.',
+          icon: 'layers',
+          title: '2 to 6 numbered output columns',
+          body: 'Replaces the target header in place with col_1 through col_N, padding short rows with blanks and dropping overflow chunks.',
         },
         {
           icon: 'info',
-          title: 'Short cells padded, extras dropped',
-          body: 'Cells with fewer chunks than Parts gain empty cells, while extra chunks are dropped, so check long values before importing.',
+          title: 'Safe first-column fallback',
+          body: 'Splits the first column automatically when Column name is blank or unmatched, and names the chosen column in the summary.',
         },
       ],
       faqsHeading: 'CSV Split Column questions',
       faqs: [
         {
-          question: 'Why did New York City become New and York with Parts 2?',
-          answer: 'Splitting takes chunks of non-whitespace of even width and keeps only the first Parts chunks. Three words with Parts 2 keep the first two chunks and drop City.',
+          question: 'How does CSV Split Column decide where to split a value?',
+          answer: 'There is no custom delimiter setting. Each cell splits on whitespace into non-whitespace chunks no longer than ceil(cell length / Parts), so Alice Smith splits cleanly into Alice and Smith across two columns.',
         },
         {
-          question: 'What happens to a single word like Madonna?',
-          answer: 'It is chopped mid-word at an even width, so Madonna with Parts 2 becomes Mado and nna. This tool suits space-separated values, not substring extraction.',
+          question: 'What happens to long single words or hyphenated codes like a/b/c?',
+          answer: 'Punctuation such as pipes, hyphens, and slashes is not treated as a separator, so strings without spaces split mid-token at equal character widths—for example ABCDEFGHIJ in 2 parts becomes ABCDE and FGHIJ.',
         },
         {
-          question: 'Do punctuation or commas split the cell?',
-          answer: 'No. Pipes, hyphens, and slashes stay attached to their chunk, and a quoted comma moves with its piece, which is then quoted on output.',
+          question: 'What if a cell has more or fewer words than Parts?',
+          answer: 'Extra chunks beyond Parts are dropped (New York City with Parts set to 2 keeps New and York). Cells with fewer chunks pad remaining columns with empty strings.',
         },
         {
-          question: 'What if my Column name does not match?',
-          answer: 'A blank, unknown, or case-mismatched name silently falls back to the first column, and the status line names the column actually split.',
+          question: 'What values does Parts accept?',
+          answer: 'Parts rounds to the nearest whole number and clamps between 2 and 6. Leaving Parts blank or entering 1 uses 2, while entering 9 uses 6.',
         },
       ],
-      relatedSlugs: ['csv-merge-columns', 'csv-validator', 'csv-formatter'],
+      relatedSlugs: ['csv-merge-columns', 'csv-formatter', 'csv-sort-filter'],
     },
   },
 };

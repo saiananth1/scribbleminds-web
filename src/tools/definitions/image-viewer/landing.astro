@@ -2,43 +2,46 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose one or more pictures or drop them into the viewer.",
-  "Select a thumbnail or use Prev and Next to switch images.",
-  "Use Zoom +, Zoom −, Rotate 90°, or the flip buttons to inspect the preview.",
-];
-const viewingChoices = [
+const { marketing, slug } = Astro.props;
+
+const viewerChoices = [
   {
-    situation: 'Checking focus and small details',
-    advice: 'Press Zoom + to multiply toward 6×, or click the preview to toggle between zoom 2 and 1. Zoom − divides back down to a 0.2 floor for the full frame.',
+    situation: 'Save a permanent rotation or horizontal flip',
+    advice: 'Rotate 90°, Flip horizontal, and Flip vertical only transform the live preview and never export pixels. Open a dedicated editing tool when you need a downloadable rotated file.',
+    next: { label: 'Export rotated pixels in Rotate Image', href: '/image-tools/rotate-image/' },
   },
   {
-    situation: 'Comparing two similar shots',
-    advice: 'Load both and alternate with Prev and Next, which wrap around at both ends. Each switch resets to a 1× unrotated view, so neither preview keeps the last zoom.',
-    next: { label: 'Compare two images side by side', href: '/image-tools/image-compare/' },
+    situation: 'Read exact pixel dimensions, megapixels, and aspect ratios',
+    advice: 'Image Viewer displays filenames and your position in the set (such as 1 / 2) without a width-and-height table. Use Image Dimensions to inspect pixel measurements across files.',
+    next: { label: 'Check pixel sizes in Image Dimensions', href: '/image-tools/image-dimensions/' },
   },
   {
-    situation: 'The rotation needs to be permanent',
-    advice: 'Viewer controls only rewrite the on-screen transform and are never saved. Mirror or turn the file itself when the result must persist.',
-    next: { label: 'Flip the image file itself', href: '/image-tools/flip-image/' },
+    situation: 'Compare two versions side by side with difference stats',
+    advice: 'Instead of flipping back and forth between two thumbnails, render a side-by-side comparison strip with an average per-channel pixel difference score.',
+    next: { label: 'Compare two shots in Image Compare', href: '/image-tools/image-compare/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="viewer-worked-run">
-    <h2 id="viewer-worked-run" tabindex="-1">Example: zoom twice, rotate, flip, then step on</h2>
-    <p>Loading a wide red picture and a tall blue picture shows the counter “red-wide.png — 1 / 2” with two thumbnails. Two <strong>Zoom +</strong> clicks, one <strong>Rotate 90°</strong>, and one <strong>Flip horizontal</strong> compose into a single preview transform while the files stay untouched.</p>
-    <p>Pressing <strong>Next</strong> shows the blue picture back at a reset 1× view, and <strong>Prev</strong> wraps around at both ends instead of disabling. Arrow keys step the same way when the controls have focus, and a text file selection simply reports a no-images status.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="viewer-navigation-example">
+    <h2 id="viewer-navigation-example" tabindex="-1">Example: Stepping, zooming, and resetting across two shots</h2>
+    <p>Drop two PNGs into <strong>Choose images</strong> and the counter opens on <code>photo-1.png — 1 / 2</code> at <code>rotate(0deg) scale(1, 1)</code>. Clicking <strong>Zoom +</strong> twice multiplies zoom by 1.25× each time to reach <strong>1.5625×</strong> (max 6× in nine clicks; clicking the image itself toggles 2×/1×). Clicking <strong>Rotate 90°</strong> and <strong>Flip horizontal</strong> turns the preview to <code>rotate(90deg) scale(-1.5625, 1.5625)</code>.</p>
+    <p>Selecting <strong>Next →</strong>, clicking a thumbnail, or pressing the Right arrow key advances to <code>2 / 2</code> and immediately resets zoom to 1× and rotation to 0°. Both ends wrap cleanly around the list, and there is no Download button because files are shown via temporary browser object URLs without modifying files on disk.</p>
   </section>
+
   <ToolGuideOptions
-    id="view-or-edit"
-    title="Viewing or saving a change?"
-    intro="The viewer inspects; editing tools persist. Pick the lane that matches the job."
-    options={viewingChoices}
+    id="viewer-follow-up-tools"
+    title="When to move from previewing to measuring or editing"
+    intro="Image Viewer inspects shots without changing files; pick another tool when you need pixel exports or metadata tables."
+    options={viewerChoices}
   />
 </ToolLandingGuide>

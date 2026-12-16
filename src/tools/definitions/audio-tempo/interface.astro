@@ -1,0 +1,192 @@
+---
+---
+<div class="atempo-frame">
+  <slot />
+  <section class="atempo-assist" aria-labelledby="atempo-title">
+    <div class="atempo-head">
+      <h2 id="atempo-title">Preview tempo change</h2>
+      <p>New length is old length &#247; factor. Pitch shifts with tempo &#8212; there is no pitch-preserving stretch here.</p>
+    </div>
+    <div class="atempo-presets" role="group" aria-label="Tempo presets">
+      <button type="button" data-atempo-preset="0.5"><strong>&#215;0.5</strong><span>Half-speed</span></button>
+      <button type="button" data-atempo-preset="0.75"><strong>&#215;0.75</strong><span>Practice</span></button>
+      <button type="button" data-atempo-preset="1"><strong>&#215;1</strong><span>Original</span></button>
+      <button type="button" data-atempo-preset="1.25"><strong>&#215;1.25</strong><span>Default</span></button>
+      <button type="button" data-atempo-preset="1.5"><strong>&#215;1.5</strong><span>Brisk</span></button>
+      <button type="button" data-atempo-preset="2"><strong>&#215;2</strong><span>Double</span></button>
+    </div>
+    <div class="atempo-slider-row">
+      <label for="atempo-range">Tempo factor (syncs with Factor)</label>
+      <div class="atempo-slider-line">
+        <input id="atempo-range" type="range" min="0.1" max="4" step="0.05" value="1.25" data-atempo-slider />
+        <output id="atempo-out" for="atempo-range" data-atempo-output>&#215;1.25</output>
+      </div>
+    </div>
+    <p class="atempo-readout" aria-live="polite" data-atempo-readout>&#215;1.25 &#8594; 80% length &#183; +3.9 semitones</p>
+    <div class="atempo-bars" aria-hidden="true">
+      <div class="atempo-bar-row">
+        <span>Original</span>
+        <div class="atempo-track"><div class="atempo-fill is-orig" data-atempo-orig></div></div>
+      </div>
+      <div class="atempo-bar-row">
+        <span>New</span>
+        <div class="atempo-track"><div class="atempo-fill is-new" data-atempo-new></div></div>
+      </div>
+    </div>
+    <p class="atempo-note" data-atempo-note>No file yet &#8212; pick audio above to see its exact output length. Processing stays in this browser.</p>
+  </section>
+</div>
+<script>
+  import { observeAudioDuration } from '../../audio-duration';
+  (() => {
+    const frame = document.currentScript?.parentElement?.querySelector<HTMLElement>('.atempo-frame') ?? document.querySelector<HTMLElement>('.atempo-frame');
+    if (!frame || frame.dataset.initialized === 'true') return;
+    frame.dataset.initialized = 'true';
+    const form = frame.querySelector('form[data-workbench-tool]');
+    const factor = form?.querySelector<HTMLInputElement>('input[name="factor"]');
+    const slider = frame.querySelector<HTMLInputElement>('[data-atempo-slider]');
+    const output = frame.querySelector<HTMLElement>('[data-atempo-output]');
+    const readout = frame.querySelector<HTMLElement>('[data-atempo-readout]');
+    const note = frame.querySelector<HTMLElement>('[data-atempo-note]');
+    const origBar = frame.querySelector<HTMLElement>('[data-atempo-orig]');
+    const newBar = frame.querySelector<HTMLElement>('[data-atempo-new]');
+    const presetBtns = [...frame.querySelectorAll<HTMLElement>('[data-atempo-preset]')];
+    if (!(factor instanceof HTMLInputElement)) return;
+    let fileSeconds: number | null = null;
+    let fileName = '';
+    const clamp = (v: number) => Math.max(0.1, Math.min(4, v));
+    const fmtSecs = (s: number) => `${s.toFixed(2)}s`;
+    const semitonesFor = (f: number) => 12 * Math.log2(f);
+    const fmtSemi = (st: number) => `${st > 0 ? '+' : st < 0 ? '−' : ''}${Math.abs(st).toFixed(1)} semitones`;
+    const update = () => {
+      const raw = parseFloat(factor.value);
+      const valid = Number.isFinite(raw);
+      const f = valid ? clamp(raw) : 1.25;
+      const clamped = valid && raw !== f;
+      if (slider instanceof HTMLInputElement && document.activeElement !== slider) slider.value = String(f);
+      if (output) output.textContent = `×${valid ? String(Math.round(f * 100) / 100) : factor.value || '?'}`;
+      const pct = 100 / f;
+      const longer = Math.round((1 / f) * 100) / 100;
+      const pctText = f === 1 ? '100% length (unchanged)' : f > 1 ? `${Math.round(pct)}% length (${Math.round(100 - pct)}% shorter)` : `${Math.round(pct)}% length (${longer}× longer)`;
+      const st = semitonesFor(f);
+      const dir = f === 1 ? 'pitch unchanged' : f > 1 ? 'faster + higher' : 'slower + lower';
+      if (readout) {
+        const base = `×${Math.round(f * 100) / 100} → ${pctText} · ${fmtSemi(st).replace('-', '−')} · ${dir}`;
+        readout.textContent = clamped ? `${base} · clamped to ×${f} (processor range 0.1–4)` : base;
+      }
+      presetBtns.forEach((b) => {
+        const pv = parseFloat(b.getAttribute('data-atempo-preset') ?? '');
+        b.setAttribute('aria-pressed', valid && Math.abs(pv - f) < 0.001 ? 'true' : 'false');
+      });
+      if (origBar instanceof HTMLElement && newBar instanceof HTMLElement) {
+        const origW = f >= 1 ? 100 : Math.max(8, f * 100);
+        const newW = f >= 1 ? Math.max(8, 100 / f) : 100;
+        origBar.style.width = `${origW}%`;
+        newBar.style.width = `${newW}%`;
+      }
+      if (note) {
+        if (fileSeconds !== null && Number.isFinite(fileSeconds)) {
+          const out = fileSeconds / f;
+          note.textContent = `${fileName ? `${fileName}: ` : ''}input ${fmtSecs(fileSeconds)} → output ${fmtSecs(out)} at ×${Math.round(f * 100) / 100}. Output saves as 16-bit WAV.`;
+        } else {
+          note.textContent = 'No file yet — pick audio above to see its exact output length. Processing stays in this browser.';
+        }
+      }
+    };
+    const setFactor = (v: number) => {
+      factor.value = String(v);
+      factor.dispatchEvent(new Event('input', { bubbles: true }));
+      factor.dispatchEvent(new Event('change', { bubbles: true }));
+      update();
+    };
+    presetBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        const pv = parseFloat(b.getAttribute('data-atempo-preset') ?? '');
+        if (Number.isFinite(pv)) setFactor(pv);
+      });
+    });
+    slider?.addEventListener('input', () => {
+      if (slider instanceof HTMLInputElement) setFactor(Number(slider.value));
+    });
+    factor.addEventListener('input', update);
+    factor.addEventListener('change', update);
+    if (form) observeAudioDuration(form, (seconds, name) => {
+      fileSeconds = seconds;
+      fileName = name;
+      update();
+    });
+    update();
+  })();
+</script>
+<style>
+  .atempo-frame { display: grid; gap: 0; min-inline-size: 0; }
+  .atempo-frame :global(.wb-shell) { min-inline-size: 0; }
+  .atempo-assist {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    margin-block-start: 16px;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    border-radius: 12px;
+  }
+  .atempo-head { display: grid; gap: 6px; min-inline-size: 0; }
+  .atempo-head h2 { margin: 0; font-size: 1.0625rem; letter-spacing: -0.01em; color: var(--deep-blue); }
+  .atempo-head p { margin: 0; font-size: 0.875rem; color: var(--muted); line-height: 1.5; }
+  .atempo-presets { display: flex; flex-wrap: wrap; gap: 8px; min-inline-size: 0; }
+  .atempo-frame :global(.atempo-presets button) {
+    display: grid;
+    gap: 2px;
+    min-block-size: 48px;
+    min-inline-size: 0;
+    flex: 1 1 88px;
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    text-align: center;
+  }
+  .atempo-frame :global(.atempo-presets button strong) { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .atempo-frame :global(.atempo-presets button span) { font-size: 0.75rem; color: var(--muted); }
+  .atempo-frame :global(.atempo-presets button:hover) { border-color: var(--primary); }
+  .atempo-frame :global(.atempo-presets button:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .atempo-frame :global(.atempo-presets button[aria-pressed="true"]) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+    color: var(--ink);
+  }
+  .atempo-slider-row { display: grid; gap: 8px; min-inline-size: 0; }
+  .atempo-slider-row label { font-size: 0.875rem; font-weight: 600; color: var(--deep-blue); }
+  .atempo-slider-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-inline-size: 0; }
+  .atempo-frame :global(input[data-atempo-slider]) { inline-size: 100%; min-inline-size: 0; accent-color: var(--primary); min-block-size: 32px; }
+  .atempo-frame :global(output[data-atempo-output]) {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--canvas-soft);
+    white-space: nowrap;
+  }
+  .atempo-readout { margin: 0; font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .atempo-bars { display: grid; gap: 8px; min-inline-size: 0; }
+  .atempo-bar-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: center; min-inline-size: 0; }
+  .atempo-bar-row span { font-size: 0.75rem; color: var(--muted); }
+  .atempo-track { min-inline-size: 0; block-size: 12px; border-radius: 999px; background: var(--canvas-soft); border: 1px solid var(--line); overflow: hidden; }
+  .atempo-fill { block-size: 100%; width: 100%; border-radius: 999px; }
+  .atempo-fill.is-orig { background: var(--line-strong); }
+  .atempo-fill.is-new { background: var(--primary); }
+  .atempo-note { margin: 0; font-size: 0.8125rem; color: var(--muted); line-height: 1.5; }
+  @media (prefers-reduced-motion: reduce) {
+    .atempo-fill { transition: none; }
+  }
+  @media (max-width: 479px) {
+    .atempo-bar-row { grid-template-columns: 58px minmax(0, 1fr); }
+  }
+</style>

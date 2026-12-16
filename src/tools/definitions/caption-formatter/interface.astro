@@ -1,0 +1,306 @@
+---
+/*
+Live gap map for Caption Formatter.
+Decision: the formatter's output is invisible by design (blank lines become
+U+2800 BRAILLE PATTERN BLANK), so the stock workbench looks unchanged after a
+run. This panel reads the same Draft caption box and shows which lines become
+spacers, how many paragraphs survive, and where edge trimming applies. It never
+duplicates the Format Caption action and only reads the real textarea.
+*/
+---
+<div class="cf-live">
+  <slot />
+  <section class="cf-panel" aria-labelledby="cf-title" data-cf-panel>
+    <div class="cf-head">
+      <h2 id="cf-title">Gap preview</h2>
+      <p class="cf-summary" data-cf-summary aria-live="polite">Type in Draft caption above to see which blank lines become spacers.</p>
+    </div>
+    <dl class="cf-stats">
+      <div class="cf-stat">
+        <dt>Paragraphs</dt>
+        <dd data-cf-paras>Waiting for input.</dd>
+      </div>
+      <div class="cf-stat">
+        <dt>Gap lines become spacers</dt>
+        <dd data-cf-gaps>Waiting for input.</dd>
+      </div>
+      <div class="cf-stat">
+        <dt>Spacer characters</dt>
+        <dd data-cf-spacers>Waiting for input.</dd>
+      </div>
+      <div class="cf-stat">
+        <dt>Output length</dt>
+        <dd data-cf-length>Waiting for input.</dd>
+      </div>
+    </dl>
+    <div class="cf-map-wrap">
+      <p class="cf-map-label">Line map</p>
+      <ol class="cf-map" data-cf-map></ol>
+    </div>
+    <p class="cf-warn" data-cf-warn hidden></p>
+    <p class="cf-foot">Each blank line becomes one U+2800 spacer so Instagram and LinkedIn keep the gap. Every line is trimmed first, so spaces-only lines count as blank and edge spaces disappear before formatting.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-cf-panel]');
+    if (root === null) return;
+    const scope = root.closest('.cf-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch (err) {
+      void err;
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'caption-formatter') return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    if (input === null) return;
+    const summary = root.querySelector<HTMLElement>('[data-cf-summary]');
+    const parasEl = root.querySelector<HTMLElement>('[data-cf-paras]');
+    const gapsEl = root.querySelector<HTMLElement>('[data-cf-gaps]');
+    const spacersEl = root.querySelector<HTMLElement>('[data-cf-spacers]');
+    const lengthEl = root.querySelector<HTMLElement>('[data-cf-length]');
+    const map = root.querySelector<HTMLOListElement>('[data-cf-map]');
+    const warn = root.querySelector<HTMLElement>('[data-cf-warn]');
+    if (summary === null || parasEl === null || gapsEl === null || spacersEl === null || lengthEl === null || map === null || warn === null) return;
+
+    const SPACER = '\u2800';
+    const MAX_LINES = 80;
+    const PREVIEW_CHARS = 120;
+
+    const plural = (n: number, one: string, many: string): string => {
+      return n + ' ' + (n === 1 ? one : many);
+    };
+
+    const truncatePoints = (value: string, max: number): string => {
+      const points = Array.from(value);
+      return points.length > max ? points.slice(0, max).join('') + '…' : value;
+    };
+
+
+    const render = (): void => {
+      const raw: string = input.value;
+      if (raw === '') {
+        summary.textContent = 'Empty input still returns a single spacer: one U+2800 with no text.';
+        parasEl.textContent = '0 paragraphs';
+        gapsEl.textContent = '0 gap lines';
+        spacersEl.textContent = '1 spacer (U+2800)';
+        lengthEl.textContent = '1 code point · 1 UTF-16 unit';
+        map.replaceChildren();
+        const li = document.createElement('li');
+        li.className = 'cf-line';
+        li.setAttribute('data-kind', 'spacer');
+        li.textContent = 'Empty draft becomes one spacer line (U+2800).';
+        map.appendChild(li);
+        warn.hidden = false;
+        warn.textContent = 'Nothing to format yet. Add text with a blank line between paragraphs to see spacers appear.';
+        return;
+      }
+      const normalized: string = raw.replace(/\r\n/g, '\n');
+      const rawLines: string[] = normalized.split('\n');
+      const trimmed: string[] = rawLines.map((line: string): string => line.trim());
+      const spacerCount: number = trimmed.filter((line: string): boolean => line === '').length;
+      let blocks = 0;
+      let inBlock = false;
+      for (const line of trimmed) {
+        if (line !== '') {
+          if (!inBlock) {
+            blocks += 1;
+            inBlock = true;
+          }
+        } else {
+          inBlock = false;
+        }
+      }
+      const formatted: string = trimmed.map((line: string): string => (line === '' ? SPACER : line)).join('\n');
+      const points: number = Array.from(formatted).length;
+      const units: number = formatted.length;
+      summary.textContent = plural(blocks, 'paragraph', 'paragraphs') + ' kept with ' + plural(spacerCount, 'gap line', 'gap lines') + ' becoming ' + plural(spacerCount, 'spacer', 'spacers') + '.';
+      parasEl.textContent = plural(blocks, 'paragraph', 'paragraphs');
+      gapsEl.textContent = spacerCount === 0 ? '0 gap lines' : plural(spacerCount, 'blank line becomes a spacer', 'blank lines become spacers');
+      spacersEl.textContent = spacerCount === 0 ? '0 spacers' : plural(spacerCount, 'spacer (U+2800)', 'spacers (U+2800)');
+      lengthEl.textContent = plural(points, 'code point', 'code points') + ' · ' + plural(units, 'UTF-16 unit', 'UTF-16 units');
+
+      map.replaceChildren();
+      const shown: string[] = rawLines.slice(0, MAX_LINES);
+      shown.forEach((rawLine: string, index: number): void => {
+        const clean: string = trimmed[index] ?? '';
+        const li = document.createElement('li');
+        li.className = 'cf-line';
+        if (clean === '') {
+          li.setAttribute('data-kind', 'spacer');
+          const onlySpaces: boolean = rawLine.length > 0;
+          li.textContent = 'Line ' + (index + 1) + ': blank' + (onlySpaces ? ' (spaces or tabs)' : '') + ' becomes spacer U+2800';
+        } else {
+          li.setAttribute('data-kind', 'text');
+          const edgeTrimmed: boolean = rawLine !== clean;
+          li.textContent = 'Line ' + (index + 1) + ': ' + truncatePoints(clean, PREVIEW_CHARS) + (edgeTrimmed ? ' (edge spaces trimmed)' : '');
+        }
+        map.appendChild(li);
+      });
+      if (rawLines.length > MAX_LINES) {
+        const more = document.createElement('li');
+        more.className = 'cf-line';
+        more.setAttribute('data-kind', 'more');
+        more.textContent = '+' + (rawLines.length - MAX_LINES) + ' more lines (run Format Caption for the full result).';
+        map.appendChild(more);
+      }
+
+      const notes: string[] = [];
+      if (spacerCount === 0) {
+        notes.push('No blank lines, so the output is the trimmed input with no spacers. Add an empty row where a gap should hold.');
+      } else {
+        if (trimmed.length > 0 && trimmed[0] === '') notes.push('Leading blank lines become spacers too.');
+        if (trimmed.length > 0 && trimmed[trimmed.length - 1] === '') notes.push('Trailing blank lines become spacers too.');
+        const spacesOnly: boolean = rawLines.some((line: string, i: number): boolean => line.length > 0 && trimmed[i] === '');
+        if (spacesOnly) notes.push('Spaces-only or tab-only lines count as blank.');
+        const edgeTrim: boolean = rawLines.some((line: string, i: number): boolean => trimmed[i] !== '' && line !== trimmed[i]);
+        if (edgeTrim) notes.push('Edge spaces are removed from every kept line.');
+      }
+      if (notes.length > 0) {
+        warn.hidden = false;
+        warn.textContent = notes.join(' ');
+      } else {
+        warn.hidden = true;
+        warn.textContent = '';
+      }
+    };
+
+    let timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 80);
+    };
+
+    input.addEventListener('input', schedule);
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', function (): void { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .cf-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .cf-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .cf-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .cf-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .cf-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cf-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .cf-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .cf-stat {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .cf-stat dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cf-stat dd {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .cf-map-wrap {
+    margin-block-start: 12px;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .cf-map-label {
+    margin: 0;
+    padding: 6px 12px;
+    background: var(--canvas-softer);
+    border-block-end: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cf-map {
+    margin: 0;
+    padding: 8px 12px 8px 32px;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-block-size: 14rem;
+    overflow-y: auto;
+    min-inline-size: 0;
+  }
+  .cf-live :global(.cf-line) {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .cf-live :global(.cf-line[data-kind='spacer']) {
+    color: var(--primary-pressed);
+    font-weight: 600;
+  }
+  .cf-warn {
+    margin: 8px 0 0;
+    padding: 8px 12px;
+    background: var(--hover);
+    border-inline-start: 3px solid var(--primary);
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+  .cf-foot {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  @media (max-width: 479px) {
+    .cf-panel {
+      padding: 16px 14px;
+    }
+  }
+</style>

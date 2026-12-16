@@ -4,50 +4,45 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Simple Bill Generator — Totals With Tax',
-      description: 'Turn Name | Qty | Unit Price lines into a bill with subtotal, configurable tax percentage, grand total, and a text download.',
+      title: 'Simple Bill Generator — Line Items, Tax & TXT',
+      description: 'Total pipe-separated item quantities and unit prices with customizable percentage tax into a plain-text bill ready to copy or save as bill.txt.',
     },
     marketing: {
-      subtitle: 'Write one line per item with quantity and price, apply a tax rate, and read the subtotal, tax, and total immediately.',
-      howToHeading: 'Build an itemized bill',
+      subtitle: 'Enter item names, quantities, and unit prices separated by pipes to calculate subtotal, tax, and total in dollars.',
+      howToHeading: 'Calculate and export a simple bill',
       howToSteps: [
-        'Add each product in Line items as Name | Qty | Unit Price, such as Tissue box | 2 | 4.50.',
-        'Set the percentage in Tax rate (%), which starts at 8.',
-        'Select Simple Bill Generator to review Subtotal, Tax, and TOTAL, then download bill.txt.',
+        'Type each charge as Item | Qty | Price in Line items, one entry per line.',
+        'Select Simple Bill Generator, then adjust Tax rate (%) in the workspace if needed.',
+        'Review Subtotal, Tax, and TOTAL, then select Copy output or Download for bill.txt.',
       ],
       features: [
         {
           icon: 'sliders',
-          title: 'Tax applied after subtotal',
-          body: 'Sums quantity × price across lines first, then applies Tax rate (%), so 2 × 4.50 at 8% totals USD 9.72.',
-        },
-        {
-          icon: 'check',
-          title: 'Forgiving line parsing',
-          body: 'A missing name becomes Item, a missing quantity counts as 1, a missing price counts as 0, and negatives clamp to zero.',
+          title: 'Automatic quantity defaults',
+          body: 'Uses a quantity of 1 whenever the middle column is blank or zero, so single-unit items only need a price.',
         },
         {
           icon: 'file-text',
-          title: 'One-file bill record',
-          body: 'Produces a BILL text block with padded rows plus Subtotal, Tax with one-decimal rate, and TOTAL for filing.',
+          title: 'Instant subtotal and tax breakdown',
+          body: 'Computes Subtotal, formatted tax percentage, and TOTAL in dollars without extra business or header fields.',
         },
       ],
       faqsHeading: 'Simple Bill Generator questions',
       faqs: [
         {
-          question: 'How is the tax line calculated?',
-          answer: 'Tax equals the subtotal multiplied by Tax rate (%) divided by 100, with the rate shown to one decimal. At the default 8%, a USD 9.00 subtotal adds USD 0.72 of tax.',
+          question: 'What happens if I omit quantity or enter 0 in the middle column?',
+          answer: 'A missing, blank, or zero quantity defaults to 1, so Ceramic mug | 0 | 14.50 bills as x1 at $14.50. Delete the line completely if an item should not appear on the bill.',
         },
         {
-          question: 'What happens with an empty bill?',
-          answer: 'Blank lines are skipped, but unlike the receipt tool an empty run still writes a BILL with USD 0.00 totals. Add at least one priced line before downloading.',
+          question: 'Can I add business and customer names, switch currency, or print a PDF?',
+          answer: 'Simple Bill Generator formats dollar ($) amounts only without party names or a print button. Switch to Receipt Generator or Invoice Generator when you need From/To headers, currency codes, or Print / Save as PDF.',
         },
         {
-          question: 'How do I document hourly work instead?',
-          answer: 'This bill has no rate-per-hour math. List timesheet rows as Task | hours with a single hourly rate in the invoice-hours tool instead.',
+          question: 'Why does clearing Tax rate (%) show 0.0% instead of 8.0%?',
+          answer: 'The field initializes at 8, but clearing the number box passes an empty value that evaluates to 0%. Enter 0 intentionally for tax-exempt bills or type your exact tax percentage.',
         },
       ],
-      relatedSlugs: ['receipt-generator', 'invoice-hours', 'invoice-generator'],
+      relatedSlugs: ['receipt-generator', 'invoice-generator', 'vat-calculator'],
     },
   },
 };

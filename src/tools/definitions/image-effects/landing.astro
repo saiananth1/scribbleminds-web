@@ -2,48 +2,99 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose one image to open the Effect menu with duotone selected.",
-  "Pick an Effect and tune its control: Color and Second color, Levels, Threshold, Amount, Degrees, or Strength.",
-  "Run Image Effects and download the PNG named after your file and effect.",
+const { marketing, slug } = Astro.props;
+
+const effectEngines = [
+  {
+    title: 'Pixel math (8 effects)',
+    detail: 'Duotone, posterize, threshold, emboss, grain, solarize, invert, and grayscale compute exact pixel values and keep alpha.',
+  },
+  {
+    title: 'Radial vignette',
+    detail: 'Vignette draws a transparent-to-black gradient from 35% of the shorter edge out to 75% of the longer edge.',
+  },
+  {
+    title: 'Canvas filters (2 effects)',
+    detail: 'Blur (1–30 px) and hue rotation use browser Canvas ctx.filter support and enforce the 40-megapixel canvas cap.',
+  },
 ];
+
 const effectChoices = [
   {
-    situation: 'Two-tone brand graphic',
-    advice: 'Choose duotone and set Color plus Second color; highlights take Color #2251ff while shadows take Second color #f8fafc. White becomes vivid blue and black becomes near-white.',
-    next: { label: 'Tune tones in the photo editor', href: '/image-tools/photo-editor/' },
+    situation: 'Want film presets like Noir, Warm, or Matte',
+    advice: 'Use Image Filters when you want quick color-grading presets instead of raw threshold, posterize, or emboss operations.',
+    next: { label: 'Try film presets in Image Filters', href: '/image-tools/image-filters/' },
   },
   {
-    situation: 'Fewer colors or pure black and white',
-    advice: 'Choose posterize and lower Levels from 4 toward 2 for bolder bands, or choose threshold at 128 for a stark split. Mid-grey 128 lands dark because its luminance computes as 127.999.',
+    situation: 'Need brightness, contrast, saturation, or captions',
+    advice: 'Edit exposure and saturation or place an outlined text caption directly onto an image.',
+    next: { label: 'Tune tone and captions in Edit photo', href: '/image-tools/photo-editor/' },
   },
   {
-    situation: 'Mood, motion, or texture overlays',
-    advice: 'Choose vignette with Strength 55 for darkened corners, blur with Amount 18 for softness, or grain for random texture. Blur and hue rely on canvas filters that some WebKit builds ignore.',
-    next: { label: 'Try single-purpose film looks', href: '/image-tools/image-filters/' },
+    situation: 'Want two-color duotones or dot-screen halftones',
+    advice: 'Switch to dedicated generators when you want focused duotone controls or comic halftone dot screens.',
+    next: { label: 'Create dot screens in Halftone Generator', href: '/image-tools/halftone-generator/' },
   },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+<ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="effect-steps">
-    <h2 id="effect-steps" tabindex="-1">Effect steps: duotone on a seven-swatch strip</h2>
-    <p>Open the 420 × 60 strip of seven 60 px swatches with <strong>Effect</strong> on duotone and run. The download is <strong>swatches-duotone.png</strong> at 420 × 60: white turns [34, 81, 255] from Color while black turns [248, 250, 252] from Second color.</p>
-    <ol class="ie-steps">
-      <li>Posterize at Levels 4, then Levels 2, to compare band counts in the same filename.</li>
-      <li>Threshold at 128 for pure black and white, watching grey 128 fall dark.</li>
-      <li>Blur at Amount 18 or hue at Degrees 120 for engine-filtered looks.</li>
-    </ol>
-    <p>Vignette darkens edges according to Strength 55, and grain varies every run because it draws fresh random noise per pixel.</p>
+    <h2 id="effect-steps" tabindex="-1">How the 11 effects map pixels and controls</h2>
+    <p>On a mid-tone color <code>rgb(200, 120, 60)</code>, <strong>posterize</strong> at default <strong>Levels = 4</strong> snaps channels to <code>[170, 85, 85]</code>, <strong>grayscale</strong> yields <code>[137, 137, 137]</code>, and <strong>duotone</strong> maps shadows to <strong>Second color</strong> (<code>#f8fafc</code>) and highlights to <strong>Color</strong> (<code>#2251ff</code>). Each control applies only to its matching effect.</p>
+    <ul class="ie-steps">
+      {effectEngines.map((item) => (
+        <li>
+          <h3>{item.title}</h3>
+          <p>{item.detail}</p>
+        </li>
+      ))}
+    </ul>
+    <p>Note that <strong>solarize</strong> always inverts channels at 128 rather than reading <strong>Threshold</strong>, and WebKit builds that skip Canvas <code>ctx.filter</code> return <strong>blur</strong> and <strong>hue</strong> unchanged. Images above 40 megapixels stop before rendering.</p>
   </section>
+
   <ToolGuideOptions
-    id="effect-control-match"
-    title="Which effect fits the picture?"
-    intro="Each mode reads different controls, so match the effect to the look before tuning."
+    id="effects-next-tools"
+    title="Switch to dedicated color, filter, or tone tools"
+    intro="Pick a focused tool when you want film presets, exposure tuning, or dot-screen patterns."
     options={effectChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .ie-steps {
+    display: grid;
+    gap: 12px;
+    margin: 18px 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ie-steps li {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-block-start: 3px solid var(--deep-blue);
+    background: var(--canvas-softer);
+  }
+  .ie-steps h3 {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--deep-blue);
+  }
+  .ie-steps p {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+  @media (min-width: 768px) {
+    .ie-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

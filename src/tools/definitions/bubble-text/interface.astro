@@ -1,0 +1,236 @@
+<div class="bub" data-bub>
+  
+  <slot />
+<section class="tool-interface-prehero bub-helper" aria-labelledby="bub-title">
+    <h2 class="bub-title" id="bub-title">What circles before you run it</h2>
+    <p class="bub-cover">A–Z become Ⓐ–Ⓩ, a–z become ⓐ–ⓩ, and 0–9 become ①–⑩ — one step up, so 0 shows as ① and 9 as ⑩. Spaces, punctuation, accented letters and emoji stay exactly as typed.</p>
+    <dl class="bub-facts">
+      <div class="bub-fact">
+        <dt>Letters</dt>
+        <dd data-bub-letters>Empty</dd>
+      </div>
+      <div class="bub-fact">
+        <dt>Digits</dt>
+        <dd data-bub-digits>—</dd>
+      </div>
+      <div class="bub-fact">
+        <dt>Left as-is</dt>
+        <dd data-bub-kept>—</dd>
+      </div>
+    </dl>
+    <p class="bub-key">Key: A → Ⓐ &nbsp;·&nbsp; a → ⓐ &nbsp;·&nbsp; 0 → ①</p>
+    <p class="bub-live" data-bub-hint aria-live="polite">Type text above, then run Bubble Text. The preview below uses the same circled mapping.</p>
+  </section>
+<section class="bub-preview" aria-labelledby="bub-preview-title" data-bub-preview hidden>
+    <h2 class="bub-preview-title" id="bub-preview-title">Live circled preview</h2>
+    <p class="bub-preview-val" data-bub-preview-val></p>
+    <p class="bub-more" data-bub-more hidden></p>
+  </section>
+</div>
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-bub]')) {
+    const form = root.querySelector('form[data-workbench-tool]');
+    if (!(form instanceof HTMLFormElement)) continue;
+    let slug = '';
+    try {
+      const config = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: unknown };
+      if (typeof config.slug === 'string') slug = config.slug;
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'bubble-text') continue;
+    const field = form.querySelector('textarea[name="input"]');
+    const lettersFact = root.querySelector('[data-bub-letters]');
+    const digitsFact = root.querySelector('[data-bub-digits]');
+    const keptFact = root.querySelector('[data-bub-kept]');
+    const hint = root.querySelector('[data-bub-hint]');
+    const preview = root.querySelector('[data-bub-preview]');
+    const previewVal = root.querySelector('[data-bub-preview-val]');
+    const more = root.querySelector('[data-bub-more]');
+    if (
+      !(field instanceof HTMLTextAreaElement) ||
+      !(lettersFact instanceof HTMLElement) ||
+      !(digitsFact instanceof HTMLElement) ||
+      !(keptFact instanceof HTMLElement) ||
+      !(hint instanceof HTMLElement) ||
+      !(preview instanceof HTMLElement) ||
+      !(previewVal instanceof HTMLElement) ||
+      !(more instanceof HTMLElement)
+    ) continue;
+    const PREVIEW_LIMIT = 160;
+    const plural = (n: number, one: string, many: string): string =>
+      `${n.toLocaleString()} ${n === 1 ? one : many}`;
+    const bubbleChar = (c: string): string => {
+      const code: number = c.charCodeAt(0);
+      if (code >= 65 && code <= 90) return String.fromCodePoint(0x24b6 + code - 65);
+      if (code >= 97 && code <= 122) return String.fromCodePoint(0x24d0 + code - 97);
+      if (code >= 48 && code <= 57) return String.fromCodePoint(0x2460 + code - 48);
+      if (c === ' ') return ' ';
+      return c;
+    };
+    const refresh = (): void => {
+      const raw: string = field.value;
+      const points: string[] = Array.from(raw);
+      let letters = 0;
+      let digits = 0;
+      let wide = 0;
+      for (const ch of points) {
+        const code: number = ch.charCodeAt(0);
+        if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) letters += 1;
+        else if (code >= 48 && code <= 57) digits += 1;
+        else if (code > 127) wide += 1;
+      }
+      const kept: number = points.length - letters - digits;
+      if (points.length === 0) {
+        lettersFact.textContent = 'Empty';
+        digitsFact.textContent = '—';
+        keptFact.textContent = '—';
+        hint.textContent = 'Type text above, then run Bubble Text. The preview below uses the same circled mapping.';
+      } else {
+        lettersFact.textContent = letters === 0 ? 'None — nothing circles yet' : `${plural(letters, 'letter', 'letters')} will circle`;
+        digitsFact.textContent = digits === 0 ? 'None typed' : `${plural(digits, 'digit', 'digits')} read one step up`;
+        keptFact.textContent = kept === 0 ? 'None — all converted' : `${plural(kept, 'character', 'characters')} stay as typed`;
+        if (digits > 0 && kept > 0) {
+          hint.textContent = `Digits read one step up here (0 shows as ①, 9 as ⑩) and ${plural(kept, 'character stays', 'characters stay')} exactly as typed — check both before copying.`;
+        } else if (digits > 0) {
+          hint.textContent = 'Digits read one step up here: 0 shows as ① through 9 as ⑩. Check numbers before copying.';
+        } else if (wide > 0) {
+          hint.textContent = 'Accented letters, symbols and emoji stay exactly as typed — only A–Z, a–z and 0–9 change.';
+        } else if (letters > 0) {
+          hint.textContent = 'Every letter circles. Keep it short for bios and headings — screen readers may read each circled letter separately.';
+        } else {
+          hint.textContent = 'Only spaces and punctuation so far — nothing here circles. Only A–Z, a–z and 0–9 change.';
+        }
+      }
+      if (points.length === 0) {
+        preview.hidden = true;
+        previewVal.textContent = '';
+        more.hidden = true;
+      } else {
+        preview.hidden = false;
+        previewVal.textContent = points.slice(0, PREVIEW_LIMIT).map(bubbleChar).join('');
+        if (points.length > PREVIEW_LIMIT) {
+          more.hidden = false;
+          more.textContent = `+${(points.length - PREVIEW_LIMIT).toLocaleString()} more characters not shown. Run Bubble Text for the full result.`;
+        } else {
+          more.hidden = true;
+        }
+      }
+    };
+    field.addEventListener('input', refresh);
+    const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+    if (clearBtn) clearBtn.addEventListener('click', () => { window.setTimeout(refresh, 0); });
+    form.addEventListener('reset', () => { window.setTimeout(refresh, 0); });
+    refresh();
+  }
+</script>
+<style>
+  .bub {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .bub-helper {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: clamp(14px, 2vw, 20px);
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    border-block-start: 2px solid var(--primary);
+  }
+  .bub-title,
+  .bub-preview-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .bub-cover {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bub-facts {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  @media (min-width: 45rem) {
+    .bub-facts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .bub-fact {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 8px 10px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .bub-fact dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bub-fact dd {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .bub-key {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .bub-live {
+    margin: 0;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .bub-preview {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: clamp(14px, 2vw, 20px);
+    background: var(--canvas);
+    border: 1px solid var(--line);
+  }
+  .bub-preview[hidden],
+  .bub-more[hidden] {
+    display: none !important;
+  }
+  .bub-preview-val {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .bub-more {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

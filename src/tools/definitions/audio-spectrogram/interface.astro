@@ -1,0 +1,105 @@
+<div class="spec-frame">
+  
+  <slot />
+<p class="tool-interface-prehero spec-orientation" role="note">
+    <span><strong>Time</strong> runs left &rarr; right.</span>
+    <span><strong>Pitch</strong> rises bottom &rarr; top (log&nbsp;scale).</span>
+    <span><strong>Brightness</strong> is loudness.</span>
+    <span>First channel &middot; first 60&thinsp;s only &middot; stays on this device.</span>
+  </p>
+</div>
+<style>
+  /* Keep the shared workspace layout untouched: no extra box, just a note. */
+  .spec-frame {
+    display: contents;
+  }
+  .spec-orientation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    background: var(--canvas-soft);
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--primary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .spec-orientation strong {
+    color: var(--ink);
+    font-weight: 650;
+  }
+  /* Compact the note once the workspace panels take over. */
+  .spec-frame:has([data-wb-stage='workspace']) .spec-orientation {
+    margin-block-end: 8px;
+    font-size: 0.8125rem;
+  }
+  /* Spectrograms ship as W x 128 data PNGs: short clips are tall/narrow,
+     long clips are wide/short. Fix the display height so bands stay readable
+     without a giant stripe; the download keeps native pixels. */
+  .spec-frame :global([data-wb-output] .wb-img-preview) {
+    inline-size: 100%;
+    block-size: clamp(220px, 34vw, 340px);
+    object-fit: fill;
+    image-rendering: pixelated;
+    background: #04121f;
+  }
+  .spec-frame :global([data-spec-caption]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 479px) {
+    .spec-orientation {
+      gap: 2px 10px;
+    }
+  }
+</style>
+<script>
+  // Caption the rendered spectrogram without touching its bytes.
+  (() => {
+    const frame = document.querySelector('.spec-frame');
+    if (!frame) return;
+    const output = frame.querySelector<HTMLElement>('[data-wb-output]');
+    if (!output) return;
+    const describe = () => {
+      const img = output.querySelector<HTMLImageElement>('img.wb-img-preview');
+      const old = output.querySelector<HTMLElement>('[data-spec-caption]');
+      if (!img) {
+        old?.remove();
+        return;
+      }
+      const size =
+        img.naturalWidth && img.naturalHeight
+          ? ` \u00B7 native ${img.naturalWidth}\u00D7${img.naturalHeight} PNG`
+          : '';
+      let cap = old;
+      if (!cap) {
+        cap = document.createElement('p');
+        cap.setAttribute('data-spec-caption', '');
+        img.after(cap);
+      } else if (cap.previousElementSibling !== img) {
+        img.after(cap);
+      }
+      cap.textContent = `Preview stretched to fit \u00B7 time runs left \u2192 right, low pitch at the bottom${size}. Download keeps full detail.`;
+    };
+    output.addEventListener(
+      'load',
+      (event) => {
+        if (
+          event.target instanceof HTMLImageElement &&
+          event.target.classList.contains('wb-img-preview')
+        ) {
+          describe();
+        }
+      },
+      true,
+    );
+    new MutationObserver(describe).observe(output, { childList: true, subtree: false });
+  })();
+</script>

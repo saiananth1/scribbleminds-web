@@ -1,21 +1,47 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Set Start and End as date-times.",
-  "Select Duration Calculator.",
-  "Read the summary line and Days, Hours, Minutes and Seconds totals.",
+const { marketing, slug } = Astro.props;
+
+const durationChoices = [
+  {
+    situation: 'Add or subtract hours, minutes, and seconds from a clock time',
+    advice: 'Duration Calculator compares two calendar timestamps and refuses strings like "1h 30m". Use Time Calculator when you want to add or subtract HH:MM offsets.',
+    next: { label: 'Add or subtract HH:MM with Time Calculator', href: '/utilities-tools/time-calculator/' },
+  },
+  {
+    situation: 'Count calendar days and Monday–Friday workdays without times',
+    advice: 'When only whole dates matter and you want inclusive Mon–Fri weekday and weekend counts, compare dates without timestamps.',
+    next: { label: 'Count calendar and working days', href: '/utilities-tools/date-difference/' },
+  },
+  {
+    situation: 'Compare timestamps across two different cities or time zones',
+    advice: 'Append explicit UTC offsets such as Z or -05:00 and -04:00 so Date.parse measures true elapsed time across DST or zone borders, or check local wall times first.',
+    next: { label: 'Convert wall times across time zones', href: '/utilities-tools/timezone-converter/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Elapsed gap in days and totals</h2>
-    <p>For example, 2026-06-10T08:15 to 2026-06-12T14:45:30 gives 2d 6h 30m 30s with 54.51 hours, 3270 minutes and 196230 seconds. An overnight run such as 23:30 to 00:15 next day gives 0d 0h 45m 0s with 0.75 hours.</p>
-    <p>The absolute gap is used, so swapped fields give the same totals though Start and End rows echo as entered. Empty or unreadable fields stop with a message, and both start empty. Duration strings such as 1h 30m are not accepted as date-times.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="duration-example-heading">
+    <h2 id="duration-example-heading" tabindex="-1">Example: 10 June 08:15 to 12 June 14:45:30</h2>
+    <p>Entering <strong>2026-06-10T08:15:00</strong> in Start and <strong>2026-06-12T14:45:30</strong> in End returns <strong>2d 6h 30m 30s (54.51 hours).</strong>, with <strong>Days 2</strong>, <strong>Hours (total) 54.51</strong>, <strong>Minutes (total) 3270</strong>, and <strong>Seconds (total) 196230</strong>. Overnight <strong>2026-06-10T23:30:00</strong> to <strong>2026-06-11T00:15:00</strong> outputs <strong>0d 0h 45m 0s (0.75 hours)</strong>.</p>
+    <p>Swapped fields keep Start and End rows in entered order while returning the same positive gap. Leftover milliseconds are floored away (0.8 s reads 0), Hours (total) rounds to at most two decimals (56.5, not 56.50), and blank or non-date strings like <em>1h 30m</em> stop with <em>Enter both start and end date/times.</em></p>
   </section>
+
+  <ToolGuideOptions
+    id="duration-format-choices"
+    title="Handling timestamps, offsets, and clock math"
+    intro="Include explicit ISO offsets when crossing time zones, or switch tools for plain calendar dates and HH:MM arithmetic."
+    options={durationChoices}
+  />
 </ToolLandingGuide>

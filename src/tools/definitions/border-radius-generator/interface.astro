@@ -1,0 +1,280 @@
+<div class="br" data-br-root>
+  
+  <slot />
+<section class="tool-interface-prehero br-helper" aria-labelledby="br-title">
+    <h2 class="br-title" id="br-title">Match each number to its corner</h2>
+    <p class="br-lead">Four fields run clockwise from the top-left. The shape updates as you type, using the same rounding as the saved CSS.</p>
+    <div class="br-cols">
+      <div class="br-preview-block">
+        <div class="br-stage">
+          <div class="br-shape" data-br-shape aria-hidden="true"></div>
+          <button type="button" class="br-badge br-tl" data-br-focus="tl" aria-label="Focus top-left field">16</button>
+          <button type="button" class="br-badge br-tr" data-br-focus="tr" aria-label="Focus top-right field">16</button>
+          <button type="button" class="br-badge br-br" data-br-focus="br" aria-label="Focus bottom-right field">16</button>
+          <button type="button" class="br-badge br-bl" data-br-focus="bl" aria-label="Focus bottom-left field">16</button>
+        </div>
+        <p class="br-live" aria-live="polite"><code data-br-live>border-radius: 16px 16px 16px 16px;</code></p>
+        <p class="br-hint">Order is always top-left, top-right, bottom-right, bottom-left. Large values turn the shape into a pill.</p>
+      </div>
+      <div class="br-presets-block">
+        <h3 class="br-sub">Start from a common shape</h3>
+        <div class="br-presets" role="group" aria-label="Corner presets">
+          <button type="button" data-br-preset data-tl="16" data-tr="16" data-br="16" data-bl="16">Uniform 16</button>
+          <button type="button" data-br-preset data-tl="24" data-tr="12" data-br="24" data-bl="12">Diagonal 24 / 12</button>
+          <button type="button" data-br-preset data-tl="20" data-tr="8" data-br="0" data-bl="12">Asymmetric 20 / 8 / 0 / 12</button>
+          <button type="button" data-br-preset data-tl="32" data-tr="32" data-br="0" data-bl="0">Top-only 32 / 0</button>
+          <button type="button" data-br-preset data-tl="0" data-tr="0" data-br="0" data-bl="0">Square 0</button>
+          <button type="button" data-br-preset data-tl="999" data-tr="999" data-br="999" data-bl="999">Pill 999</button>
+        </div>
+        <p class="br-fine">Pixels only, with no percent or slash form. The output always lists all four corners, even when they match.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (() => {
+    const toRadius = (raw: string): number => {
+      const parsed: number = Number(raw);
+      const value: number = Number.isFinite(parsed) ? parsed : 16;
+      return Math.max(0, Math.round(value));
+    };
+    const init = (root: HTMLElement, form: HTMLFormElement): void => {
+      const tlInput = form.querySelector<HTMLInputElement>('input[name="tl"]');
+      const trInput = form.querySelector<HTMLInputElement>('input[name="tr"]');
+      const brInput = form.querySelector<HTMLInputElement>('input[name="br"]');
+      const blInput = form.querySelector<HTMLInputElement>('input[name="bl"]');
+      const shape = root.querySelector<HTMLElement>('[data-br-shape]');
+      const live = root.querySelector<HTMLElement>('[data-br-live]');
+      if (!tlInput || !trInput || !brInput || !blInput || !shape || !live) return;
+      const tlField: HTMLInputElement = tlInput;
+      const trField: HTMLInputElement = trInput;
+      const brField: HTMLInputElement = brInput;
+      const blField: HTMLInputElement = blInput;
+      const shapeEl: HTMLElement = shape;
+      const liveEl: HTMLElement = live;
+      const badgeTl = root.querySelector<HTMLButtonElement>('[data-br-focus="tl"]');
+      const badgeTr = root.querySelector<HTMLButtonElement>('[data-br-focus="tr"]');
+      const badgeBr = root.querySelector<HTMLButtonElement>('[data-br-focus="br"]');
+      const badgeBl = root.querySelector<HTMLButtonElement>('[data-br-focus="bl"]');
+      const refresh = (): void => {
+        const tl: number = toRadius(tlField.value);
+        const tr: number = toRadius(trField.value);
+        const br: number = toRadius(brField.value);
+        const bl: number = toRadius(blField.value);
+        shapeEl.style.borderRadius = tl + 'px ' + tr + 'px ' + br + 'px ' + bl + 'px';
+        if (badgeTl) badgeTl.textContent = String(tl);
+        if (badgeTr) badgeTr.textContent = String(tr);
+        if (badgeBr) badgeBr.textContent = String(br);
+        if (badgeBl) badgeBl.textContent = String(bl);
+        liveEl.textContent = 'border-radius: ' + tl + 'px ' + tr + 'px ' + br + 'px ' + bl + 'px;';
+      };
+      const focusField = (field: HTMLInputElement): void => {
+        field.focus();
+        try {
+          field.select();
+        } catch {
+          return;
+        }
+      };
+      if (badgeTl) badgeTl.addEventListener('click', () => focusField(tlField));
+      if (badgeTr) badgeTr.addEventListener('click', () => focusField(trField));
+      if (badgeBr) badgeBr.addEventListener('click', () => focusField(brField));
+      if (badgeBl) badgeBl.addEventListener('click', () => focusField(blField));
+      root.querySelectorAll<HTMLButtonElement>('[data-br-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tlField.value = btn.getAttribute('data-tl') || '16';
+          trField.value = btn.getAttribute('data-tr') || '16';
+          brField.value = btn.getAttribute('data-br') || '16';
+          blField.value = btn.getAttribute('data-bl') || '16';
+          const fields: HTMLInputElement[] = [tlField, trField, brField, blField];
+          fields.forEach((field) => {
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          refresh();
+        });
+      });
+      const fields: HTMLInputElement[] = [tlField, trField, brField, blField];
+      fields.forEach((field) => {
+        field.addEventListener('input', refresh);
+        field.addEventListener('change', refresh);
+      });
+      form.addEventListener('reset', () => window.setTimeout(refresh, 0));
+      const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+      if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(refresh, 0));
+      refresh();
+    };
+    const boot = (): void => {
+      const root = document.querySelector<HTMLElement>('[data-br-root]');
+      if (!root) return;
+      const forms = document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]');
+      let matched: HTMLFormElement | null = null;
+      forms.forEach((candidate) => {
+        try {
+          const config = JSON.parse(candidate.getAttribute('data-workbench-tool') || '{}') as { slug?: string };
+          if (config.slug === 'border-radius-generator') matched = candidate;
+        } catch {
+          return;
+        }
+      });
+      if (!matched) return;
+      const form: HTMLFormElement = matched;
+      init(root, form);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+<style>
+  .br {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .br-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .br-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .br-lead {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .br-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .br-cols {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+      gap: 20px;
+    }
+  }
+  .br-preview-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .br-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 28px 16px;
+    background: var(--canvas-softer);
+    border: 1px dashed var(--line-strong);
+    min-block-size: 190px;
+    overflow: hidden;
+    min-inline-size: 0;
+  }
+  .br-shape {
+    inline-size: min(240px, 100%);
+    block-size: 132px;
+    background: #2251ff;
+    transition: border-radius 120ms ease-out;
+  }
+  .br-badge {
+    position: absolute;
+    min-block-size: 32px;
+    min-inline-size: 44px;
+    padding: 4px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .br-badge:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .br-badge:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .br-tl { top: 8px; left: 8px; }
+  .br-tr { top: 8px; right: 8px; }
+  .br-br { bottom: 8px; right: 8px; }
+  .br-bl { bottom: 8px; left: 8px; }
+  .br-live {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .br-live code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+  }
+  .br-hint,
+  .br-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .br-presets-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .br-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .br-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .br-presets button {
+    appearance: none;
+    min-block-size: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-inline-size: 100%;
+  }
+  .br-presets button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .br-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .br-shape { transition: none; }
+  }
+</style>

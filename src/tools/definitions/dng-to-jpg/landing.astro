@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const dngChoices = [
   {
-    situation: 'Sharing the photo online or by email',
-    advice: 'Convert with blank fields for full developed size at quality 92. Expect flatter tones than the camera preview and adjust brightness afterward.',
-    next: { label: 'Tune brightness and color', href: '/image-tools/photo-editor/' },
+    situation: 'Tweak flat RAW contrast and saturation',
+    advice: 'Raw sensor conversions often look flatter than camera-baked previews and benefit from a gentle tone boost.',
+    next: { label: 'Tune brightness and contrast in Photo Editor', href: '/image-tools/photo-editor/' },
   },
   {
-    situation: 'Upload caps bytes or pixels',
-    advice: 'Fit Width (px) to the listed maximum or type JPG quality 75, then compare the download. Typed bounds fit proportionally without distorting the frame.',
+    situation: 'Save lossless pixels before editing',
+    advice: 'JPG applies lossy compression at export. Convert your DNG to PNG first when heavy color adjustments follow.',
+    next: { label: 'Keep lossless pixels with DNG to PNG', href: '/image-tools/dng-to-png/' },
   },
   {
-    situation: 'Planning careful retouching later',
-    advice: 'Keep the DNG untouched and develop a lossless PNG for the working copy. The JPG is a sharing endpoint, not an editing original.',
-    next: { label: 'Develop to lossless PNG', href: '/image-tools/dng-to-png/' },
+    situation: 'File exceeds 16 MB or 12.5 MP',
+    advice: 'High-megapixel camera DNG files hit the browser memory ceiling. Export a smaller DNG or convert on desktop first.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="dng-bayer-default-quality">
-    <h2 id="dng-bayer-default-quality" tabindex="-1">Example: 96 × 64 Bayer file at default quality</h2>
-    <p>A 96 × 64 Bayer-mosaic DNG develops into a 96 × 64 JPG near 1.4 KB with blank fields. Band centers land close to 255, 0, 95, pure green, and 0, 125, 255, matching the developed sensor data within JPEG tolerance.</p>
-    <p>Type Width (px) 48 to fit the development into 48 × 32, or type JPG quality 75 for a smaller file that stays within a few steps of the same centers. Tones may look flatter than the camera preview because no in-camera contrast curve is applied.</p>
+  <section class="guide-tip" aria-labelledby="dng-to-jpg-development-example">
+    <h2 id="dng-to-jpg-development-example" tabindex="-1">How DNG RAW development, sizing, and quality behave</h2>
+    <p>Developing a 96 × 64 16-bit Bayer CFA DNG (12.7 KB) at default quality 92 produces an 8-bit sRGB JPG around 1.4 KB. Lowering JPG quality to 75 keeps 96 × 64 pixels and cuts the file roughly in half (~659 bytes); setting Width (px) to 48 scales output proportionally to 48 × 32.</p>
+    <p>Raw sensor demosaicing runs in WebAssembly and takes noticeably longer than ordinary image conversions. Because proprietary camera contrast curves are not applied, open the JPG in an editor if you want stronger contrast.</p>
   </section>
 
   <ToolGuideOptions
-    id="which-dng-settings"
-    title="How should the RAW develop?"
-    intro="Develop once for sharing; keep the DNG for serious retouching."
-    options={settingChoices}
+    id="dng-to-jpg-decisions"
+    title="Refine tones or pick a lossless format"
+    intro="Adjust your workflow after developing raw sensor data into 8-bit sRGB."
+    options={dngChoices}
   />
 </ToolLandingGuide>

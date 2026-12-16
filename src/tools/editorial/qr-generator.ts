@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'QR Generator — Text & URL Codes as SVG',
-      description: 'Turn any text or link into a scannable QR code with instant SVG and plain-text downloads, sized automatically across versions 1 to 9.',
+      title: 'QR Code Generator — SVG Vector & Text Export',
+      description: 'Turn any URL or text up to 180 UTF-8 bytes into a scannable Level-M SVG QR code with a quiet zone and matching payload file.',
     },
     marketing: {
-      subtitle: 'Paste text or a link into Input text to build a QR code, then download the SVG image or the exact payload text.',
-      howToHeading: 'Make a QR code from text or a link',
+      subtitle: 'Paste a web link or short text string to generate vector SVG markup and download a crisp QR code with its text file.',
+      howToHeading: 'Create and verify a QR code',
       howToSteps: [
-        'Paste or type the payload into Input text.',
-        'Select QR Generator to render the code and read its size and version line.',
-        'Download qr-code.svg for print or qr-code.txt to reuse the exact payload.',
+        'Paste your URL or message into Input text.',
+        'Review the live output or select QR Generator to encode the trimmed text.',
+        'Select Copy output for inline SVG markup or download qr-code.svg and qr-code.txt.',
       ],
       features: [
         {
           icon: 'grid',
-          title: 'Automatic version sizing',
-          body: 'Picks versions 1 through 9 by UTF-8 byte length, so short links stay compact and longer text steps up, up to 180 bytes.',
+          title: 'Error-correction level M',
+          body: 'Uses ECC medium across QR versions 1 to 9, balancing symbol density with reliable phone-camera scanning.',
         },
         {
-          icon: 'download',
-          title: 'Matching SVG and text downloads',
-          body: 'Every code downloads as qr-code.svg plus qr-code.txt holding the exact encoded payload for records or reprints.',
+          icon: 'file-text',
+          title: 'Vector SVG with quiet zone',
+          body: 'Draws a crisp 4-module white margin around dark modules so printed labels and screen previews scan cleanly.',
         },
         {
-          icon: 'info',
-          title: 'Empty and oversize inputs stop early',
-          body: 'Blank input asks for text or a URL, and payloads over 180 UTF-8 bytes are refused with a shorten-or-split message.',
+          icon: 'check',
+          title: 'Payload check file included',
+          body: 'Generates qr-code.txt beside qr-code.svg so you can verify trimmed characters before printing or sharing.',
         },
       ],
       faqsHeading: 'QR Generator questions',
       faqs: [
         {
-          question: 'What happens when my text is too long for a QR code?',
-          answer: 'Payloads over 180 UTF-8 bytes are refused with a message to shorten the text or split it across codes. Emoji and accented characters use multiple bytes each, so they fill the budget faster than plain ASCII.',
+          question: 'How much text fits inside one QR code?',
+          answer: 'The encoder supports up to 180 UTF-8 bytes at ECC level M (versions 1 through 9). Plain ASCII characters use 1 byte each, while accented letters and emoji use 2 to 4 bytes.',
         },
         {
-          question: 'What do the size and version in the result line mean?',
-          answer: 'The result names the symbol size and QR version, such as 29×29 at version 3, and previews the first 120 characters of the encoded payload before offering both downloads.',
+          question: 'Why were spaces at the start or end of my text removed?',
+          answer: 'Leading and trailing whitespace in Input text is trimmed before encoding so accidental line breaks or spaces do not inflate the QR version or break a URL.',
         },
         {
-          question: 'Which download should I use for printing?',
-          answer: 'Use qr-code.svg for print and signage because vector modules stay sharp at any size; use qr-code.txt when you need the exact payload text for records or reprints.',
+          question: 'Can I customize colors or download a PNG file?',
+          answer: 'This generator outputs fixed #051c2c modules on a #ffffff background in vector SVG (qr-code.svg) plus qr-code.txt. Edit the SVG attributes or convert the SVG if you need a raster PNG.',
         },
       ],
-      relatedSlugs: ['qr', 'wifi-qr', 'vcard-qr'],
+      relatedSlugs: ['wifi-qr', 'vcard-qr', 'qr-scanner'],
     },
   },
 };

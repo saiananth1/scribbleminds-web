@@ -1,0 +1,301 @@
+---
+// Wraps the shared workbench workflow with a live, audio-fade-specific
+// envelope preview. The two real number controls stay the only editors;
+// this adds a read-only diagram bound to them plus the selected file.
+---
+<div class="af-interface">
+  <slot />
+</div>
+
+<script>
+  (() => {
+    const FLOOR = 0.0001;
+    // Mirror the processor: empty number input collects as null, and
+    // Number(null) is 0, so clearing a field means a 0 s fade (not the default).
+    const clampFade = (raw: string, fallback: number) => {
+      if (raw === '' || raw === null || raw === undefined) return 0;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(30, Math.max(0, n));
+    };
+
+    // Mirror src/tools/suite/media-extras.ts (audio-fade branch):
+    // riseEnd = max(0.05, min(fadeIn, dur)); holdStart = max(0, dur - fadeOut).
+    // Overlapping fades (holdStart < riseEnd) jump to 1 at holdStart, then fall.
+    const gainAt = (t: number, fadeIn: number, fadeOut: number, dur: number) => {
+      if (!(dur > 0)) return 1;
+      const riseEnd = Math.max(0.05, Math.min(fadeIn, dur));
+      const holdStart = Math.max(0, dur - fadeOut);
+      if (t <= 0) return FLOOR;
+      if (t >= dur) return FLOOR;
+      if (t < Math.min(riseEnd, holdStart)) {
+        const span = Math.min(riseEnd, holdStart);
+        return FLOOR * Math.pow(1 / FLOOR, t / span);
+      }
+      if (t < holdStart) return 1;
+      if (t < riseEnd && holdStart < riseEnd) return 1;
+      const span = Math.max(1e-6, dur - holdStart);
+      return Math.pow(FLOOR, (t - holdStart) / span);
+    };
+
+    const fmt = (n: number, digits = 2) => (Number.isFinite(n) ? n.toFixed(digits) : '–');
+
+    document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]').forEach((form) => {
+      let slug = '';
+      try {
+        slug = JSON.parse(form.dataset.workbenchTool || '{}').slug || '';
+      } catch { slug = ''; }
+      if (slug !== 'audio-fade') return;
+      const fadeInEl = form.querySelector<HTMLInputElement>('input[name="fadeIn"]');
+      const fadeOutEl = form.querySelector<HTMLInputElement>('input[name="fadeOut"]');
+      const fields = form.querySelector('.wb-fields');
+      if (!fadeInEl || !fadeOutEl || !fields) return;
+      if (form.querySelector<HTMLElement>('[data-af-preview]')) return;
+
+      const box = document.createElement('div');
+      box.setAttribute('data-af-preview', '');
+      box.innerHTML =
+        '<p class="af-preview-title">Fade shape — exponential, duration preserved</p>' +
+        '<svg viewBox="0 0 320 104" role="img" aria-label="Diagram of the exponential fade-in and fade-out envelope over the clip duration">' +
+        '<rect data-af-hold x="8" y="8" width="0" height="66" />' +
+        '<line data-af-top x1="8" y1="8" x2="312" y2="8" />' +
+        '<line data-af-base x1="8" y1="74" x2="312" y2="74" />' +
+        '<path data-af-linear d="" />' +
+        '<path data-af-curve d="" />' +
+        '<line data-af-mark-in x1="8" y1="8" x2="8" y2="74" />' +
+        '<line data-af-mark-out x1="312" y1="8" x2="312" y2="74" />' +
+        '<text data-af-label-in x="8" y="90">in</text>' +
+        '<text data-af-label-out x="312" y="90">out</text>' +
+        '<text data-af-label-dur x="160" y="90">clip</text>' +
+        '</svg>' +
+        '<p class="af-readout" data-af-readout aria-live="polite"></p>' +
+        '<p class="af-hint">Exponential, not linear: halfway through a 1 s fade the level is about 1% (−40 dB), so quiet intros stay quiet longer. Entering 0 still applies a ~0.05 s safety ramp; values clamp to 0–30 s. Duration is measured locally — the file never leaves this tab.</p>';
+      fields.after(box);
+
+      const svg = box.querySelector('svg');
+      const curve = box.querySelector<HTMLElement>('[data-af-curve]');
+      const linear = box.querySelector<HTMLElement>('[data-af-linear]');
+      const hold = box.querySelector<HTMLElement>('[data-af-hold]');
+      const markIn = box.querySelector<HTMLElement>('[data-af-mark-in]');
+      const markOut = box.querySelector<HTMLElement>('[data-af-mark-out]');
+      const labelIn = box.querySelector<HTMLElement>('[data-af-label-in]');
+      const labelOut = box.querySelector<HTMLElement>('[data-af-label-out]');
+      const labelDur = box.querySelector<HTMLElement>('[data-af-label-dur]');
+      const readout = box.querySelector<HTMLElement>('[data-af-readout]');
+
+      if (!svg || !curve || !linear || !hold || !markIn || !markOut || !labelIn || !labelOut || !labelDur || !readout) return;
+      let duration: number | null = null;
+      let durationLabel = '';
+      let revision = 0;
+
+      const readFades = () => ({
+        fadeIn: clampFade(fadeInEl.value, 2),
+        fadeOut: clampFade(fadeOutEl.value, 2),
+      });
+
+      const draw = () => {
+        const { fadeIn, fadeOut } = readFades();
+        const hasDur = duration !== null && duration > 0;
+        // Without a file, sketch the shape over fades + a 2 s placeholder middle.
+        const dur = hasDur && duration !== null ? duration : Math.max(1, fadeIn + fadeOut + 2);
+        const riseEnd = Math.max(0.05, Math.min(fadeIn, dur));
+        const holdStart = Math.max(0, dur - fadeOut);
+        const x = (t: number) => 8 + (Math.min(Math.max(t, 0), dur) / dur) * 304;
+        const y = (g: number) => 74 - Math.min(Math.max(g, 0), 1) * 66;
+
+        const N = 160;
+        let d = '';
+        for (let i = 0; i <= N; i += 1) {
+          const t = (i / N) * dur;
+          const px = x(t).toFixed(1);
+          const py = y(gainAt(t, fadeIn, fadeOut, dur)).toFixed(1);
+          d += (i === 0 ? 'M' : 'L') + px + ' ' + py;
+        }
+        curve.setAttribute('d', d);
+
+        // Dashed straight-line reference for the fade-in slope only.
+        linear.setAttribute(
+          'd',
+          'M' + x(0).toFixed(1) + ' ' + y(0).toFixed(1) +
+          'L' + x(riseEnd).toFixed(1) + ' ' + y(1).toFixed(1) +
+          'M' + x(holdStart).toFixed(1) + ' ' + y(1).toFixed(1) +
+          'L' + x(dur).toFixed(1) + ' ' + y(0).toFixed(1)
+        );
+
+        const hx = x(holdStart);
+        const rx = x(riseEnd);
+        hold.setAttribute('x', Math.min(hx, rx).toFixed(1));
+        hold.setAttribute('width', Math.max(0, Math.max(hx, rx) - Math.min(hx, rx)).toFixed(1));
+        hold.setAttribute('data-overlap', holdStart < riseEnd ? 'true' : 'false');
+        markIn.setAttribute('x1', rx.toFixed(1));
+        markIn.setAttribute('x2', rx.toFixed(1));
+        markOut.setAttribute('x1', hx.toFixed(1));
+        markOut.setAttribute('x2', hx.toFixed(1));
+
+        labelIn.textContent = 'in ' + fmt(fadeIn, fadeIn % 1 === 0 ? 0 : 1) + 's';
+        labelIn.setAttribute('x', Math.min(300, Math.max(8, rx - 4)).toFixed(1));
+        labelOut.textContent = 'out ' + fmt(fadeOut, fadeOut % 1 === 0 ? 0 : 1) + 's';
+        labelOut.setAttribute('x', Math.min(308, Math.max(24, hx - 4)).toFixed(1));
+        labelDur.textContent = hasDur ? fmt(dur) + 's clip' : 'shape preview';
+        svg.setAttribute(
+          'aria-label',
+          'Exponential fade envelope: ' + fmt(fadeIn) + ' second fade in, ' + fmt(fadeOut) +
+          ' second fade out' + (hasDur ? ' over a ' + fmt(dur) + ' second clip' : ' (clip length unknown until a file is chosen)') + '.'
+        );
+
+        const middle = holdStart - riseEnd;
+        let status;
+        if (!hasDur) {
+          status =
+            fmt(fadeIn) + 's in · ' + fmt(fadeOut) + 's out. Choose a file to measure its length — ' +
+            'the output keeps the same duration, ending in -fade.wav.';
+        } else if (middle >= 0) {
+          status =
+            fmt(fadeIn) + 's in · ' + fmt(fadeOut) + 's out on ' + durationLabel +
+            ' → ' + fmt(Math.max(0, middle)) + 's untouched middle. Duration preserved.';
+        } else {
+          status =
+            fmt(fadeIn) + 's in · ' + fmt(fadeOut) + 's out on ' + durationLabel +
+            ' → fades overlap by ' + fmt(-middle) + 's and blend at the peak instead of holding full level.';
+        }
+        readout.textContent = status;
+      };
+
+      const measure = async (file: File | undefined | null) => {
+        const current = ++revision;
+        if (!file) {
+          duration = null;
+          durationLabel = '';
+          draw();
+          return;
+        }
+        duration = null;
+        durationLabel = '';
+        draw();
+        try {
+          const buf = await file.arrayBuffer();
+          const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (!AC) throw new Error('no-audio');
+          const ctx = new AC();
+          let decoded;
+          try {
+            decoded = await ctx.decodeAudioData(buf.slice ? buf.slice(0) : buf);
+          } finally {
+            try { await ctx.close(); } catch { /* keep preview working */ }
+          }
+          if (current !== revision) return;
+          if (decoded && Number.isFinite(decoded.duration) && decoded.duration > 0) {
+            duration = decoded.duration;
+            durationLabel = fmt(duration) + 's';
+          } else {
+            duration = null;
+            durationLabel = '';
+          }
+        } catch {
+          if (current !== revision) return;
+          duration = null;
+          durationLabel = '';
+        }
+        draw();
+      };
+
+      form.addEventListener('input', (e) => {
+        if (e.target === fadeInEl || e.target === fadeOutEl) draw();
+      });
+      form.addEventListener('tool-files', event => {
+        if (event instanceof CustomEvent) void measure(event.detail?.[0]);
+      });
+      draw();
+    });
+  })();
+</script>
+
+<style>
+  .af-interface {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+  .af-interface :global([data-af-preview]) {
+    display: grid;
+    gap: 8px;
+    margin: 4px 0 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    background: var(--canvas-softer);
+    min-inline-size: 0;
+    text-align: start;
+  }
+  .af-interface :global(.af-preview-title) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    color: var(--deep-blue);
+  }
+  .af-interface :global([data-af-preview] svg) {
+    inline-size: 100%;
+    block-size: auto;
+    display: block;
+    background: var(--canvas);
+    border: 1px solid var(--line);
+  }
+  .af-interface :global([data-af-curve]) {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .af-interface :global([data-af-linear]) {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    opacity: 0.8;
+  }
+  .af-interface :global([data-af-hold]) {
+    fill: var(--primary-tint);
+  }
+  .af-interface :global([data-af-hold][data-overlap="true"]) {
+    fill: color-mix(in srgb, var(--error) 12%, var(--primary-tint));
+  }
+  .af-interface :global([data-af-top]),
+  .af-interface :global([data-af-base]) {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+  }
+  .af-interface :global([data-af-mark-in]),
+  .af-interface :global([data-af-mark-out]) {
+    stroke: var(--primary-pressed);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+  }
+  .af-interface :global([data-af-preview] text) {
+    font-size: 10px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .af-interface :global([data-af-label-dur]) {
+    text-anchor: middle;
+  }
+  .af-interface :global(.af-readout) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .af-interface :global(.af-hint) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  @media (max-width: 479px) {
+    .af-interface :global([data-af-preview]) {
+      padding: 10px;
+    }
+  }
+</style>

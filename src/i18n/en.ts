@@ -78,7 +78,7 @@ export const en = {
   },
   homepage: {
     title: 'Browser-First File, PDF, Image & Developer Tools',
-    heading: (count: number) => `${count} free tools for`,
+    heading: 'Free tools for',
     accent: 'your files.',
     lead: 'Search by the job, not the file name: merge a PDF, shrink a photo, count words, format JSON. Open a tool and the finished file downloads to your device.',
     saved: 'Saved',
@@ -89,12 +89,11 @@ export const en = {
     more: 'More',
     description: 'Convert PDFs, resize images, and work with text or data for free. Most tools run directly in your browser.',
     search: 'Search tools',
-    searchPlaceholder: (count: number) => `Search ${count} tools, e.g. “Merge PDF”`,
+    searchPlaceholder: 'Search tools, e.g. “Merge PDF”',
     directories: 'Browse by category',
     popular: 'Popular tools',
     results: 'Search results',
     noResults: 'No tools match your search.',
-    matchCount: (count: number) => `${count} ${count === 1 ? 'tool matches' : 'tools match'} your search.`,
   },
   imagePreview: {
     original: 'Original image',

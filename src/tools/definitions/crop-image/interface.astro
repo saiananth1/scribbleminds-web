@@ -1,0 +1,185 @@
+<div class="crop-scope" data-crop>
+  <slot />
+</div>
+<script>
+  (function (): void {
+    function readInt(input: HTMLInputElement, min: number, max: number): number | null {
+      const raw: string = input.value.trim();
+      if (raw === "") return null;
+      const n: number = Number(raw);
+      if (!Number.isInteger(n) || n < min || n > max) return null;
+      return n;
+    }
+    function bind(wrap: HTMLElement): void {
+      if (wrap.dataset.cropReady === "true") return;
+      const form: HTMLFormElement | null = wrap.querySelector<HTMLFormElement>("form[data-browser-tool]");
+      if (!form) return;
+      let slug = "";
+      try {
+        const parsed: unknown = JSON.parse(form.getAttribute("data-browser-tool") ?? "{}");
+        if (typeof parsed === "object" && parsed !== null) {
+          const record: Record<string, unknown> = parsed as Record<string, unknown>;
+          const rawSlug: unknown = record["slug"];
+          if (typeof rawSlug === "string") slug = rawSlug;
+        }
+      } catch {
+        slug = "";
+      }
+      if (slug !== "" && slug !== "crop-image") return;
+      const leftEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="left"]');
+      const topEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="top"]');
+      const widthEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="area-width"]');
+      const heightEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="area-height"]');
+      if (!leftEl || !topEl || !widthEl || !heightEl) return;
+      const leftInput: HTMLInputElement = leftEl;
+      const topInput: HTMLInputElement = topEl;
+      const widthInput: HTMLInputElement = widthEl;
+      const heightInput: HTMLInputElement = heightEl;
+      const anchor: HTMLElement | null = heightInput.closest<HTMLElement>("[data-option]");
+      if (!anchor) return;
+      let live: HTMLElement | null = anchor.querySelector<HTMLElement>("[data-crop-live]");
+      if (!live) {
+        const p: HTMLParagraphElement = document.createElement("p");
+        p.setAttribute("data-crop-live", "true");
+        p.setAttribute("aria-live", "polite");
+        anchor.appendChild(p);
+        live = p;
+      }
+      const note: HTMLElement = live;
+      wrap.dataset.cropReady = "true";
+      let dims: { w: number; h: number } | null = null;
+      let objectUrl: string | null = null;
+      function refresh(): void {
+        const l: number | null = readInt(leftInput, 0, 99);
+        const t: number | null = readInt(topInput, 0, 99);
+        const w: number | null = readInt(widthInput, 1, 100);
+        const h: number | null = readInt(heightInput, 1, 100);
+        if (l === null || t === null || w === null || h === null) {
+          note.removeAttribute("data-error");
+          note.textContent = "Enter whole numbers in all four fields. The blue outline appears only when the box fits inside the image.";
+          return;
+        }
+        const right: number = l + w;
+        const bottom: number = t + h;
+        if (right > 100 || bottom > 100) {
+          note.setAttribute("data-error", "true");
+          const parts: string[] = [];
+          if (right > 100) parts.push("left " + String(l) + "% + width " + String(w) + "% = " + String(right) + "% exceeds 100%");
+          if (bottom > 100) parts.push("top " + String(t) + "% + height " + String(h) + "% = " + String(bottom) + "% exceeds 100%");
+          note.textContent = "Outside the image (" + parts.join("; ") + "). The outline hides until both sums are 100% or less.";
+          return;
+        }
+        note.removeAttribute("data-error");
+        const kept: number = Math.round((w * h) / 10) / 10;
+        const base: string = "Keeps " + String(kept) + "% of the area (" + String(w) + "% wide by " + String(h) + "% tall at left " + String(l) + "%, top " + String(t) + "%).";
+        if (!dims) {
+          note.textContent = base + " Stage an image to see the exact output pixels.";
+          return;
+        }
+        const outW: number = Math.max(1, Math.round((dims.w * w) / 100));
+        const outH: number = Math.max(1, Math.round((dims.h * h) / 100));
+        note.textContent = base + " Exports about " + String(outW) + " by " + String(outH) + " px from this " + String(dims.w) + " by " + String(dims.h) + " px image.";
+      }
+      function release(): void {
+        if (objectUrl) {
+          try {
+            URL.revokeObjectURL(objectUrl);
+          } catch {
+            objectUrl = null;
+          }
+          objectUrl = null;
+        }
+      }
+      function probe(file: File | null): void {
+        release();
+        dims = null;
+        if (!file) {
+          refresh();
+          return;
+        }
+        refresh();
+        try {
+          const current: string = URL.createObjectURL(file);
+          objectUrl = current;
+          const img: HTMLImageElement = new Image();
+          img.onload = (): void => {
+            if (objectUrl !== current) return;
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) dims = { w: img.naturalWidth, h: img.naturalHeight };
+            try {
+              URL.revokeObjectURL(current);
+            } catch {
+              objectUrl = null;
+            }
+            if (objectUrl === current) objectUrl = null;
+            refresh();
+          };
+          img.onerror = (): void => {
+            if (objectUrl !== current) return;
+            dims = null;
+            try {
+              URL.revokeObjectURL(current);
+            } catch {
+              objectUrl = null;
+            }
+            if (objectUrl === current) objectUrl = null;
+            refresh();
+          };
+          img.src = current;
+        } catch {
+          dims = null;
+          refresh();
+        }
+      }
+      const inputs: HTMLInputElement[] = [leftInput, topInput, widthInput, heightInput];
+      for (const input of inputs) {
+        input.addEventListener("input", refresh);
+        input.addEventListener("change", refresh);
+      }
+      form.addEventListener("tool-files", (event: Event): void => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        if (!Array.isArray(detail)) {
+          probe(null);
+          return;
+        }
+        const first: unknown = detail.length > 0 ? detail[0] : null;
+        probe(first instanceof File ? first : null);
+      });
+      form.addEventListener("reset", (): void => {
+        window.setTimeout((): void => {
+          dims = null;
+          release();
+          refresh();
+        }, 0);
+      });
+      const clearBtn: HTMLButtonElement | null = form.querySelector<HTMLButtonElement>("[data-clear]");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", (): void => {
+          window.setTimeout((): void => {
+            dims = null;
+            release();
+            refresh();
+          }, 0);
+        });
+      }
+      refresh();
+    }
+    document.querySelectorAll<HTMLElement>("[data-crop]").forEach(bind);
+  })();
+</script>
+<style>
+  .crop-scope {
+    display: contents;
+  }
+  .crop-scope :global([data-crop-live]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .crop-scope :global([data-crop-live][data-error]) {
+    color: var(--error);
+  }
+</style>

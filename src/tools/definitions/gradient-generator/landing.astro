@@ -12,40 +12,64 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const gradientChoices = [
   {
-    situation: 'Hero bands and buttons',
-    advice: 'Stay with linear at 135 or 90 degrees for a directional wash that reads well behind white text.',
+    situation: 'Diagonal or vertical hero backgrounds',
+    advice: 'Keep Gradient type on Linear and adjust Angle (deg) — for example, 180deg flows top-to-bottom while 135deg runs diagonally from top-left to bottom-right.',
   },
   {
-    situation: 'Glows and spotlights',
-    advice: 'Choose radial for a circular falloff. The angle field is ignored, so changing it will not alter the preview.',
+    situation: 'Soft circular glow behind cards or avatars',
+    advice: 'Switch Gradient type to Radial to emit radial-gradient(circle, ...) without an angle. Place a frosted glass panel over it for layered UI surfaces.',
+    next: { label: 'Layer frosted glass in Glassmorphism CSS Generator', href: '/design-tools/glassmorphism-generator/' },
   },
   {
-    situation: 'A brand ramp with more stops',
-    advice: 'Generate the base pair here, then add extra stops by hand in your stylesheet. For the ramp colors themselves, build shades first.',
-    next: { label: 'Build shade ramps with Palette Generator', href: '/design-tools/palette-generator/' },
+    situation: 'Putting text over a two-color gradient',
+    advice: 'Check text legibility against both Start color and End color individually, because the lighter stop determines minimum contrast.',
+    next: { label: 'Check stop contrast in Contrast Checker', href: '/design-tools/contrast-checker/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="gradient-default-example">
-    <h2 id="gradient-default-example" tabindex="-1">Example: diagonal blue-to-teal hero gradient</h2>
-    <p>The defaults produce background: linear-gradient(135deg, #2251ff, #00a9f4); — a diagonal blend suited to hero bands. One swatch previews the result beside the code.</p>
-    <p>Switching to radial keeps the same colors but drops the angle: radial-gradient(circle, #2251ff, #00a9f4). Colors paste bare with no stop positions to adjust.</p>
+  <section class="guide-tip" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Example: Linear 135deg vs. Radial circle output</h2>
+    <p>With <code>#2251ff</code> and <code>#00a9f4</code> at 135 degrees, switching <strong>Gradient type</strong> changes the emitted CSS declaration while keeping both color stops bare:</p>
+    <div class="gg-example">
+      <p class="gg-example-label">Linear output</p>
+      <pre><code>background: linear-gradient(135deg, #2251ff, #00a9f4);</code></pre>
+      <p class="gg-example-label">Radial output</p>
+      <pre><code>background: radial-gradient(circle, #2251ff, #00a9f4);</code></pre>
+    </div>
+    <p>Only two colors and two types exist: there are no stop-position inputs, no multi-stop editor, and no conic option. Angles round to whole degrees, and clearing Angle (deg) sends <code>0deg</code> rather than restoring 135.</p>
   </section>
 
   <ToolGuideOptions
-    id="linear-or-radial"
-    title="Linear or radial gradient?"
-    intro="Pick the shape that matches the surface; only these two types exist."
-    options={settingChoices}
+    id="choose-gradient-type"
+    title="Choose between Linear and Radial gradients"
+    intro="Pick the mode that fits your surface, then verify readability if text sits on top."
+    options={gradientChoices}
   />
-
-  <section class="limits-guide" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Gradient Generator limits</h2>
-    <p>There is no conic option, no stop-position fields, and no multi-stop editor: every declaration holds exactly two bare colors.</p>
-    <p>Angles round to whole degrees with a cleared field reading as 0deg. Add fallbacks or extra stops yourself after copying.</p>
-  </section>
 </ToolLandingGuide>
+
+<style>
+  .gg-example {
+    display: grid;
+    gap: 8px 20px;
+    margin-block: 16px;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gg-example-label { font-weight: 600; margin: 0; }
+  .gg-example pre {
+    margin: 0;
+    padding: 14px 16px;
+    background: var(--canvas-softer);
+    overflow-x: auto;
+    font-size: .875rem;
+    line-height: 1.5;
+  }
+  @media (min-width: 640px) {
+    .gg-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gg-example-label { grid-row: 1; }
+  }
+</style>

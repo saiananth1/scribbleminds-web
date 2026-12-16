@@ -4,55 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Remove Image Background — Transparent PNG',
-      description:
-        'Sample a corner color, tune Color tolerance (%), and clear connected backdrops to full transparency. Exports a lossless PNG with a checkerboard preview.',
+      title: 'Remove Solid Image Background — Transparent PNG',
+      description: 'Clear solid or uniform backdrops using corner flood fill and Color tolerance (%) from 0% to 100%, up to 4 megapixels, into a transparent PNG.',
     },
     marketing: {
-      subtitle:
-        'Pick the corner holding the backdrop, adjust the tolerance until edges look clean, and save a transparent PNG.',
-      howToHeading: 'Clear a solid background',
+      subtitle: 'Select a clear background corner, set Color tolerance (%) from 0% to 100%, and export a transparent PNG cutout.',
+      howToHeading: 'Clear a solid background to PNG',
       howToSteps: [
         'Choose one image up to 4 megapixels and 16 MiB.',
-        'Pick the Background color sample corner that sits fully inside the backdrop.',
-        'Set Color tolerance (%) — 15 is the balanced default — then select Remove image background and download the transparent PNG.',
+        'Pick Top left corner, Top right corner, Bottom left corner, or Bottom right corner and set Color tolerance (%).',
+        'Select Remove image background, inspect the checkerboard cutout edges, and download the PNG.',
       ],
       features: [
         {
           icon: 'spark',
-          title: 'Corner-sampled flood fill',
-          body: 'Reads the pixel at your chosen corner and spreads outward through connected neighbors within tolerance, clearing them to full alpha.',
+          title: '4-connected corner flood fill',
+          body: 'Reads the pixel color at your chosen corner and clears connected neighbors matching within your Color tolerance (%) channel distance.',
         },
         {
           icon: 'sliders',
-          title: 'Tolerance dial for edges',
-          body: 'Stay near 0% to 5% for flat logos, or raise toward 15% to 35% to absorb soft shadows and JPG noise around solid backdrops.',
+          title: 'Adjustable 0% to 100% tolerance',
+          body: 'Use 0% for flat digital vectors or 15% to 30% to clear soft drop shadows and subtle JPG gradients.',
         },
         {
-          icon: 'eye',
-          title: 'Checkerboard transparency check',
-          body: 'Inspect the cutout against the checkerboard preview before downloading, and confirm enclosed loops like the hole in O stayed opaque.',
+          icon: 'layers',
+          title: 'Alpha PNG with EXIF cleanup',
+          body: 'Outputs an 8-bit sRGB PNG with genuine alpha transparency and embedded EXIF location or camera tags removed.',
         },
       ],
       faqsHeading: 'Remove Image Background questions',
       faqs: [
         {
-          question: 'Why did part of my subject disappear?',
-          answer:
-            'The flood fill clears every connected pixel within tolerance of the corner color, so subject areas matching the backdrop color vanish too. Pick the cleanest corner and lower Color tolerance (%) until only the backdrop clears.',
+          question: 'Why did the inside of a ring or letter "O" stay opaque?',
+          answer: 'Corner flood fill only spreads through connected pixels starting from the chosen corner. Enclosed areas separated by a solid outline stay untouched because the fill cannot cross the subject.',
         },
         {
-          question: 'Why do holes inside letters or shapes stay filled?',
-          answer:
-            'Only pixels connected continuously to the sampled corner clear. Enclosed regions with no path to the corner, such as the inside of an O, keep their original color.',
+          question: 'Why was my photo rejected for exceeding 4 megapixels?',
+          answer: 'Background removal caps images at 4,000,000 pixels, such as 2,000 × 2,000 px, to keep flood fill fast in memory. Shrink larger camera photos first with Resize image.',
         },
         {
-          question: 'What happens with photos over 4 megapixels?',
-          answer:
-            'Flood filling past 4 million pixels is refused with a message asking you to resize first. Shrink the photo with Resize image, then remove the background from the smaller copy.',
+          question: 'What if the background has white holes inside lettering or a green screen?',
+          answer: 'For disconnected white backgrounds inside text, use Remove White Background. For studio green or blue backdrops, use Green Screen Remover.',
         },
       ],
-      relatedSlugs: ['resize-image', 'crop-image', 'png-to-jpg'],
+      relatedSlugs: ['remove-white-background', 'green-screen-remover', 'resize-image'],
     },
   },
 };

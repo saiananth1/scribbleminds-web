@@ -4,50 +4,55 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Bulk Resize Images — One Rule for Up to 10 PNG',
-      description: 'Resize up to 10 images at once with Fit, Exact, or Percentage rules. Each file exports as PNG with its own download link.',
+      title: 'Bulk Resize Images — Resize Up to 10 Photos',
+      description: 'Resize 1 to 10 images in one run using Fit within dimensions, Exact dimensions, or 1%–400% scale, and download individual transparent PNGs.',
     },
     marketing: {
-      subtitle: 'Load up to 10 images, apply one Fit, Exact, or Percentage rule, and save each resized PNG separately.',
-      howToHeading: 'Resize a batch with one rule',
+      subtitle: 'Apply one Fit, Exact, or Percentage sizing rule across up to 10 images and download each output as a PNG.',
+      howToHeading: 'Resize up to 10 images together',
       howToSteps: [
-        'Choose 1 to 10 supported files within 16 MB each and 32 MB combined.',
-        'Select Resize method and enter Width (px), Height (px), or Scale (%).',
-        'Select Bulk resize images, check each output size, and save every PNG.',
+        'Pick 1 to 10 images under Choose images (up to 16 MiB each and 32 MiB combined).',
+        'Set Resize method to Fit within dimensions, Exact dimensions, or Percentage of original, then enter Width (px), Height (px), or Scale (%).',
+        'Select Bulk resize images and download each resized PNG individually.',
       ],
       features: [
         {
-          icon: 'layers',
-          title: 'Fit keeps every shape intact',
-          body: 'A 240 × 120 landscape at Fit 60 × 60 becomes 60 × 30 while a tall portrait becomes 30 × 60.',
-        },
-        {
           icon: 'sliders',
-          title: 'Exact forces identical pixels',
-          body: 'Exact 60 × 60 stretches both shapes to 60 × 60, so reserve it for uniform grids and icons.',
+          title: 'Three batch sizing methods',
+          body: 'Fit within dimensions keeps proportions inside a box, Exact dimensions forces fixed pixels, and Percentage scales 1%–400%.',
         },
         {
-          icon: 'shield',
-          title: 'Bad files warn, never abort',
-          body: 'An undecodable file triggers a named per-file warning while valid rows still finish with download links.',
+          icon: 'download',
+          title: 'Individual PNG downloads',
+          body: 'Exports each image as its own lossless 8-bit sRGB <name>-resize.png file with auto-numbering instead of one ZIP.',
+        },
+        {
+          icon: 'check',
+          title: 'Per-file error isolation',
+          body: 'If one file in a multi-image batch fails decoding or exceeds 4,096 px, valid files still finish with a warning.',
         },
       ],
-      faqsHeading: 'Bulk Resize Images questions',
+      artworkVariant: 'image-edit',
+      faqsHeading: 'Bulk resize images questions',
       faqs: [
         {
-          question: 'Do the resized files download as one ZIP?',
-          answer: 'No. Each output appears as its own PNG row with a separate Download image link, exact dimensions, and file size, so you can keep only the ones you need.',
+          question: 'Why do mixed portrait and landscape photos keep different shapes in Fit mode?',
+          answer: 'Fit within dimensions scales each file proportionally until both sides fit inside your Width (px) and Height (px) ceiling without cropping. Use Exact dimensions with both sides filled only when fixed pixels matter more than aspect ratio.',
         },
         {
-          question: 'What are the batch size limits?',
-          answer: 'Send 1 to 10 files at up to 16 MB each and 32 MB combined input. Combined PNG downloads are capped at 48 MB; any file past that cap is skipped with a warning.',
+          question: 'Are resized batch images bundled into a ZIP download?',
+          answer: 'No. Each output appears as a separate Download image link showing byte size and pixel dimensions, up to a 48 MiB combined batch output ceiling.',
         },
         {
-          question: 'When should I use single-image Resize instead?',
-          answer: 'Use Resize image when each picture needs different dimensions or you want a visual preview beside the controls. Bulk resize applies one identical rule to every file.',
+          question: 'What happens if I leave both Width and Height blank in Fit or Exact mode?',
+          answer: 'At least one dimension is required for Fit and Exact modes; leaving both blank stops the run with a settings error. Switch to Percentage of original to scale uniformly via Scale (%).',
+        },
+        {
+          question: 'How do I resize more than 10 images or export JPGs in a ZIP?',
+          answer: 'Bulk resize images caps at 10 inputs and outputs lossless PNGs. For up to 20 files exported as JPG or WebP inside a ZIP archive, use Batch Compress or Batch Convert.',
         },
       ],
-      relatedSlugs: ['resize-image', 'compress-image', 'image-transform'],
+      relatedSlugs: ['resize-image', 'batch-compress', 'image-optimizer'],
     },
   },
 };

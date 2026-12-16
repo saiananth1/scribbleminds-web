@@ -12,36 +12,36 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const muteOptions = [
   {
-    situation: 'Need the removed sound as its own file',
-    advice: 'Capture the soundtrack separately from the same source, then keep whichever track the edit needs.',
-    next: { label: 'Extract the soundtrack instead', href: '/media-tools/extract-audio/' },
+    situation: 'Need to keep the soundtrack separately',
+    advice: 'Mute Video omits audio from the exported file completely. Extract the audio track from the source video before removing it.',
+    next: { label: 'Save audio first with Extract Audio', href: '/media-tools/extract-audio/' },
   },
   {
-    situation: 'Silent clip must play in a strict MP4-only player',
-    advice: 'Run the muted copy through Video Converter with Format set to mp4 and confirm the download ends in .mp4.',
-    next: { label: 'Convert the silent copy to MP4', href: '/media-tools/video-converter/' },
+    situation: 'Clip runs longer than 120 seconds',
+    advice: 'Real-time recording stops at two minutes per run. Split or trim long recordings into shorter clips before muting.',
+    next: { label: 'Trim clips under 120 s first', href: '/media-tools/video-trim/' },
   },
   {
-    situation: 'Only one noisy section needs cutting',
-    advice: 'Cut the highlight first so the real-time recorder handles seconds of footage instead of the whole upload.',
-    next: { label: 'Trim the noisy section first', href: '/media-tools/video-trim/' },
+    situation: 'Silent copy is still too large to share',
+    advice: 'Mute Video keeps full source resolution at ~2.5 Mbps. Run the silent clip through Video Compress to shrink width and bitrate.',
+    next: { label: 'Shrink the muted video', href: '/media-tools/video-compress/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="mute-video-example">
-    <h2 id="mute-video-example" tabindex="-1">Remove sound but keep the picture</h2>
-    <p>A 320 × 180 clip.mp4 with background noise replays once and downloads as clip-mute-video.webm — or .mp4 where the recorder only supports MP4 — with the audio track removed and the status confirming the silent copy.</p>
-    <p>Processing follows playback, so a 60-second clip takes about 60 seconds and needs the tab visible. There are no format or trim choices, and silent sources simply stay silent.</p>
+    <h2 id="mute-video-example" tabindex="-1">Example: creating a silent copy of clip.mp4</h2>
+    <p>Choosing a 320 × 180 video named <code>clip.mp4</code> and clicking <strong>Mute Video</strong> draws every frame to a 320 × 180 canvas at 30 fps and ~2.5 Mbps with no audio stream attached. When playback completes, it downloads <code>clip-mute-video.webm</code> (or <code>.mp4</code> if your browser selects MP4) and displays <code>Removed the audio track (re-recorded video only).</code></p>
+    <p>Recording follows 1× playback up to 120 seconds per run while the tab stays visible. Already-silent videos produce a silent re-recorded copy, and unsupported codecs fail cleanly at video load.</p>
   </section>
 
   <ToolGuideOptions
-    id="mute-video-followups"
-    title="Decide what the silent copy is for"
-    intro="A muted clip is a starting point — route it to the next job."
-    options={settingChoices}
+    id="mute-video-decisions"
+    title="Saving audio, trimming, or shrinking silent video"
+    intro="Keep the original file if you may need the audio later, or follow up to reduce resolution and length."
+    options={muteOptions}
   />
 </ToolLandingGuide>

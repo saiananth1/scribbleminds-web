@@ -1,0 +1,261 @@
+---
+// Delivery tradeoff orientation for AVIF to WebP. Wraps the generic workbench
+// on both routes while preserving the working form untouched.
+// The panel is read-only guidance plus quality shortcuts: preset buttons write
+// to the real Quality input, and the notes mirror the real Quality / Width /
+// Height controls plus the chosen file's byte size (read locally for display).
+---
+<div class="avw-wrap">
+  
+  <slot />
+<section class="tool-interface-prehero avw-helper" aria-labelledby="avw-helper-title">
+    <h2 class="avw-title" id="avw-helper-title">Delivery check: WebP buys compatibility, not smaller bytes</h2>
+    <div class="avw-cols">
+      <div class="avw-block">
+        <h3 class="avw-sub">Lossless or lossy?</h3>
+        <div class="avw-presets" role="group" aria-label="Compression presets">
+          <button type="button" data-avw-quality="" aria-pressed="true">Lossless</button>
+          <button type="button" data-avw-quality="85" aria-pressed="false">85</button>
+          <button type="button" data-avw-quality="75" aria-pressed="false">75</button>
+        </div>
+        <p class="avw-line" data-avw-mode aria-live="polite">Blank quality → lossless WebP (VP8L): every pixel exact, alpha intact, largest file. Best for graphics with transparency.</p>
+        <p class="avw-fine">AVIF compresses further than WebP, so the download usually reads larger than the AVIF above at the same look. If the result feels heavy, re-run with 75–85 or set a width. Shortcuts fill the real quality field below.</p>
+      </div>
+      <div class="avw-block">
+        <h3 class="avw-sub">Your source and size plan</h3>
+        <p class="avw-line" data-avw-source aria-live="polite">No file chosen yet — pick an AVIF to see its byte size here.</p>
+        <p class="avw-line" data-avw-size>Size fields blank → original dimensions kept.</p>
+        <p class="avw-fine">Still AVIF only — sequences are refused, not reduced to a first frame. Exports map to 8-bit sRGB and strip metadata, so check bright highlights before publishing. Sizes are measured on your device; compare the source bytes above with the result row after converting.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function () {
+    var form = document.querySelector('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-browser-tool') || '{}');
+      if (config.slug && config.slug !== 'avif-to-webp') return;
+    } catch (e) { /* fall through: bind by field names */ }
+
+    var helper = form.closest('.avw-wrap')?.querySelector('.avw-helper');
+    if (!helper) {
+      helper = document.querySelector('.avw-wrap .avw-helper');
+    }
+    if (!helper) return;
+
+    const qualityInput = form.querySelector<HTMLInputElement>('input[name="quality"]');
+    var widthInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+    var heightInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+    let selectedFile: File | undefined;
+    var clearBtn = form.querySelector<HTMLElement>('[data-clear]');
+    var modeNote = helper.querySelector<HTMLElement>('[data-avw-mode]');
+    var sourceNote = helper.querySelector<HTMLElement>('[data-avw-source]');
+    var sizeNote = helper.querySelector<HTMLElement>('[data-avw-size]');
+    var presets = Array.prototype.slice.call(helper.querySelectorAll<HTMLElement>('[data-avw-quality]'));
+
+    function formatBytes(bytes: number) {
+      if (!isFinite(bytes)) return '';
+      if (bytes < 1024) return bytes + ' bytes';
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / 1048576).toFixed(2) + ' MB';
+    }
+
+    const qualityValue = () => {
+      if (!qualityInput) return '';
+      return String(qualityInput.value || '').trim();
+    }
+
+    function updateMode() {
+      var raw = qualityValue();
+      var n = Number(raw);
+      if (modeNote) {
+        if (raw === '') {
+          modeNote.textContent = 'Blank quality → lossless WebP (VP8L): every pixel exact, alpha intact, largest file. Best for graphics with transparency.';
+        } else if (raw === '85') {
+          modeNote.textContent = 'Quality 85 → lossy WebP: alpha stays exact, colors stay close, file reads much smaller than lossless. Good balance for photos headed to the web.';
+        } else if (raw === '75') {
+          modeNote.textContent = 'Quality 75 → smaller lossy WebP: alpha stays exact, interiors stay close, sharp edges may shift. Use when bytes matter more than pixel perfection.';
+        } else if (isFinite(n) && n >= 1 && n <= 100) {
+          modeNote.textContent = 'Quality ' + Math.round(n) + ' → lossy WebP: alpha stays exact while detail is quantized. Lower numbers shrink the download further.';
+        } else {
+          modeNote.textContent = 'Quality must be 1–100, or blank for lossless. Fix the quality field to run.';
+        }
+      }
+      presets.forEach(function (button) {
+        button.setAttribute('aria-pressed', String(button.getAttribute('data-avw-quality') === raw));
+      });
+    }
+
+    function updateSource() {
+      if (!sourceNote) return;
+      const file = selectedFile;
+      if (!file) {
+        sourceNote.textContent = 'No file chosen yet — pick an AVIF to see its byte size here.';
+        return;
+      }
+      var name = file.name || 'AVIF source';
+      sourceNote.textContent = 'Source ' + name + ' · ' + formatBytes(file.size) + ' — compare with the result row after converting; the WebP usually reads larger.';
+    }
+
+    function dimensionValue(input: HTMLInputElement | null) {
+      if (!input) return '';
+      var raw = String(input.value || '').trim();
+      var n = Number(raw);
+      if (raw === '') return '';
+      if (!isFinite(n) || Math.round(n) < 1) return 'invalid';
+      return String(Math.round(n));
+    }
+
+    function updateSize() {
+      if (!sizeNote) return;
+      var w = dimensionValue(widthInput);
+      var h = dimensionValue(heightInput);
+      if (w === 'invalid' || h === 'invalid') {
+        sizeNote.textContent = 'Width and height must be positive whole pixels within 4096 — fix the size fields to run.';
+        return;
+      }
+      if (w === '' && h === '') {
+        sizeNote.textContent = 'Size fields blank → original dimensions kept.';
+      } else if (w !== '' && h !== '') {
+        sizeNote.textContent = 'Fit within ' + w + ' × ' + h + ' px → output scales proportionally inside that box.';
+      } else if (w !== '') {
+        sizeNote.textContent = 'Fit to ' + w + ' px wide → height scales proportionally.';
+      } else {
+        sizeNote.textContent = 'Fit to ' + h + ' px tall → width scales proportionally.';
+      }
+    }
+
+    function refresh() {
+      updateMode();
+      updateSource();
+      updateSize();
+    }
+
+    presets.forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!qualityInput) return;
+        qualityInput.value = button.getAttribute('data-avw-quality') || '';
+        qualityInput.dispatchEvent(new Event('input', { bubbles: true }));
+        qualityInput.dispatchEvent(new Event('change', { bubbles: true }));
+        updateMode();
+        if (typeof qualityInput.focus === 'function') {
+          try { qualityInput.focus({ preventScroll: true }); } catch (e) { /* older browsers */ }
+        }
+      });
+    });
+
+    if (qualityInput) {
+      qualityInput.addEventListener('input', updateMode);
+      qualityInput.addEventListener('change', updateMode);
+    }
+    if (widthInput) {
+      widthInput.addEventListener('input', updateSize);
+      widthInput.addEventListener('change', updateSize);
+    }
+    if (heightInput) {
+      heightInput.addEventListener('input', updateSize);
+      heightInput.addEventListener('change', updateSize);
+    }
+    form.addEventListener('tool-files', (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      selectedFile = event.detail?.[0];
+      updateSource();
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        window.setTimeout(refresh, 0);
+      });
+    }
+    form.addEventListener('reset', function () {
+      selectedFile = undefined;
+      window.setTimeout(refresh, 0);
+    });
+
+    refresh();
+  })();
+</script>
+<style>
+  .avw-wrap {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .avw-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .avw-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .avw-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .avw-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .avw-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .avw-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .avw-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .avw-presets button {
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .avw-presets button:hover {
+    background: var(--hover);
+  }
+  .avw-presets button[aria-pressed='true'] {
+    background: var(--active);
+    border-color: var(--primary);
+  }
+  .avw-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .avw-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -1,0 +1,274 @@
+<div class="comm-frame">
+  <slot />
+</div>
+
+<style>
+  .comm-frame {
+    display: contents;
+  }
+
+  .comm-frame :global(.comm-preview) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    padding: 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .comm-frame :global(.comm-eyebrow) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .comm-frame :global(.comm-readout) {
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    font-weight: 650;
+    line-height: 1.4;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .comm-frame :global(.comm-track) {
+    display: flex;
+    block-size: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+    min-inline-size: 0;
+  }
+
+  .comm-frame :global(.comm-seg) {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .comm-frame :global(.comm-seg.is-comm) {
+    background: var(--primary);
+  }
+
+  .comm-frame :global(.comm-seg.is-rest) {
+    background: color-mix(in srgb, var(--primary) 28%, var(--canvas));
+  }
+
+  .comm-frame :global(.comm-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+
+  .comm-frame :global(.comm-legend li) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .comm-frame :global(.comm-swatch) {
+    inline-size: 10px;
+    block-size: 10px;
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+  }
+
+  .comm-frame :global(.comm-swatch.is-comm) {
+    background: var(--primary);
+  }
+
+  .comm-frame :global(.comm-swatch.is-rest) {
+    background: color-mix(in srgb, var(--primary) 28%, var(--canvas));
+  }
+
+  .comm-frame :global(.comm-caption) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .comm-frame :global(.comm-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+
+  @media (max-width: 479px) {
+    .comm-frame :global(.comm-preview) {
+      padding: 10px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const money = (n: number): string => {
+      return "USD " + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    const pct1 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    };
+
+    const rateLabel = (n: number): string => {
+      return Number.isInteger(n) ? n.toString() : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    };
+
+    const clampPct = (n: number): number => {
+      if (!Number.isFinite(n)) return 0;
+      if (n < 0) return 0;
+      if (n > 100) return 100;
+      return n;
+    };
+
+    const parseField = (el: HTMLInputElement | null, fallback: number): number => {
+      if (!el) return fallback;
+      const v: number = Number(el.value);
+      return Number.isFinite(v) ? Math.max(0, v) : fallback;
+    };
+
+    const setWidth = (el: HTMLElement, pct: number): void => {
+      el.style.width = clampPct(pct).toFixed(2) + "%";
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.commEnhanced === "true") return;
+      const salesEl = form.querySelector<HTMLInputElement>('input[name="sales"]');
+      const rateEl = form.querySelector<HTMLInputElement>('input[name="rate"]');
+      const fields = form.querySelector(".wb-fields");
+      if (!salesEl || !rateEl || !fields) return;
+      form.dataset.commEnhanced = "true";
+
+      const preview = document.createElement("div");
+      preview.className = "comm-preview";
+
+      const eyebrow = document.createElement("p");
+      eyebrow.className = "comm-eyebrow";
+      eyebrow.textContent = "Payout preview";
+      preview.append(eyebrow);
+
+      const readout = document.createElement("p");
+      readout.className = "comm-readout";
+      readout.setAttribute("aria-live", "polite");
+      preview.append(readout);
+
+      const track = document.createElement("div");
+      track.className = "comm-track";
+      track.setAttribute("aria-hidden", "true");
+      const segComm = document.createElement("div");
+      segComm.className = "comm-seg is-comm";
+      const segRest = document.createElement("div");
+      segRest.className = "comm-seg is-rest";
+      track.append(segComm, segRest);
+      preview.append(track);
+
+      const legend = document.createElement("ul");
+      legend.className = "comm-legend";
+      const commItem = document.createElement("li");
+      const commSwatch = document.createElement("span");
+      commSwatch.className = "comm-swatch is-comm";
+      commSwatch.setAttribute("aria-hidden", "true");
+      const commText = document.createElement("span");
+      commItem.append(commSwatch, commText);
+      const restItem = document.createElement("li");
+      const restSwatch = document.createElement("span");
+      restSwatch.className = "comm-swatch is-rest";
+      restSwatch.setAttribute("aria-hidden", "true");
+      const restText = document.createElement("span");
+      restItem.append(restSwatch, restText);
+      legend.append(commItem, restItem);
+      preview.append(legend);
+
+      const caption = document.createElement("p");
+      caption.className = "comm-caption";
+      preview.append(caption);
+
+      const note = document.createElement("p");
+      note.className = "comm-note";
+      note.textContent = "Mirrors the result rows: negative entries count as zero and an empty rate counts as zero.";
+      preview.append(note);
+
+      fields.after(preview);
+
+      const update = (): void => {
+        const sales: number = parseField(salesEl, 25000);
+        const rate: number = parseField(rateEl, 8);
+        const comm: number = sales * (rate / 100);
+        const rest: number = sales - comm;
+
+        if (sales <= 0) {
+          readout.textContent = "No payout yet \u2014 " + money(0) + " in sales pays " + money(0) + " at any rate.";
+          setWidth(segComm, 0);
+          setWidth(segRest, 100);
+          commText.textContent = "Commission " + money(0);
+          restText.textContent = "From sales " + money(0);
+          caption.textContent = "Enter a sales volume to see the per-point value of each rate point.";
+          return;
+        }
+
+        readout.textContent =
+          money(comm) + " commission on " + money(sales) + " at " + rateLabel(rate) + "%";
+        setWidth(segComm, (comm / sales) * 100);
+        setWidth(segRest, (Math.max(0, rest) / sales) * 100);
+        commText.textContent = "Commission " + money(comm) + " (" + pct1(clampPct((comm / sales) * 100)) + "%)";
+        restText.textContent = "Company keeps " + money(Math.max(0, rest));
+
+        const perPoint: number = sales / 100;
+        if (perPoint <= 0) {
+          caption.textContent = "This rate sits outside 0\u2013100, so the split above is capped for display.";
+        } else {
+          caption.textContent =
+            "Each rate point is worth " + money(perPoint) + " at this volume. One more point would pay " + money(comm + perPoint) + ".";
+        }
+      };
+
+      salesEl.addEventListener("input", update);
+      rateEl.addEventListener("input", update);
+      form.addEventListener("submit", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "commission-calculator") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

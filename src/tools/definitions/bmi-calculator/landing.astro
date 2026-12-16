@@ -1,21 +1,47 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Set Weight (kg).",
-  "Set Height (cm).",
-  "Select Calculate BMI to see your result and category.",
+const { marketing, slug } = Astro.props;
+
+const bmiPrepChoices = [
+  {
+    situation: 'Your weight is recorded in pounds',
+    advice: 'Convert pounds to kilograms before filling Weight (kg); 154.3 lb is about 70 kg. Leaving Weight (kg) blank clamps down to 1 kg.',
+    next: { label: 'Convert pounds to kilograms', href: '/utilities-tools/weight-converter/' },
+  },
+  {
+    situation: 'Your height is in feet and inches or metres',
+    advice: 'Convert to centimetres first—enter 175 rather than 1.75. Any number below 50 clamps up to 50 cm, turning 70 kg into BMI 280.00 (Obese).',
+    next: { label: 'Convert feet and inches to cm', href: '/utilities-tools/unit-converter/' },
+  },
+  {
+    situation: 'You want daily energy targets after checking BMI',
+    advice: 'Use the same weight in kilograms and height in centimetres with your age, sex, and activity factor to estimate maintenance calories.',
+    next: { label: 'Estimate daily calories (TDEE)', href: '/utilities-tools/calorie-calculator/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">How to read the result</h2>
-    <p>For example, a weight of 70 kg and a height of 175 cm give a BMI of 22.86. Enter height in centimetres, so use 175 rather than 1.75.</p>
-    <p>BMI is a screening measure. It cannot diagnose a health condition or tell you how much of your weight comes from muscle or body fat.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="bmi-example-heading">
+    <h2 id="bmi-example-heading" tabindex="-1">Example: 70 kg at 175 cm and the 25.00 cutoff</h2>
+    <p>Entering <strong>70 kg</strong> and <strong>175 cm</strong> outputs headline <strong>BMI 22.9 (Normal range)</strong> with table row <strong>22.86</strong>. The category check tests the unrounded score against the 18.5, 25, and 30 cutoffs before rounding for display.</p>
+    <p>Near a boundary, <strong>80.99 kg</strong> at <strong>180 cm</strong> computes 24.997, displaying <strong>25.00</strong> while staying in <strong>Normal range</strong>, whereas <strong>81 kg</strong> hits exact 25 and shifts to <strong>Overweight</strong>. BMI is a basic screening ratio and cannot separate muscle from body fat.</p>
   </section>
+
+  <ToolGuideOptions
+    id="bmi-input-checks"
+    title="Preparing units and next checks for BMI"
+    intro="Verify metric inputs before running Calculate BMI, since fields clamp to safe minimums rather than showing unit warnings."
+    options={bmiPrepChoices}
+  />
 </ToolLandingGuide>

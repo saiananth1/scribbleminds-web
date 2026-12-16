@@ -15,6 +15,8 @@ export async function expectCompactLanding(page: Page, route: string) {
   await page.setViewportSize({ width: 320, height: 640 });
   const response = await page.goto(route);
   expect(response?.status()).toBe(200);
+  const prehero = page.locator('.tool-interface-prehero');
+  if (await prehero.count()) await expect(prehero.first()).toBeHidden();
   await expectPublicGuide(page);
   const guide = page.locator('.tool-marketing-stack');
   const steps = guide.locator('.landing-howto ol > li');

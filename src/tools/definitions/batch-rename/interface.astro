@@ -1,0 +1,349 @@
+<div class="brn" data-brn>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-brn]');
+    if (!root || root.dataset.brnReady) return;
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug || '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'batch-rename') return;
+    root.dataset.brnReady = 'true';
+
+    const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const modeSel = form.querySelector<HTMLSelectElement>('#wb-batch-rename-mode');
+    const prefixInput = form.querySelector<HTMLInputElement>('#wb-batch-rename-prefix');
+    const startInput = form.querySelector<HTMLInputElement>('#wb-batch-rename-start');
+    const padInput = form.querySelector<HTMLInputElement>('#wb-batch-rename-pad');
+    const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
+    const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+    const drop = form.querySelector<HTMLElement>('[data-wb-drop]');
+    const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+    if (!fileInput || !modeSel || !prefixInput || !startInput || !padInput || !inputPanel || !submitRow) return;
+
+    const PREVIEW_LIMIT = 8;
+
+    const preview = document.createElement('div');
+    preview.setAttribute('data-brn-preview', '');
+    const title = document.createElement('p');
+    title.setAttribute('data-brn-title', '');
+    title.textContent = 'Rename preview';
+    const count = document.createElement('p');
+    count.setAttribute('data-brn-count', '');
+    count.setAttribute('aria-live', 'polite');
+    const pattern = document.createElement('p');
+    pattern.setAttribute('data-brn-pattern', '');
+    const list = document.createElement('ol');
+    list.setAttribute('data-brn-list', '');
+    const warnings = document.createElement('ul');
+    warnings.setAttribute('data-brn-warnings', '');
+    warnings.setAttribute('aria-live', 'polite');
+    warnings.hidden = true;
+    const facts = document.createElement('p');
+    facts.setAttribute('data-brn-facts', '');
+    facts.textContent =
+      'Order follows the order you added files. Extension follows the last dot. Everything runs locally in this browser.';
+    preview.append(title, count, pattern, list, warnings, facts);
+    inputPanel.insertBefore(preview, submitRow);
+
+    let dropped: File[] | null = null;
+    const currentFiles = (): File[] => {
+      if (dropped && dropped.length) return dropped;
+      return fileInput.files ? Array.from(fileInput.files) : [];
+    };
+
+    const splitName = (name: string): { base: string; ext: string } => {
+      if (!name.includes('.')) return { base: name, ext: '' };
+      const ext = '.' + (name.split('.').pop() ?? '');
+      const base = name.slice(0, name.length - ext.length);
+      return { base, ext };
+    };
+
+    const readSettings = (): { mode: string; prefix: string; start: number; pad: number } => {
+      const rawMode = modeSel.value || 'numbering';
+      const mode = rawMode === 'prefix' || rawMode === 'suffix' ? rawMode : 'numbering';
+      const prefix = (prefixInput.value || 'file').trim() || 'file';
+      const start = Math.max(0, Math.round(Number(startInput.value) || 1));
+      const pad = Math.max(1, Math.min(6, Math.round(Number(padInput.value) || 3)));
+      return { mode, prefix, start, pad };
+    };
+
+    const buildName = (original: string, index: number, mode: string, prefix: string, start: number, pad: number): string => {
+      const parts = splitName(original);
+      if (mode === 'prefix') return prefix + '-' + parts.base + parts.ext;
+      if (mode === 'suffix') return parts.base + '-' + prefix + parts.ext;
+      return prefix + '-' + String(start + index).padStart(pad, '0') + parts.ext;
+    };
+
+    const update = (): void => {
+      const files = currentFiles();
+      const settings = readSettings();
+      const mode = settings.mode;
+      const prefix = settings.prefix;
+      const start = settings.start;
+      const pad = settings.pad;
+
+      if (!files.length) {
+        count.textContent = 'No files yet — choose files above to preview new names.';
+      } else {
+        const noun = files.length === 1 ? 'file' : 'files';
+        count.textContent = files.length + ' ' + noun + ' · ' + mode;
+      }
+
+      if (mode === 'prefix') {
+        pattern.textContent = 'Prefix keeps each stem: ' + prefix + '-name.ext · Start and pad are ignored.';
+      } else if (mode === 'suffix') {
+        pattern.textContent = 'Suffix keeps each stem: name-' + prefix + '.ext · Start and pad are ignored.';
+      } else {
+        pattern.textContent =
+          'Numbering: ' + prefix + '-' + String(start).padStart(pad, '0') + ' → ' + prefix + '-' + String(start + 1).padStart(pad, '0') + ' · start ' + start + ', pad ' + pad;
+      }
+
+      list.replaceChildren();
+      if (!files.length) {
+        const empty = document.createElement('li');
+        empty.setAttribute('data-brn-empty', '');
+        empty.textContent = 'Pick files with Choose files. Numbering follows the order you added them.';
+        list.append(empty);
+      } else {
+        files.slice(0, PREVIEW_LIMIT).forEach((f: File, idx: number) => {
+          const original = f.name || 'file ' + (idx + 1);
+          const next = buildName(f.name, idx, mode, prefix, start, pad);
+          const li = document.createElement('li');
+          const num = document.createElement('span');
+          num.setAttribute('data-brn-num', '');
+          num.setAttribute('aria-hidden', 'true');
+          num.textContent = String(idx + 1);
+          const oldName = document.createElement('span');
+          oldName.setAttribute('data-brn-old', '');
+          oldName.textContent = original;
+          oldName.title = original;
+          const arrow = document.createElement('span');
+          arrow.setAttribute('data-brn-arrow', '');
+          arrow.setAttribute('aria-hidden', 'true');
+          arrow.textContent = '→';
+          const newName = document.createElement('span');
+          newName.setAttribute('data-brn-new', '');
+          newName.textContent = next;
+          newName.title = next;
+          li.append(num, oldName, arrow, newName);
+          list.append(li);
+        });
+        if (files.length > PREVIEW_LIMIT) {
+          const more = document.createElement('li');
+          more.setAttribute('data-brn-more', '');
+          more.textContent =
+            '+' + (files.length - PREVIEW_LIMIT) + ' more — press Batch Rename to see the full table.';
+          list.append(more);
+        }
+      }
+
+      const notes: string[] = [];
+      if (files.length) {
+        if (prefixInput.value.trim() === '') notes.push('Empty text falls back to “file”.');
+        const rawPadRounded = Math.round(Number(padInput.value) || 3);
+        const clampedPad = Math.max(1, Math.min(6, rawPadRounded));
+        if (clampedPad !== rawPadRounded) {
+          notes.push('Pad is clamped to 1–6 digits (now ' + pad + ').');
+        }
+        const rawStartValue = Number(startInput.value);
+        if (startInput.value.trim() !== '' && !Number.isInteger(rawStartValue) && Number.isFinite(rawStartValue)) {
+          notes.push('Start is rounded to a whole number (now ' + start + ').');
+        }
+        if (Number.isFinite(rawStartValue) && Math.round(rawStartValue) < 0) {
+          notes.push('Start cannot go below 0 (now ' + start + ').');
+        }
+        if (mode === 'numbering') {
+          const overflows = files.some((_f: File, i: number) => String(start + i).length > pad);
+          if (overflows) notes.push('Numbers grow past the pad instead of truncating (for example 99 → 100).');
+        }
+        const seen = new Map<string, number>();
+        files.forEach((f: File, i: number) => {
+          const next = buildName(f.name, i, mode, prefix, start, pad);
+          seen.set(next, (seen.get(next) ?? 0) + 1);
+        });
+        const dupes = [...seen.entries()].filter((entry) => entry[1] > 1);
+        if (dupes.length) {
+          const first = dupes[0];
+          const extra = dupes.length > 1 ? ' (+' + (dupes.length - 1) + ' more)' : '';
+          notes.push('Duplicate output name: “' + first[0] + '” appears ' + first[1] + ' times' + extra + ' — the ZIP keeps every copy under the same name.');
+        }
+        const multiDot = files.some((f: File) => (f.name.match(/\./g) ?? []).length > 1);
+        if (multiDot) notes.push('Only the part after the last dot is kept as the extension (archive.tar.gz → .gz).');
+        const noExt = files.some((f: File) => !f.name.includes('.'));
+        if (noExt) notes.push('Files without a dot keep no extension.');
+      }
+      warnings.replaceChildren();
+      if (!notes.length) {
+        warnings.hidden = true;
+      } else {
+        notes.forEach((text: string) => {
+          const li = document.createElement('li');
+          li.textContent = text;
+          warnings.append(li);
+        });
+        warnings.hidden = false;
+      }
+    };
+
+    fileInput.addEventListener('change', () => {
+      dropped = null;
+      update();
+    });
+    if (drop) {
+      drop.addEventListener('drop', (e: Event) => {
+        const dt = (e as DragEvent).dataTransfer;
+        if (dt && dt.files && dt.files.length) {
+          dropped = Array.from(dt.files);
+          window.setTimeout(update, 0);
+        }
+      });
+    }
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    form.addEventListener('reset', () => {
+      dropped = null;
+      window.setTimeout(update, 0);
+    });
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        dropped = null;
+        window.setTimeout(update, 0);
+      });
+    }
+    const appReset = document.querySelector<HTMLElement>('[data-app-reset]');
+    if (appReset) {
+      appReset.addEventListener('click', () => {
+        dropped = null;
+        window.setTimeout(update, 0);
+      });
+    }
+    update();
+  })();
+</script>
+<style>
+  .brn {
+    display: contents;
+  }
+  .brn :global([data-brn-preview]) {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .brn :global([data-brn-preview] [hidden]) {
+    display: none;
+  }
+  .brn :global([data-brn-title]) {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .brn :global([data-brn-count]) {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .brn :global([data-brn-pattern]) {
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .brn :global([data-brn-list]) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .brn :global([data-brn-list] li) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-inline-size: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .brn :global([data-brn-list] li[data-brn-empty]),
+  .brn :global([data-brn-list] li[data-brn-more]) {
+    border-style: dashed;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .brn :global([data-brn-num]) {
+    flex: none;
+    inline-size: 1.375rem;
+    block-size: 1.375rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--canvas);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .brn :global([data-brn-old]) {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .brn :global([data-brn-arrow]) {
+    flex: none;
+    color: var(--muted);
+  }
+  .brn :global([data-brn-new]) {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .brn :global([data-brn-warnings]) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .brn :global([data-brn-warnings] li) {
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--error);
+    background: var(--error-surface);
+    color: var(--error);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  .brn :global([data-brn-facts]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

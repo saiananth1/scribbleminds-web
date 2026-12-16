@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const converterDecisions = [
   {
-    situation: 'Embedding in a web page or sharing with Chrome users',
-    advice: 'Keep Format on webm; VP9 and VP8 capture is supported across Chromium and Firefox and keeps audio in sync.',
+    situation: 'Want WebM for web embeds and Chromium playback',
+    advice: 'Leave Format set to webm. Chrome, Edge, and Firefox natively support VP9 or VP8 video with Opus audio.',
   },
   {
-    situation: 'Uploading where only MP4 is accepted',
-    advice: 'Set Format to mp4 and confirm the download ends in .mp4; a .webm fallback means this browser cannot encode MP4.',
-    next: { label: 'Check playback details with Video Inspector', href: '/media-tools/video-inspector/' },
+    situation: 'Need smaller file size too',
+    advice: 'Video Converter uses a fixed ~2.5 Mbps bitrate at source dimensions. Switch to Video Compress to lower Width and bitrate together.',
+    next: { label: 'Shrink width and bitrate with Video Compress', href: '/media-tools/video-compress/' },
   },
   {
-    situation: 'File also needs to be smaller or shorter',
-    advice: 'Convert first for compatibility, then shrink or cut the converted file rather than stacking jobs into one run.',
-    next: { label: 'Shrink the converted file', href: '/media-tools/video-compress/' },
+    situation: 'Only want the soundtrack from the video',
+    advice: 'Instead of re-encoding video frames, capture only the audio stream.',
+    next: { label: 'Extract audio from the video', href: '/media-tools/extract-audio/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="video-converter-example">
-    <h2 id="video-converter-example" tabindex="-1">Example: MOV upload that must play as MP4</h2>
-    <p>A 40-second 1280 × 720 MOV with Format set to mp4 replays once in your tab and downloads as clip-converter.mp4 where MP4 encoding is supported, otherwise as clip-converter.webm. The picture stays 1280 × 720 and the soundtrack carries over.</p>
-    <p>Playback runs at normal speed up to 120 seconds per run, so a longer file stops at the cap. Files the browser cannot decode stop with a clear media-decode error instead of an empty download.</p>
+    <h2 id="video-converter-example" tabindex="-1">How browser video re-encoding works</h2>
+    <p>Converting a 1280 × 720 clip named <code>demo.mov</code> with <strong>Format</strong> set to <code>webm</code> plays the clip from start to finish in this tab at 30 fps and ~2.5 Mbps with audio, downloading <code>demo-converter.webm</code>. Choosing <code>mp4</code> requests native MP4 recording from the browser when available.</p>
+    <p>Conversion depends on HTML video playback and <code>MediaRecorder</code>: the source codec must play in your browser, each run caps at 120 seconds, and conversion takes as long as the clip’s runtime.</p>
   </section>
 
   <ToolGuideOptions
-    id="video-converter-format"
-    title="Choose WebM or MP4 for the destination"
-    intro="Pick the container the player or platform expects."
-    options={settingChoices}
+    id="video-converter-decisions"
+    title="Picking WebM, MP4, or a specialized export"
+    intro="Video Converter changes container encoding at full dimensions. Use a paired tool if you also need compression or audio extraction."
+    options={converterDecisions}
   />
 </ToolLandingGuide>

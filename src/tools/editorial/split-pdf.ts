@@ -5,72 +5,54 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
   en: {
     seo: {
       title: 'Split PDF by Page, Interval, or Custom Range',
-      description: 'Split an unlocked PDF locally by page, interval, visual break, or custom range. Use files up to 20 MB and 100 pages, and download PDF parts or a ZIP.',
+      description: 'Split an unlocked PDF up to 20 MB and 100 pages by every page, fixed N-page intervals, visual breaks, or custom semicolon ranges locally.',
+      heading: 'Split PDF',
     },
     marketing: {
-      subtitle: 'Separate a packet into chapters, pull out several groups of pages, or save one file per page. Preview the groups before you split.',
+      subtitle: 'Separate a packet into chapters, pull out groups of pages, or save one file per page after previewing outputs.',
       howToHeading: 'Split and save the parts',
       howToSteps: [
-        'Choose one unlocked PDF with Choose PDF up to 20 MB and 100 pages.',
-        'Set Split by, entering pages per file, page ranges, or visual breaks as needed.',
-        'Review Outputs to confirm file count, page numbers, and group boundaries.',
-        'Select Split PDF, then download parts individually or as a zip and check edge pages.',
+        'Select Choose PDF to open an unlocked PDF up to 20 MB and 100 pages.',
+        'Pick Every page, Every N pages, or Custom ranges under Split by, or click Break after page toggles.',
+        'Check the Outputs preview, select Split PDF, and download individual parts or the ZIP bundle.',
       ],
       features: [
         {
-          icon: 'layers',
-          title: 'Preview each part before exporting',
-          body: 'Read the Outputs line for the file count and page grouping. Count from the first page of the PDF, including the cover sheet.',
-        },
-        {
           icon: 'scissors',
-          title: 'Ranges that stay in ascending order',
-          body: 'Separate groups with semicolons and pages with commas, such as 1–3; 6; 8–10. Use numbers from 1 to the last page in ascending order.',
+          title: 'Live Outputs summary before exporting',
+          body: 'Lists the file count and page groups for the first six outputs so you verify boundaries before splitting.',
         },
         {
-          icon: 'eye',
-          title: 'Visual breaks for short documents',
-          body: 'On PDFs with 2–30 pages, select Break after page below a thumbnail to start a new part there without typing ranges.',
+          icon: 'grid',
+          title: 'Visual Break after page toggles',
+          body: 'PDFs from 2 to 30 pages show break buttons that switch Split by to Custom ranges automatically.',
+        },
+        {
+          icon: 'layers',
+          title: 'Commas group, semicolons separate',
+          body: 'Combine nonadjacent pages with commas like 1, 3–6 and separate each output PDF with a semicolon.',
         },
       ],
-      comparison: {
-        title: 'Choose how to break up the PDF',
-        columns: ['Mode', 'What to enter', 'What you get'],
-        rows: [
-          ['Every page', 'Choose the mode.', 'One PDF for each page, up to 30 files.'],
-          ['Every N pages', 'Enter a number in Pages per file.', 'Groups of that size, with a shorter last file if pages are left over.'],
-          ['Custom ranges', 'Enter one group per output. Separate groups with semicolons.', 'One PDF for each group, including groups of nonadjacent pages.'],
-          ['Visual breaks', 'Select Break after page below the thumbnail on a 2–30 page PDF.', 'A new part starts after each marked page.'],
-        ],
-      },
       faqsHeading: 'Split PDF',
       faqs: [
         {
           question: 'Why does Every page hit the file limit?',
-          answer: 'It creates one file per input page. For a PDF with more than 30 pages, choose Every N pages for larger groups or use Custom ranges in batches of up to 30 output groups.',
+          answer: 'The tool caps each run at 30 output PDFs and 80 MB total. For a PDF with more than 30 pages, pick Every N pages or enter batches of up to 30 groups in Custom ranges.',
         },
         {
           question: 'Why is a custom range marked invalid?',
-          answer: 'Use numbers from 1 to the last page. Write ranges in ascending order, such as 3–6. Use a comma between pages in a group and a semicolon between groups.',
+          answer: 'Count pages from physical PDF page 1 including cover sheets, write ascending ranges such as 3–6, use commas inside one output file, and use semicolons between files.',
         },
         {
-          question: 'Why are visual break buttons missing?',
-          answer: 'Break after page is available for PDFs with 2–30 pages. For a longer PDF, enter the groups directly with Custom ranges.',
+          question: 'Why are Break after page buttons missing?',
+          answer: 'Visual break buttons appear for PDFs with 2 to 30 pages. Longer files hide the toggle row so you can type intervals or Custom ranges directly.',
         },
         {
-          question: 'How can I save several selected pages into one new PDF?',
-          answer: 'Enter those pages in one Custom ranges group using commas. Extract PDF Pages also lets you select pages visually.',
-        },
-        {
-          question: 'Can I split a password-protected PDF?',
-          answer: 'Open the file with Unlock PDF and enter its password. Choose the unlocked copy for splitting.',
-        },
-        {
-          question: 'Does splitting a PDF upload the document?',
-          answer: 'Splitting and downloading happen in your browser. Nothing is uploaded.',
+          question: 'How are split files named and downloaded?',
+          answer: 'Every page saves -page-N.pdf while Every N pages and Custom ranges save -part-N.pdf. Multi-file runs also provide Download all (.zip) named -split.zip.',
         },
       ],
-      relatedSlugs: ['extract-pdf-pages', 'merge-pdf', 'organize-pdf'],
+      relatedSlugs: ['extract-pdf-pages', 'merge-pdf', 'delete-pdf-pages'],
     },
   },
 };

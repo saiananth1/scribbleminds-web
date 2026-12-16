@@ -2,42 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose an image to load it into the text workspace.",
-  "Type the words under Text, then set Size, Color, and Position.",
-  "Keep or clear Draw outline, select Add Text To Image, and download the PNG.",
-];
-const placementChoices = [
+const { marketing, slug } = Astro.props;
+
+const overlayChoices = [
   {
-    situation: 'Title over a quiet sky or sea band',
-    advice: 'Keep the default bottom-center with the outline on. On a 120 × 80 scene the words render at the 12 px floor with white glyphs ringed by a dark stroke, leaving the top band empty.',
+    situation: 'Text overlaps bright sky, grass, or mixed detail',
+    advice: 'Leave Draw outline checked with white (#ffffff) text so the dark semi-transparent stroke separates every letter from the photo. Uncheck Draw outline only over clean solid backgrounds.',
   },
   {
-    situation: 'Dark text on a light background',
-    advice: 'Pick a dark Color and clear Draw outline. The outline is a 65% black stroke that sharpens light lettering but muddies dark letters on pale areas.',
+    situation: 'Need lettering below the picture without hiding subjects',
+    advice: 'Overlay text sits inside the original dimensions. When you want a dedicated dark strip outside the photo so nothing underneath is covered, switch to a caption bar.',
+    next: { label: 'Attach an outside bar in Add Caption', href: '/image-tools/add-caption/' },
   },
   {
-    situation: 'Label that must survive cropping',
-    advice: 'Use Position center for a mark near the middle of the frame. For a plain label outside the picture instead, a caption bar keeps every photo pixel visible.',
-    next: { label: 'Add a caption bar instead', href: '/image-tools/add-caption/' },
+    situation: 'Need transparent opacity or a corner logo mark',
+    advice: 'Add Text To Image draws solid opaque lettering. Use Watermark Image when you want 10%–100% opacity control or a second PNG logo stamped in a corner.',
+    next: { label: 'Control opacity or stamp a logo in Watermark Image', href: '/image-tools/watermark-image/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="text-harbour-stamp">
-    <h2 id="text-harbour-stamp" tabindex="-1">Example: “Harbour” stamped on a 120 × 80 scene</h2>
-    <p>Typing <strong>Harbour</strong> at the defaults — <strong>Size</strong> 6, <strong>Color</strong> #ffffff, <strong>Position</strong> bottom-center, <strong>Draw outline</strong> on — renders 12 px type (the floor for an 80 px tall picture) and downloads <strong>scene-text.png</strong> at the same 120 × 80 size. The confirmation reads “Text placed (bottom-center).”</p>
-    <p>Raising Size to 30 lifts the type to the 24 px ceiling, while clearing the outline removes every dark stroke pixel from the band. Long lines shrink automatically to stay inside the edges, and the words are burned into the PNG — keep the unmarked file when wording may change.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="text-overlay-example">
+    <h2 id="text-overlay-example" tabindex="-1">Example: Size 6 on 80 px vs. 1080 px image heights</h2>
+    <p>Setting <strong>Size</strong> to <strong>6</strong> sets bold Inter text to 6% of image height, clamped between <strong>12 px</strong> and half the height. On a compact 120 × 80 px banner, 6% is 5 px so it clamps up to 12 px with a 2 px dark outline at <strong>bottom-center</strong>. On a 1920 × 1080 px photo, Size 6 renders at <strong>65 px</strong> with a 5.4 px stroke—keeping exact input dimensions as <code>&lt;name&gt;-text.png</code>.</p>
+    <p>Long phrases scale down automatically on one single line rather than wrapping onto multiple lines. Because lettering is flattened directly onto the exported PNG pixels, keep your unmarked file if you may revise the copy later; max canvas size is 40 megapixels.</p>
   </section>
+
   <ToolGuideOptions
-    id="place-readable-text"
-    title="Where should the words sit?"
-    intro="Anchor the baseline over a quiet area and match the outline to the lettering color."
-    options={placementChoices}
+    id="text-overlay-choices"
+    title="Choosing placement, outline, or another annotation tool"
+    intro="Pick settings that keep lettering readable without obscuring your main subject."
+    options={overlayChoices}
   />
 </ToolLandingGuide>

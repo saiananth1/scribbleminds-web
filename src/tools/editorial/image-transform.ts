@@ -4,60 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Image Transform — Flip, Rotate, Crop & Frame',
-      description:
-        'Flip, rotate, center-crop, and frame up to 20 images in one run. Snaps degrees to 90° steps and delivers PNG files or a ZIP.',
+      title: 'Image Transform — Rotate, Flip, Crop & Frame',
+      description: 'Rotate 0°–270°, flip, center-crop by aspect ratio, and add a 0–120 px border frame to up to 20 images at once, downloading PNG or ZIP.',
     },
     marketing: {
-      subtitle:
-        'Stack a flip, a quarter-turn rotation, a center crop, and a frame across up to 20 images at once.',
-      howToHeading: 'Transform a batch of images',
+      subtitle: 'Combine clockwise rotation, mirroring, aspect-ratio center cropping, and colored border framing on up to 20 images.',
+      howToHeading: 'Transform and frame one or more images',
       howToSteps: [
-        'Choose up to 20 images to open the Degrees, Flip, Crop ratio, and Frame thickness (px) controls.',
-        'Set Degrees to 0, 90, 180, or 270, pick Flip and Crop ratio, and set Frame thickness (px) up to 120.',
-        'Run Image Transform and download the PNG, or the ZIP when several files ran together.',
+        'Choose up to 20 image files under 40 megapixels each.',
+        'Set Degrees (0, 90, 180, or 270), Flip, Crop ratio, Frame thickness (px), and Frame color.',
+        'Select Image Transform and download the single PNG or transformed-images.zip archive.',
       ],
       features: [
         {
-          icon: 'rotate',
-          title: 'Fixed order pipeline',
-          body: 'Each image flips first, rotates clockwise, crops its center, then gains the frame, so a quarter turn reshapes the crop.',
-        },
-        {
           icon: 'layers',
-          title: 'One PNG or a ZIP',
-          body: 'A single image downloads as its stem plus -transformed, while multi-file runs deliver transformed-images.zip with every result.',
+          title: 'Single PNG or 20-file ZIP',
+          body: 'One input returns a PNG file immediately; two to 20 inputs bundle into transformed-images.zip using the same settings.',
         },
         {
-          icon: 'sliders',
-          title: 'Snapped degrees, capped frame',
-          body: 'Degrees outside 0, 90, 180, or 270 fall back to 0, and Frame thickness (px) clamps between 0 and 120.',
+          icon: 'crop',
+          title: 'Five aspect-ratio center crops',
+          body: 'Applies 1:1, 4:5, 16:9, 4:3, or 3:2 centered cropping to rotated dimensions before adding any border frame.',
+        },
+        {
+          icon: 'grid',
+          title: '0 to 120 px solid framing',
+          body: 'Adds a uniform colored border around the cropped canvas, adding twice Frame thickness (px) to final dimensions.',
         },
       ],
       faqsHeading: 'Image Transform questions',
       faqs: [
         {
-          question: 'How do Degrees and Flip combine?',
-          answer:
-            'Flip mirrors the source axes first, then Degrees rotates the result clockwise. Flip horizontal at Degrees 0 swaps left and right pairs, while 90 turns an 80 × 40 photo into 40 × 80.',
+          question: 'Why did entering 45 or -90 in Degrees produce no rotation?',
+          answer: 'Degrees accepts only 0, 90, 180, or 270 after rounding. Any other number such as 45, -90, or 360 runs as 0° without rotating the image.',
         },
         {
-          question: 'What does Crop ratio 1:1 do to a wide photo?',
-          answer:
-            'The crop centers on the rotated dimensions, so an 80 × 40 source becomes a centered 40 × 40 square cut from x = 20. Choose none to keep the full frame.',
+          question: 'What happens if I select more than 20 images?',
+          answer: 'The decoder loads at most 20 images per batch, so picking 21 or more stops the run with an error instead of trimming the list. Split larger folders into batches of 20.',
         },
         {
-          question: 'How does the frame change output size?',
-          answer:
-            'Frame thickness (px) pads every side in Frame color, so 6 px on an 80 × 40 image exports 92 × 52 with the picture starting at (6, 6). A 10 px frame adds 20 px to each dimension.',
-        },
-        {
-          question: 'Why did my 21-file run stop?',
-          answer:
-            'Decoding loads at most 20 files, so adding a 21st stops the run instead of trimming the batch. Split the set and run each part separately.',
+          question: 'In what order are flip, rotation, crop, and frame applied?',
+          answer: 'The processor applies Flip in source axes, rotates clockwise by Degrees, center-crops the rotated result to Crop ratio, and draws the colored Frame thickness (px) last around the outside.',
         },
       ],
-      relatedSlugs: ['rotate-image', 'flip-image', 'crop-image'],
+      relatedSlugs: ['rotate-image', 'flip-image', 'batch-crop'],
     },
   },
 };

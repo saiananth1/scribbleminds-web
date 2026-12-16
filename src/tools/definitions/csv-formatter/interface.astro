@@ -1,0 +1,302 @@
+---
+---
+<div class="cfmtlive-live">
+  <slot />
+  <section class="cfmtlive-panel" aria-labelledby="cfmtlive-title" data-cfmtlive-panel>
+    <div class="cfmtlive-head">
+      <h2 id="cfmtlive-title">Live delimiter and row check</h2>
+      <p class="cfmtlive-summary" data-cfmtlive-summary aria-live="polite">Paste rows into Input text above to see the detected separator and row widths before choosing a delimiter.</p>
+    </div>
+    <p class="cfmtlive-hint">This preview reads the same <strong>Input text</strong> box and <strong>Delimiter</strong> setting. Nothing here formats or copies; the result still comes from the Output panel after running CSV Formatter.</p>
+    <p class="cfmtlive-stats" data-cfmtlive-stats>Waiting for input.</p>
+    <p class="cfmtlive-warn" data-cfmtlive-warn hidden></p>
+    <div class="cfmtlive-table-wrap">
+      <table class="cfmtlive-table" aria-label="Live preview of the first parsed rows with the chosen output delimiter">
+        <thead><tr><th scope="col">Row</th><th scope="col">Cells</th><th scope="col">Rejoined with chosen delimiter</th></tr></thead>
+        <tbody data-cfmtlive-body>
+          <tr><td colspan="3">Waiting for input.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cfmtlive-foot">Preview trims cell edges and skips empty rows like the formatter, showing the first 3 rows. The full result with every row appears after CSV Formatter runs.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-cfmtlive-panel]');
+    if (root === null) return;
+    const scope = root.closest('.cfmtlive-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'csv-formatter') return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    if (input === null) return;
+    const delimiterSelect = form.querySelector<HTMLSelectElement>('select[name="delimiter"]');
+    const summary = root.querySelector<HTMLElement>('[data-cfmtlive-summary]');
+    const stats = root.querySelector<HTMLElement>('[data-cfmtlive-stats]');
+    const warn = root.querySelector<HTMLElement>('[data-cfmtlive-warn]');
+    const body = root.querySelector<HTMLElement>('[data-cfmtlive-body]');
+    if (summary === null || stats === null || warn === null || body === null) return;
+
+    const MAX_CHARS = 20000;
+    const ROWS_SHOWN = 3;
+    const PREVIEW_CHARS = 160;
+
+    const DELIM_LABELS: Record<string, string> = {
+      ',': 'comma (,)',
+      ';': 'semicolon (;)',
+      '|': 'pipe (|)',
+      '\t': 'TAB'
+    };
+
+    const decodeOutput = (value: string): string => {
+      return value === '\\t' ? '\t' : value.slice(0, 1);
+    };
+
+    const detectDelimiter = (text: string): string => {
+      const firstLine = text.split(/\r?\n/)[0] ?? '';
+      let best = ',';
+      let bestCount = 0;
+      const candidates: string[] = [',', '\t', ';', '|'];
+      for (const delim of candidates) {
+        const count = firstLine.split(delim).length - 1;
+        if (count > bestCount) {
+          bestCount = count;
+          best = delim;
+        }
+      }
+      return best;
+    };
+
+    const parseCsv = (text: string, delimiter: string): string[][] => {
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let cell = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i += 1) {
+        const ch = text[i];
+        const next = i + 1 < text.length ? text[i + 1] : '';
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            cell += '"';
+            i += 1;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cell += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === delimiter) {
+          row.push(cell);
+          cell = '';
+        } else if (ch === '\r' && next === '\n') {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = '';
+          i += 1;
+        } else if (ch === '\n' || ch === '\r') {
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = '';
+        } else {
+          cell += ch;
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+      return rows.filter((r: string[]): boolean => r.some((v: string): boolean => v.trim() !== ''));
+    };
+
+    const quoteCell = (value: string, delimiter: string): string => {
+      const needs = value.includes(delimiter) || value.includes('"') || value.includes('\n');
+      return needs ? '"' + value.replace(/"/g, '""') + '"' : value;
+    };
+
+    const shorten = (value: string): string => {
+      const points = Array.from(value);
+      return points.length > PREVIEW_CHARS ? points.slice(0, PREVIEW_CHARS).join('') + '…' : value;
+    };
+
+    const renderEmpty = (): void => {
+      summary.textContent = 'Paste rows into Input text above to see the detected separator and row widths before choosing a delimiter.';
+      stats.textContent = 'Waiting for input.';
+      warn.textContent = '';
+      warn.hidden = true;
+      body.textContent = '';
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.textContent = 'Waiting for input.';
+      td.colSpan = 3;
+      tr.appendChild(td);
+      body.appendChild(tr);
+    };
+
+    const render = (): void => {
+      const raw: string = input.value;
+      if (raw.trim() === '') {
+        renderEmpty();
+        return;
+      }
+      const sliced = raw.length > MAX_CHARS ? raw.slice(0, MAX_CHARS) : raw;
+      const truncated = raw.length > MAX_CHARS;
+      const detected = detectDelimiter(sliced);
+      const rows = parseCsv(sliced, detected);
+      if (rows.length === 0) {
+        renderEmpty();
+        return;
+      }
+      const outValue = delimiterSelect !== null ? delimiterSelect.value : ',';
+      const outDelim = decodeOutput(outValue);
+      const outLabel = DELIM_LABELS[outDelim] ?? outValue;
+      const inLabel = DELIM_LABELS[detected] ?? detected;
+      const widths = rows.map((r: string[]): number => r.length);
+      const maxCols = widths.reduce((a: number, b: number): number => Math.max(a, b), 0);
+      const uneven: number[] = [];
+      for (let i = 0; i < widths.length; i += 1) {
+        if (widths[i] !== widths[0]) uneven.push(i + 1);
+      }
+      const shownUneven = uneven.slice(0, 4);
+      summary.textContent = 'Detected ' + inLabel + ' input · ' + rows.length + (rows.length === 1 ? ' row' : ' rows') + ' · up to ' + maxCols + (maxCols === 1 ? ' column' : ' columns') + ' · output ' + outLabel + '.' + (truncated ? ' Long input: preview uses the first ' + MAX_CHARS + ' characters.' : '');
+      stats.textContent = 'First row has ' + widths[0] + (widths[0] === 1 ? ' cell' : ' cells') + (uneven.length > 0 ? '; ' + uneven.length + (uneven.length === 1 ? ' row differs' : ' rows differ') + ' in width (rows ' + shownUneven.join(', ') + (uneven.length > shownUneven.length ? ', …' : '') + ').' : '; all rows match the first row\u2019s width.');
+      if (uneven.length > 0) {
+        warn.textContent = 'Uneven rows are kept as they are by the formatter. Compare a few rows with the header before importing, or check widths with CSV Validator.';
+        warn.hidden = false;
+      } else {
+        warn.textContent = '';
+        warn.hidden = true;
+      }
+      body.textContent = '';
+      const shown = rows.slice(0, ROWS_SHOWN);
+      for (let i = 0; i < shown.length; i += 1) {
+        const trimmed = shown[i].map((c: string): string => c.trim());
+        const rejoined = trimmed.map((c: string): string => quoteCell(c, outDelim)).join(outDelim);
+        const tr = document.createElement('tr');
+        const num = document.createElement('td');
+        num.textContent = String(i + 1);
+        const count = document.createElement('td');
+        count.textContent = String(shown[i].length);
+        const line = document.createElement('td');
+        line.textContent = shorten(rejoined);
+        tr.appendChild(num);
+        tr.appendChild(count);
+        tr.appendChild(line);
+        body.appendChild(tr);
+      }
+    };
+
+    let timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 80);
+    };
+
+    input.addEventListener('input', schedule);
+    if (delimiterSelect !== null) delimiterSelect.addEventListener('change', render);
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', (): void => { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .cfmtlive-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .cfmtlive-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .cfmtlive-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .cfmtlive-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .cfmtlive-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cfmtlive-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .cfmtlive-hint,
+  .cfmtlive-stats,
+  .cfmtlive-warn,
+  .cfmtlive-foot {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .cfmtlive-warn {
+    border-inline-start: 3px solid var(--primary);
+    padding-inline-start: 10px;
+    color: var(--ink);
+  }
+  .cfmtlive-table-wrap {
+    margin-block-start: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .cfmtlive-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    background: var(--canvas);
+  }
+  .cfmtlive-table th,
+  .cfmtlive-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .cfmtlive-table thead th {
+    background: var(--canvas-soft);
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .cfmtlive-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+  @media (max-width: 479px) {
+    .cfmtlive-panel {
+      padding: 16px 14px;
+    }
+    .cfmtlive-table th,
+    .cfmtlive-table td {
+      padding: 8px 10px;
+    }
+  }
+</style>

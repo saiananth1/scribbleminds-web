@@ -12,35 +12,54 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const jwtNextChecks = [
   {
-    situation: 'Token shows exp with an EXPIRED flag',
-    advice: 'The numeric exp timestamp has passed. Treat the token as expired even though its claims still decode.',
+    situation: 'Need to verify an HS256 token signature',
+    advice: 'JWT Decoder only reads Base64URL segments and cannot check whether the signature matches a secret. Sign the header.payload prefix yourself to compare signatures.',
+    next: { label: 'Compute an HMAC-SHA256 digest', href: '/developer-tools/hmac-generator/' },
   },
   {
-    situation: 'Summary shows exp: None',
-    advice: 'The payload has no numeric exp — either the claim is absent or quoted as text. Check with the issuer whether expiry was intended.',
-    next: { label: 'Sign a test token with JWT Signer', href: '/developer-tools/jwt-generator/' },
+    situation: 'Creating or re-signing an HS256 token for testing',
+    advice: 'After inspecting claims such as sub, role, or exp, build a fresh signed three-part HS256 token with your test secret.',
+    next: { label: 'Sign an HS256 token with JWT Signer', href: '/developer-tools/jwt-generator/' },
   },
   {
-    situation: 'Token will not decode at all',
-    advice: 'A single segment without a dot is refused with the segments hint; segments that are not JSON produce the could-not-decode message. Re-copy the full string.',
-    next: { label: 'Inspect the raw text with Base64 Codec', href: '/developer-tools/base64-codec/' },
+    situation: 'Checking raw Base64URL segments or iat / nbf numbers',
+    advice: 'Because iat and nbf stay in Unix seconds inside payload, convert those numbers separately if you need human-readable UTC or local dates.',
+    next: { label: 'Convert Unix timestamps', href: '/developer-tools/timestamp-converter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="jwt-decode-limits">
-    <h2 id="jwt-decode-limits" tabindex="-1">Decoding reads claims; it never verifies</h2>
-    <p>A token carrying sub user-1042 and role editor decodes to a JSON block with header, payload, and signaturePresent true, plus a summary such as alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED). A two-part token without a signature decodes the same way with signaturePresent false.</p>
-    <p>Only the first two segments parse as JSON; the third is never decoded, so an invented signature still reports true. Never treat this output as proof of who issued the token — verify signatures with the signing key in your own service.</p>
+  <section class="guide-tip" aria-labelledby="jwt-decode-output">
+    <h2 id="jwt-decode-output" tabindex="-1">What JWT Decoder reads and ignores</h2>
+    <p>Leading and trailing whitespace is trimmed, then the first two dot-separated segments decode from Base64URL UTF-8 into formatted JSON. For example, pasting a token whose payload includes <code>"name":"Anaïs"</code> and numeric <code>"exp":1715779200</code> produces the summary <code>alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)</code> and this JSON output:</p>
+    <pre class="jwt-pre"><code>{`{
+  "header": { "alg": "HS256", "typ": "JWT" },
+  "payload": { "sub": "user-1042", "name": "Anaïs", "role": "editor", "exp": 1715779200 },
+  "signaturePresent": true
+}`}</code></pre>
+    <p>The third segment is never decoded or verified—<code>signaturePresent</code> only checks whether a non-empty third part exists. Never treat a decoded payload as verified proof of issuer or authenticity.</p>
   </section>
 
   <ToolGuideOptions
-    id="jwt-expiry-reading"
-    title="How to read the expiry line"
-    intro="The summary packs algorithm and expiry into one line."
-    options={settingChoices}
+    id="jwt-follow-up-checks"
+    title="What to check after decoding a JWT"
+    intro="Decoding shows claims on screen; follow-up steps depend on whether you need signature verification, new test tokens, or timestamp conversion."
+    options={jwtNextChecks}
   />
 </ToolLandingGuide>
+
+<style>
+  .jwt-pre {
+    margin-block: 16px;
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    font-size: .875rem;
+    line-height: 1.55;
+  }
+</style>

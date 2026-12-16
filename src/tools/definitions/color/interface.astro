@@ -1,0 +1,319 @@
+---
+/*
+Color Converter (slug `color`) takes one picker value and reports every code.
+The stock workflow hides two frictions: the native picker cannot paste a brand
+hex, and the result table has no per-value copy, so users retype codes and
+misread the two contrast numbers. This interface keeps the working controls and
+output untouched and adds a synced hex field with a live swatch plus copy
+buttons and a plain-words contrast note bound to the real output table.
+*/
+---
+<div class="color-frame" data-color-enh>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-color-enh]');
+    if (root === null) return;
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    if (form.dataset.colorReady === 'true') return;
+    let slug = '';
+    try {
+      const cfg = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = cfg.slug ?? '';
+    } catch (err) {
+      void err;
+      slug = '';
+    }
+    if (slug !== 'color') return;
+    const picker = form.querySelector<HTMLInputElement>('input[name="color"]');
+    const fields = form.querySelector<HTMLElement>('.wb-fields');
+    const outputStage = form.querySelector<HTMLElement>('[data-wb-output]');
+    if (picker === null || fields === null || outputStage === null) return;
+    form.dataset.colorReady = 'true';
+
+    const normalizeHex = (raw: string): string | null => {
+      const s = raw.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{3}$/.test(s)) {
+        const expanded = s.split('').map((c: string) => c + c).join('');
+        return '#' + expanded.toLowerCase();
+      }
+      if (/^[0-9a-fA-F]{6}$/.test(s)) {
+        return '#' + s.toLowerCase();
+      }
+      return null;
+    };
+
+    const pickerField = picker.closest('.wb-field');
+    const hexWrap = document.createElement('div');
+    hexWrap.className = 'color-hex-wrap';
+    const hexLabel = document.createElement('label');
+    const hexId = 'color-hex-text';
+    hexLabel.setAttribute('for', hexId);
+    hexLabel.textContent = 'Hex code to convert';
+    const hexRow = document.createElement('div');
+    hexRow.className = 'color-hex-row';
+    const dot = document.createElement('span');
+    dot.className = 'color-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const hexInput = document.createElement('input');
+    hexInput.type = 'text';
+    hexInput.id = hexId;
+    hexInput.name = 'color-hex-text';
+    hexInput.className = 'color-hex-input';
+    hexInput.value = picker.value.toLowerCase();
+    hexInput.setAttribute('spellcheck', 'false');
+    hexInput.setAttribute('autocomplete', 'off');
+    hexInput.setAttribute('maxlength', '7');
+    hexInput.setAttribute('placeholder', '#2251ff');
+    hexRow.append(dot, hexInput);
+    const hexHint = document.createElement('p');
+    hexHint.className = 'color-hex-hint';
+    hexHint.setAttribute('aria-live', 'polite');
+    hexHint.textContent = 'Type or paste 3 or 6 hex digits; the picker updates when the code is valid.';
+    hexWrap.append(hexLabel, hexRow, hexHint);
+    if (pickerField !== null && pickerField.parentElement !== null) {
+      pickerField.after(hexWrap);
+    } else {
+      fields.append(hexWrap);
+    }
+
+    const paintDot = (): void => {
+      dot.style.background = picker.value;
+      dot.title = picker.value.toLowerCase();
+    };
+
+    picker.addEventListener('input', () => {
+      if (document.activeElement !== hexInput) {
+        hexInput.value = picker.value.toLowerCase();
+      }
+      hexHint.textContent = 'Type or paste 3 or 6 hex digits; the picker updates when the code is valid.';
+      paintDot();
+    });
+    hexInput.addEventListener('input', () => {
+      const next = normalizeHex(hexInput.value);
+      if (next === null) {
+        hexHint.textContent = 'Enter 3 or 6 hex digits, like #225 or #2251ff.';
+        return;
+      }
+      hexHint.textContent = 'Type or paste 3 or 6 hex digits; the picker updates when the code is valid.';
+      if (picker.value.toLowerCase() !== next) {
+        picker.value = next;
+        picker.dispatchEvent(new Event('input', { bubbles: true }));
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      paintDot();
+    });
+    paintDot();
+
+    const assist = document.createElement('div');
+    assist.className = 'color-assist';
+    assist.setAttribute('data-color-assist', '');
+    const copiesLabel = document.createElement('p');
+    copiesLabel.className = 'color-assist-label';
+    copiesLabel.textContent = 'Copy one code';
+    const copyRow = document.createElement('div');
+    copyRow.className = 'color-copy-row';
+    const contrastNote = document.createElement('p');
+    contrastNote.className = 'color-contrast-note';
+    contrastNote.setAttribute('aria-live', 'polite');
+    contrastNote.textContent = 'Run Color Converter to see every code. Contrast rows compare this color against fixed white and black at the 4.5:1 body-text line.';
+    assist.append(copiesLabel, copyRow, contrastNote);
+    outputStage.after(assist);
+
+    const readRows = (): Array<{ label: string; value: string }> => {
+      const out: Array<{ label: string; value: string }> = [];
+      const rows = outputStage.querySelectorAll<HTMLTableRowElement>('table tr');
+      rows.forEach((tr: HTMLTableRowElement, idx: number) => {
+        if (idx === 0) return;
+        const cells = tr.querySelectorAll('th, td');
+        if (cells.length < 2) return;
+        const label = (cells[0].textContent ?? '').trim();
+        const value = (cells[1].textContent ?? '').trim();
+        if (label !== '' && value !== '') out.push({ label, value });
+      });
+      return out;
+    };
+
+    const verdict = (ratio: number): string => {
+      if (!Number.isFinite(ratio)) return 'unavailable';
+      if (ratio >= 7) return 'passes AAA and AA body text';
+      if (ratio >= 4.5) return 'passes AA body text';
+      if (ratio >= 3) return 'fails AA body text, passes large text only';
+      return 'fails AA body text';
+    };
+
+    const renderAssist = (): void => {
+      const rows = readRows();
+      copyRow.replaceChildren();
+      if (rows.length === 0) {
+        contrastNote.textContent = 'Run Color Converter to see every code. Contrast rows compare this color against fixed white and black at the 4.5:1 body-text line.';
+        return;
+      }
+      const copyable = rows.filter((r: { label: string; value: string }) => r.label !== 'On white contrast' && r.label !== 'On black contrast');
+      if (copyable.length === 0) {
+        contrastNote.textContent = 'Run Color Converter to see every code.';
+        return;
+      }
+      copyable.forEach((row: { label: string; value: string }) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'color-copy-btn';
+        btn.textContent = row.label;
+        btn.setAttribute('aria-label', 'Copy ' + row.label + ' value ' + row.value);
+        btn.addEventListener('click', () => {
+          const done = (ok: boolean): void => {
+            btn.textContent = ok ? 'Copied' : 'Copy blocked';
+            window.setTimeout(() => {
+              btn.textContent = row.label;
+            }, 1400);
+          };
+          if (typeof navigator === 'undefined' || !navigator.clipboard) {
+            done(false);
+            return;
+          }
+          navigator.clipboard.writeText(row.value).then(
+            () => done(true),
+            () => done(false),
+          );
+        });
+        copyRow.append(btn);
+      });
+      const byLabel = new Map<string, string>(rows.map((r: { label: string; value: string }) => [r.label, r.value] as [string, string]));
+      const hex = byLabel.get('HEX') ?? '';
+      const whiteRaw = byLabel.get('On white contrast') ?? '';
+      const blackRaw = byLabel.get('On black contrast') ?? '';
+      const whiteNum = Number.parseFloat(whiteRaw);
+      const blackNum = Number.parseFloat(blackRaw);
+      if (hex === '' || whiteRaw === '' || blackRaw === '') {
+        contrastNote.textContent = 'Copy the HEX, RGB, or HSL row straight into your stylesheet.';
+        return;
+      }
+      contrastNote.textContent =
+        'White text on ' + hex + ' scores ' + whiteRaw + ' — ' + verdict(whiteNum) + '. ' +
+        'Black text scores ' + blackRaw + ' — ' + verdict(blackNum) + '.';
+    };
+
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(renderAssist);
+      observer.observe(outputStage, { childList: true, subtree: true });
+    }
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', () => window.setTimeout(renderAssist, 0));
+    form.addEventListener('submit', () => window.setTimeout(renderAssist, 60));
+    renderAssist();
+  })();
+</script>
+<style>
+  .color-frame {
+    display: contents;
+  }
+  .color-frame :global(.color-hex-wrap) {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .color-frame :global(.color-hex-wrap label) {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--deep-blue);
+  }
+  .color-frame :global(.color-hex-row) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+  .color-frame :global(.color-dot) {
+    flex: none;
+    inline-size: 44px;
+    block-size: 44px;
+    border: 1px solid var(--line-strong);
+  }
+  .color-frame :global(.color-hex-input) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--touch);
+    border: 1px solid var(--control);
+    background: var(--canvas);
+    color: var(--ink);
+    padding: 10px 12px;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-transform: lowercase;
+  }
+  .color-frame :global(.color-hex-input:is(:hover, :focus)) {
+    border-color: var(--primary);
+  }
+  .color-frame :global(.color-hex-input:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .color-frame :global(.color-hex-hint) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .color-frame :global(.color-assist) {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    background: var(--canvas-softer);
+    min-inline-size: 0;
+  }
+  .color-frame :global(.color-assist-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  .color-frame :global(.color-copy-row) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .color-frame :global(.color-copy-row:empty) {
+    display: none;
+  }
+  .color-frame :global(.color-copy-btn) {
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .color-frame :global(.color-copy-btn:hover) {
+    border-color: var(--primary);
+    color: var(--primary-pressed);
+    background: var(--hover);
+  }
+  .color-frame :global(.color-copy-btn:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .color-frame :global(.color-contrast-note) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 479px) {
+    .color-frame :global(.color-copy-btn) {
+      flex: 1 1 auto;
+      text-align: center;
+    }
+  }
+</style>

@@ -12,34 +12,50 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const hmacChoices = [
   {
-    situation: 'Webhook signature checks',
-    advice: 'Use the algorithm named in the provider docs — most send SHA-256 hex. Paste the Hex line when the receiver expects hex.',
-    next: { label: 'Hash the body alone with SHA-256', href: '/security-tools/sha256-hash/' },
+    situation: 'Signature mismatch on a JSON webhook payload',
+    advice: 'Compare raw request body bytes, not re-serialized JSON. Pretty-printing, reordered keys, or an added trailing newline changes every character of the HMAC.',
   },
   {
-    situation: 'Comparing against a Base64 field',
-    advice: 'Copy the Base64 line instead; it encodes the identical digest bytes in the compact transport form.',
+    situation: 'Need a signed HS256 JWT instead of a raw digest',
+    advice: 'JWT signatures sign the Base64URL header.payload string and output Base64URL rather than standard Base64. Use the dedicated signer to build complete tokens.',
+    next: { label: 'Sign an HS256 JWT token', href: '/developer-tools/jwt-generator/' },
   },
   {
-    situation: 'Accented or emoji content mismatches',
-    advice: 'Re-paste the message without reformatting. Both sides must sign identical UTF-8 bytes, including spaces and line breaks.',
+    situation: 'Verifying a file or text checksum without a shared secret',
+    advice: 'When no secret key is involved, compute an unkeyed SHA-256 or SHA-512 digest instead of HMAC.',
+    next: { label: 'Compute an unkeyed SHA-256 hash', href: '/security-tools/sha256-hash/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="hmac-output-lines">
-    <h2 id="hmac-output-lines" tabindex="-1">What the Hex and Base64 lines contain</h2>
-    <p>Signing a JSON body such as {'{"event":"invoice.paid","amount":2900}'} with a shared secret returns two lines: Hex with the 64-character lowercase digest and Base64 with the same bytes encoded. SHA-512 produces the same pair at 128 hex characters.</p>
-    <p>Bytes sign exactly as typed, so an added space changes the digest completely. An empty Secret key is refused before anything computes, and there are no salt or iteration fields to set.</p>
+    <h2 id="hmac-output-lines" tabindex="-1">How to read the Hex and Base64 HMAC lines</h2>
+    <p>Both <strong>Message payload</strong> and <strong>Secret key</strong> are signed verbatim as UTF-8 bytes without trimming spaces. For example, signing <code>{`{"event":"invoice.paid","amount":2900}`}</code> with test key <code>demo-webhook-key-01</code> and <strong>SHA-256</strong> returns:</p>
+    <pre class="hmac-pre"><code>{`Hex:    41fb2edda85e4432fd9d057569135a9122e9dbac11dab60e9854f566e4e45293
+Base64: Qfsu3aheRDL9nQV1aRNakSLp26wR2rYOmFT1ZuTkUpM=`}</code></pre>
+    <p>Copy only the digest value your verifier expects: lowercase <code>Hex</code> (64 chars for SHA-256, 128 for SHA-512) or padded <code>Base64</code> (44 or 88 chars). Notice there are no salt, iteration count, or hex-key decoding fields—use non-production test keys when pasting secrets into any browser tool.</p>
   </section>
 
   <ToolGuideOptions
-    id="hmac-which-algorithm"
-    title="SHA-256 or SHA-512?"
-    intro="Pick the algorithm the receiver documents."
-    options={settingChoices}
+    id="hmac-troubleshooting-guide"
+    title="Troubleshooting HMAC mismatches and related tasks"
+    intro="Small differences in encoding or whitespace break signature checks; match your verifier’s exact byte format."
+    options={hmacChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .hmac-pre {
+    margin-block: 16px;
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+</style>

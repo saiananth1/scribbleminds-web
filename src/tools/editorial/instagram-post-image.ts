@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Instagram Post Maker — Square 1080×1080 PNG',
-      description: 'Turn any photo into a 1080×1080 square Instagram post PNG, cropping edges with cover or padding the full photo with fit.',
+      title: 'Instagram Post Resizer — Square 1080×1080 PNG',
+      description: 'Resize wide or tall images to an exact 1080 × 1080 square PNG for Instagram posts using centered cover cropping or solid background padding.',
     },
     marketing: {
-      subtitle: 'Upload one photo to export a crisp 1080×1080 square, cropping edges with cover or padding everything with fit.',
-      howToHeading: 'Fit a photo to a 1080 square post',
+      subtitle: 'Turn wide landscapes or tall portraits into a crisp 1080 × 1080 square PNG with centered cropping or colored padding.',
+      howToHeading: 'Format a 1080 × 1080 Instagram post',
       howToSteps: [
-        'Select Choose file(s) with one photo, or drop it into the area.',
-        'Set Mode to cover to crop edges, or fit plus Background color to pad the square.',
-        'Select Instagram Post Image, then download the stem-1080x1080.png file.',
+        'Select Choose file or drop one image onto the upload area.',
+        'Leave Mode on cover for full-bleed squares, or pick fit and set Background color.',
+        'Select Instagram Post Image, check the status dimensions, and download the PNG.',
       ],
       features: [
         {
+          icon: 'grid',
+          title: 'True 1:1 square output',
+          body: 'Locks every export to 1080 × 1080 pixels as a PNG named <filename>-1080x1080.png without stretching proportions.',
+        },
+        {
           icon: 'crop',
-          title: 'Cover fills the square by cropping',
-          body: 'Scales a wide photo so it fills 1080×1080 completely, trimming left and right edges evenly around the centre.',
+          title: 'Symmetric edge crop or padding',
+          body: 'Centered cover mode trims equal left/right or top/bottom margins, while fit mode centers the full image over Background color.',
         },
         {
-          icon: 'eye',
-          title: 'Fit pads the full photo untouched',
-          body: 'Draws the whole image centred over the Background color fill, adding bands top and bottom instead of cropping anything.',
-        },
-        {
-          icon: 'download',
-          title: 'Fixed-name PNG for direct posting',
-          body: 'Saves a PNG named from your file plus -1080x1080, with the resize path stated in the summary line.',
+          icon: 'check',
+          title: 'Instant pixel dimension readout',
+          body: 'Confirms original width and height beside 1080×1080 and the chosen mode right above the PNG preview.',
         },
       ],
       faqsHeading: 'Instagram Post Image questions',
       faqs: [
         {
-          question: 'How do cover and fit differ on a wide photo?',
-          answer: 'Cover on a 200×100 photo draws it at 2160×1080 centred, so the corners show the cropped left and right edges while the centre band stays. Fit draws it at 1080×540 centred vertically over the background, so corners and padding stay background white.',
+          question: 'Does cover mode stretch non-square photos?',
+          answer: 'No. Both modes scale proportionally. In cover mode, a 2:1 landscape photo crops equal strips off the left and right edges, while a tall portrait crops equal amounts from the top and bottom.',
         },
         {
-          question: 'Where does the Background color appear?',
-          answer: 'Only in fit mode, which paints the 1080×1080 canvas with Background color (starting white) before drawing the scaled photo. Cover never uses the background because the photo fills every pixel.',
+          question: 'When is Background color applied to the square?',
+          answer: 'Background color only fills empty side or top-and-bottom bands in fit mode, and fills transparent areas behind fit images. In cover mode, Background color is ignored and transparent pixels remain transparent.',
         },
         {
-          question: 'What if I run it with no file selected?',
-          answer: 'The tool shows Choose an image file first. with no download link. Only the first selected file is drawn, and a failed PNG export reports PNG export failed. instead of saving.',
+          question: 'What happens with animated GIFs or unsupported files?',
+          answer: 'Animated uploads decode only their first still frame into a static PNG. Corrupted or unreadable image files stop with an error and produce no download.',
         },
       ],
-      relatedSlugs: ['instagram-story-image', 'social-image-resizer', 'x-post-image'],
+      relatedSlugs: ['instagram-story-image', 'crop-image', 'social-image-resizer'],
     },
   },
 };

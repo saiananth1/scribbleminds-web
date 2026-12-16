@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Image Optimizer — One-Click WebP for the Web',
-      description: 'Shrink a picture to WebP at a Quality from 1 to 100. Dimensions and transparency stay intact while bytes drop for faster pages.',
+      title: 'Image Optimizer — Convert Images to WebP',
+      description: 'Encode a PNG, JPG, GIF, SVG, AVIF, or HEIC image to WebP at 1%–100% quality while keeping transparency, and compare original vs. compressed bytes.',
     },
     marketing: {
-      subtitle: 'Choose a picture, set Quality, and export a lighter WebP at the same dimensions.',
-      howToHeading: 'Optimize a picture to WebP',
+      subtitle: 'Convert one image into a same-size WebP file at 72% default quality and check the byte savings.',
+      howToHeading: 'Optimize an image to WebP',
       howToSteps: [
-        'Choose a picture under Choose file(s) to open it.',
-        'Set Quality, 72 by default, knowing 101 clamps to 100 and 0 to 1.',
-        'Select Image Optimizer and download the same-size WebP.',
+        'Choose one image file under Choose file(s).',
+        'Set Quality between 1 and 100 (starts at 72).',
+        'Select Image Optimizer, inspect the Saved column, and download the .webp file.',
       ],
       features: [
         {
           icon: 'compress',
-          title: 'WebP-only fast path',
-          body: 'Format is fixed to WebP, so one Quality dial trades file weight against sharpness with no format decision.',
+          title: '72% WebP compression default',
+          body: 'Converts directly to WebP at original pixel dimensions and prints Original, Compressed, and Saved byte totals.',
         },
         {
-          icon: 'eye',
-          title: 'Pixels and alpha preserved',
-          body: 'A 64 × 64 gradient keeps its dimensions while transparent strips and half-transparent pixels keep their alpha.',
+          icon: 'layers',
+          title: 'Full and soft alpha retention',
+          body: 'Preserves transparent strips and semi-transparent pixels cleanly inside the exported WebP image.',
         },
         {
           icon: 'sliders',
-          title: 'Forgiving Quality input',
-          body: 'Decimals round to whole numbers and out-of-range values clamp, so the run reports the exact percent used.',
+          title: 'Auto-clamped Quality input',
+          body: 'Rounds decimals and clamps out-of-range inputs between 1% and 100% without rejecting your run.',
         },
       ],
       faqsHeading: 'Image Optimizer questions',
       faqs: [
         {
-          question: 'How is this different from Compress image?',
-          answer: 'Image Optimizer always exports WebP with one Quality control and a savings row, while Compress image fits files under an exact byte ceiling in JPG or WebP. Use Optimizer for a quick lighter file.',
+          question: 'Why can the Saved column show a positive percentage like +12%?',
+          answer: 'A positive delta means the encoded output is larger than the input—common on tiny images, already-compressed JPEGs at high quality, or WebKit browsers that fall back to PNG bytes under a .webp extension.',
         },
         {
-          question: 'Will optimization change my dimensions?',
-          answer: 'No. A 64 × 64 gradient picture downloads at exactly 64 × 64 with alpha intact. Only the encoding and Quality change, never the pixel grid.',
+          question: 'Does Image Optimizer keep semi-transparent pixels or process multiple files?',
+          answer: 'Alpha transparency including partial opacity carries over into WebP. This tool accepts one image at a time; use Batch Compress with Format set to webp for up to 20 files.',
         },
         {
-          question: 'What Quality should I start with?',
-          answer: 'Start at the default 72 and compare small lettering with the original. Lower it while edges stay crisp, and keep the original for future edits.',
+          question: 'What happens if I type 0, 101, or 72.6 into Quality?',
+          answer: 'The optimizer rounds decimals to whole numbers and clamps between 1 and 100, so 72.6 runs at 73% quality, 0 runs at 1%, and 101 runs at 100%.',
         },
       ],
-      relatedSlugs: ['compress-image', 'batch-compress', 'resize-image'],
+      relatedSlugs: ['batch-compress', 'compress-image', 'image-viewer'],
     },
   },
 };

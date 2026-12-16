@@ -1,0 +1,153 @@
+---
+---<div class="bmp-gif-scope">
+  
+  <slot />
+<section class="tool-interface-prehero bmp-gif-helper" aria-labelledby="bmp-gif-helper-title">
+    <h2 class="bmp-gif-title" id="bmp-gif-helper-title">Flat bitmap in, palette GIF out</h2>
+    <ul class="bmp-gif-list">
+      <li><strong>Uncompressed or RLE BMP only.</strong> 24-bit and 32-bit bitmaps convert; other variants are refused before encoding. Fully transparent pixels stay transparent, half-transparent snaps fully opaque.</li>
+      <li><strong>256 colors, hard edges.</strong> Flat fills stay exact at the original size while gradients band. Photos belong in BMP to JPG for sharing or BMP to PNG for archiving instead.</li>
+      <li><strong>Size fields are optional.</strong> Blank keeps the original dimensions, one value scales proportionally, two values fit inside that box without cropping.</li>
+    </ul>
+    <p class="bmp-gif-live" data-bmp-gif-source aria-live="polite">No BMP staged yet — choose a .bmp file to see its size here.</p>
+    <p class="bmp-gif-live" data-bmp-gif-size aria-live="polite">Both size fields blank — the GIF keeps the BMP’s original dimensions.</p>
+  </section>
+</div>
+<script>
+  (function () {
+    var scope = document.querySelector('.bmp-gif-scope');
+    if (!scope) return;
+    var form = scope.querySelector<HTMLFormElement>('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-browser-tool') || '{}') as { slug?: string };
+      if (config.slug && config.slug !== 'bmp-to-gif') return;
+    } catch (e) { /* fall through: bind by field names */ }
+
+    const sourceNote = scope.querySelector<HTMLElement>('[data-bmp-gif-source]');
+    const sizeNote = scope.querySelector<HTMLElement>('[data-bmp-gif-size]');
+    if (!sourceNote || !sizeNote) return;
+    var widthInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+    var heightInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+    if (!widthInput && !heightInput) return;
+
+    let staged: File | null = null;
+
+    function formatBytes(n: number): string {
+      if (!isFinite(n) || n < 0) return '';
+      if (n < 1024) return n + ' bytes';
+      var kb = n / 1024;
+      if (kb < 1024) return (kb >= 100 ? Math.round(kb) : Math.round(kb * 10) / 10) + ' KB';
+      var mb = kb / 1024;
+      return (mb >= 100 ? Math.round(mb) : Math.round(mb * 10) / 10) + ' MB';
+    }
+
+    function parseBound(raw: string): { blank?: boolean; invalid?: boolean; value?: number } {
+      var text = String(raw == null ? '' : raw).trim();
+      if (!text) return { blank: true };
+      var n = Number(text);
+      if (!Number.isInteger(n) || n < 1 || n > 4096) return { invalid: true };
+      return { value: n };
+    }
+
+    function updateSource(): void {
+      if (!sourceNote) return;
+      if (!staged) {
+        sourceNote.textContent = 'No BMP staged yet — choose a .bmp file to see its size here.';
+        return;
+      }
+      var name = staged.name || 'BMP source';
+      sourceNote.textContent = 'Staged: ' + name + ' (' + formatBytes(staged.size) + ') — converts to a 256-color GIF on this device.';
+    }
+
+    function updateSize(): void {
+      if (!sizeNote) return;
+      var w = parseBound(widthInput ? widthInput.value : '');
+      var h = parseBound(heightInput ? heightInput.value : '');
+      if (w.invalid || h.invalid) {
+        sizeNote.textContent = 'Size fields accept whole pixels from 1 to 4096, or blank for the original size.';
+        return;
+      }
+      if (w.blank && h.blank) {
+        sizeNote.textContent = 'Both size fields blank — the GIF keeps the BMP’s original dimensions.';
+      } else if (!w.blank && h.blank) {
+        sizeNote.textContent = 'Width ' + String(w.value) + ' px — height scales proportionally from the BMP.';
+      } else if (w.blank && !h.blank) {
+        sizeNote.textContent = 'Height ' + String(h.value) + ' px — width scales proportionally from the BMP.';
+      } else {
+        sizeNote.textContent = 'Fits within ' + String(w.value) + ' × ' + String(h.value) + ' px — the GIF scales down proportionally without cropping.';
+      }
+    }
+
+    function refresh(): void {
+      updateSource();
+      updateSize();
+    }
+
+    if (widthInput) {
+      widthInput.addEventListener('input', updateSize);
+      widthInput.addEventListener('change', updateSize);
+    }
+    if (heightInput) {
+      heightInput.addEventListener('input', updateSize);
+      heightInput.addEventListener('change', updateSize);
+    }
+    form.addEventListener('tool-files', (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const files = event.detail as File[] | undefined;
+      staged = files && files.length ? files[0] : null;
+      updateSource();
+    });
+    form.addEventListener('reset', function () {
+      window.setTimeout(function () {
+        staged = null;
+        refresh();
+      }, 0);
+    });
+    refresh();
+  })();
+</script>
+<style>
+  .bmp-gif-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .bmp-gif-helper {
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .bmp-gif-title {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .bmp-gif-list {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    display: grid;
+    gap: 8px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bmp-gif-live {
+    margin: 12px 0 0;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .bmp-gif-live + .bmp-gif-live {
+    margin-top: 8px;
+    padding-block-start: 8px;
+  }
+</style>

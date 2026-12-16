@@ -12,34 +12,51 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const idChoices = [
   {
-    situation: 'Random public identifiers',
-    advice: 'Stay with UUID v4 (Random). Each value is unpredictable, which suits tokens and external keys.',
+    situation: 'Database primary keys and sorted event logs',
+    advice: 'Choose UUID v7 (Time-ordered) with Lowercase with hyphens. The leading 48-bit Unix millisecond prefix orders records roughly by creation time, reducing B-tree page splits.',
   },
   {
-    situation: 'Database rows created in sequence',
-    advice: 'Choose UUID v7 (Time-ordered) so new rows sort by creation time and keep indexes compact.',
-    next: { label: 'Build test rows with Mock JSON', href: '/developer-tools/mock-json/' },
+    situation: 'Shorter URL-safe IDs for links or client keys',
+    advice: 'Even Compact UUIDs stay 32 characters long. Switch to NanoIDs when you want shorter URL-safe strings with custom character sets.',
+    next: { label: 'Generate shorter URL-safe NanoIDs', href: '/developer-tools/nanoid-generator/' },
   },
   {
-    situation: 'Codes typed or printed by hand',
-    advice: 'Use Compact to drop hyphens for 32 characters, and prefer lowercase unless the destination demands capitals.',
+    situation: 'High-entropy API secrets or signing keys',
+    advice: 'UUIDs expose version and variant bits and are meant as unique identifiers rather than cryptographic secrets. Generate dedicated 256-bit hex or Base64URL keys instead.',
+    next: { label: 'Create 256-bit secrets with Secret Key Generator', href: '/developer-tools/secret-generator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="uuid-version-example">
-    <h2 id="uuid-version-example" tabindex="-1">Example: five compact UUID v4 values</h2>
-    <p>A UUID v4 looks like 550e8400-e29b-41d4-a716-446655440000: lowercase hex in an 8-4-4-4-12 grouping. With How many set to 5 and Format on Compact, one run returns five 32-character lines without hyphens.</p>
-    <p>UUID v7 values from one batch share a time prefix and sort in creation order. Counts clamp to the 1–50 range, so 0 behaves as 1 and 200 behaves as 50.</p>
+  <section class="guide-tip" aria-labelledby="uuid-version-layout">
+    <h2 id="uuid-version-layout" tabindex="-1">How UUID v4 and UUID v7 differ in practice</h2>
+    <p>Both versions produce 128-bit identifiers with version and variant bits set in the third and fourth groups, but the first 48 bits behave differently. Selecting <strong>UUID v4 (Random)</strong> sets version nibble <code>4</code> and draws 122 random bits. Selecting <strong>UUID v7 (Time-ordered)</strong> writes the current Unix millisecond timestamp into the first 12 hex digits and sets version nibble <code>7</code>:</p>
+    <pre class="uuid-pre"><code>{`v4 (Lowercase with hyphens): 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+v7 (Lowercase with hyphens): 019584a2-7c40-7b1f-9a4e-83f21c04d91a
+v7 (Compact, no hyphens):    019584a27c407b1f9a4e83f21c04d91a`}</code></pre>
+    <p>In a batch of up to 50 UUID v7 values, every ID generated within the same millisecond shares the same 12-hex-digit timestamp prefix while its remaining 74 bits vary randomly. If you enter 0 or more than 50 in <strong>How many</strong>, the count clamps between 1 and 50 (default 5 when blank).</p>
   </section>
 
   <ToolGuideOptions
-    id="uuid-which-version"
-    title="Which UUID version should you pick?"
-    intro="Match the version to how the identifier will be used."
-    options={settingChoices}
+    id="choose-uuid-version"
+    title="Which identifier format fits your schema?"
+    intro="Pick v4 for opaque uniqueness, v7 for chronological index locality, or a sibling ID generator when URLs or secrets have different rules."
+    options={idChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .uuid-pre {
+    margin-block: 16px;
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+</style>

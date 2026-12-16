@@ -1,0 +1,290 @@
+<div class="bim" data-bim>
+  
+  <slot />
+<section class="tool-interface-prehero bim-plan" aria-label="How batch processing works">
+    <p class="bim-lede"><strong>One recipe for the whole batch.</strong> Convert and Compress keep every dimension and only change the container — the Width box is ignored in both. Resize is the only mode that sets a new width. One file downloads alone; two or more arrive together as <code>converted-images.zip</code>.</p>
+    <dl class="bim-modes">
+      <div>
+        <dt>Convert / Compress</dt>
+        <dd>Dimensions stay exactly as uploaded. Group files that need different settings and run each group separately.</dd>
+      </div>
+      <div>
+        <dt>Resize</dt>
+        <dd>Every image is scaled to exactly the Width in pixels; height follows proportionally. Smaller images are enlarged. Width 0 keeps original dimensions.</dd>
+      </div>
+    </dl>
+    <ul class="bim-formats">
+      <li><strong>WebP</strong> — usually the smallest files; transparency kept.</li>
+      <li><strong>JPG</strong> — small photos; transparency is dropped.</li>
+      <li><strong>PNG</strong> — lossless with transparency; Quality has no effect.</li>
+    </ul>
+    <p class="bim-limits">Up to 20 files per run; Quality is rounded and clamped to 1–100. The whole batch stops if one file cannot be decoded or the output passes the 40-megapixel canvas cap.</p>
+    <p class="bim-hint" data-bim-mode-hint role="status">Convert keeps every dimension — the Width box is ignored.</p>
+    <p class="bim-hint" data-bim-format-hint role="status">WebP output — usually the smallest files; transparency is kept.</p>
+    <div class="bim-roster" data-bim-roster hidden>
+      <p class="bim-roster-meta" data-bim-roster-meta role="status"></p>
+      <ul data-bim-roster-list></ul>
+      <p class="bim-roster-warn" data-bim-roster-warn hidden></p>
+    </div>
+  </section>
+</div>
+<script>
+  for (const root of document.querySelectorAll('[data-bim]')) {
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!(form instanceof HTMLFormElement)) continue;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'batch-images') continue;
+    const mode = form.querySelector<HTMLSelectElement>('#wb-batch-images-mode, select[name="mode"]');
+    const format = form.querySelector<HTMLSelectElement>('#wb-batch-images-format, select[name="format"]');
+    const width = form.querySelector<HTMLInputElement>('#wb-batch-images-width, input[name="width"]');
+    const file = form.querySelector<HTMLInputElement>('#wb-batch-images-file, input[type="file"][data-wb-file]');
+    const drop = form.querySelector<HTMLElement>('[data-wb-drop]');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    const modeHint = root.querySelector<HTMLElement>('[data-bim-mode-hint]');
+    const formatHint = root.querySelector<HTMLElement>('[data-bim-format-hint]');
+    const roster = root.querySelector<HTMLElement>('[data-bim-roster]');
+    const rosterMeta = root.querySelector<HTMLElement>('[data-bim-roster-meta]');
+    const rosterList = root.querySelector<HTMLUListElement>('[data-bim-roster-list]');
+    const rosterWarn = root.querySelector<HTMLElement>('[data-bim-roster-warn]');
+    if (!modeHint || !formatHint || !roster || !rosterMeta || !rosterList || !rosterWarn) continue;
+    let lastFiles: File[] = [];
+    const MODES: Record<string, string> = {
+      convert: 'Convert keeps every dimension — the Width box is ignored.',
+      compress: 'Compress keeps every dimension — the Width box is ignored.'
+    };
+    const FORMATS: Record<string, string> = {
+      webp: 'WebP output — usually the smallest files; transparency is kept.',
+      jpg: 'JPG output — transparency is dropped; Quality applies.',
+      png: 'PNG output — lossless with transparency; Quality has no effect.'
+    };
+    const formatBytes = (n: number): string => {
+      if (!Number.isFinite(n) || n < 0) return '0 B';
+      if (n < 1024) return String(n) + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(2) + ' MB';
+    };
+    const stem = (name: string): string => {
+      const i = name.lastIndexOf('.');
+      return i > 0 ? name.slice(0, i) : name;
+    };
+    const extFor = (): string => (format instanceof HTMLSelectElement ? format.value : 'webp');
+    const widthValue = (): number => {
+      if (!(width instanceof HTMLInputElement)) return 0;
+      const n = Number.parseInt(width.value, 10);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const syncRoster = (files: File[]): void => {
+      lastFiles = files;
+      if (!files.length) {
+        roster.hidden = true;
+        rosterMeta.textContent = '';
+        rosterList.replaceChildren();
+        rosterWarn.textContent = '';
+        rosterWarn.hidden = true;
+        return;
+      }
+      roster.hidden = false;
+      const ext = extFor();
+      const total = files.reduce((sum: number, f: File) => sum + f.size, 0);
+      const delivery = files.length === 1
+        ? stem(files[0].name) + '.' + ext + ' downloads alone'
+        : 'converted-images.zip holds all ' + String(files.length) + ' files';
+      rosterMeta.textContent = String(files.length) + ' of 20 files · ' + formatBytes(total) + ' total · ' + delivery + '.';
+      rosterList.replaceChildren();
+      const shown = files.slice(0, 50);
+      shown.forEach((f: File) => {
+        const li = document.createElement('li');
+        li.textContent = f.name + ' (' + formatBytes(f.size) + ') → ' + stem(f.name) + '.' + ext;
+        rosterList.append(li);
+      });
+      if (files.length > shown.length) {
+        const li = document.createElement('li');
+        li.textContent = '…and ' + String(files.length - shown.length) + ' more.';
+        rosterList.append(li);
+      }
+      if (files.length > 20) {
+        rosterWarn.hidden = false;
+        rosterWarn.textContent = 'Over the 20-file decoding cap — this batch will be refused. Split it into groups of 20 or fewer.';
+      } else {
+        rosterWarn.hidden = true;
+        rosterWarn.textContent = '';
+      }
+    };
+    const syncMode = (): void => {
+      const m = mode instanceof HTMLSelectElement ? mode.value : 'convert';
+      if (m === 'resize') {
+        const w = widthValue();
+        modeHint.textContent = w > 0
+          ? 'Resize scales every image to exactly ' + String(w) + ' px wide; height follows proportionally.'
+          : 'Resize with Width 0 keeps original dimensions — set a Width above 0 to scale.';
+      } else {
+        modeHint.textContent = Object.prototype.hasOwnProperty.call(MODES, m) ? MODES[m] : MODES['convert'];
+      }
+      const field = width instanceof HTMLInputElement ? width.closest('.wb-field') : null;
+      if (field) {
+        if (m === 'resize') field.removeAttribute('data-bim-idle');
+        else field.setAttribute('data-bim-idle', 'true');
+      }
+    };
+    const syncFormat = (): void => {
+      const f = extFor();
+      formatHint.textContent = Object.prototype.hasOwnProperty.call(FORMATS, f) ? FORMATS[f] : FORMATS['webp'];
+      syncRoster(lastFiles);
+    };
+    if (mode instanceof HTMLSelectElement) {
+      mode.addEventListener('change', syncMode);
+      mode.addEventListener('input', syncMode);
+    }
+    if (format instanceof HTMLSelectElement) {
+      format.addEventListener('change', syncFormat);
+      format.addEventListener('input', syncFormat);
+    }
+    if (width instanceof HTMLInputElement) {
+      width.addEventListener('input', syncMode);
+      width.addEventListener('change', syncMode);
+    }
+    if (file instanceof HTMLInputElement) {
+      file.addEventListener('change', () => {
+        syncRoster(file.files ? Array.from(file.files) : []);
+      });
+    }
+    if (drop instanceof HTMLElement) {
+      drop.addEventListener('drop', (e: DragEvent) => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files.length) syncRoster(Array.from(dt.files));
+      });
+    }
+    form.addEventListener('reset', () => {
+      window.setTimeout(() => syncRoster([]), 0);
+    });
+    if (clearBtn instanceof HTMLButtonElement) {
+      clearBtn.addEventListener('click', () => {
+        window.setTimeout(() => syncRoster([]), 0);
+      });
+    }
+    syncMode();
+    syncFormat();
+  }
+</script>
+<style>
+  .bim {
+    display: contents;
+  }
+  .bim-plan {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+  }
+  .bim-lede,
+  .bim-limits,
+  .bim-hint,
+  .bim-roster-meta,
+  .bim-roster-warn {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .bim-lede {
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .bim-plan code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85em;
+  }
+  .bim-modes {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .bim-modes > div {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .bim-modes dt {
+    font-weight: 650;
+    font-size: 0.9375rem;
+  }
+  .bim-modes dd {
+    margin: 0;
+    min-inline-size: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .bim-formats {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    min-inline-size: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .bim-limits {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .bim-hint {
+    border-inline-start: 3px solid var(--primary);
+    background: var(--canvas);
+    padding: 6px 10px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .bim-roster {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bim-roster[hidden],
+  .bim-roster-warn[hidden] {
+    display: none !important;
+  }
+  .bim-roster-meta {
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bim-roster ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    min-inline-size: 0;
+    max-block-size: 12rem;
+    overflow: auto;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .bim-roster-warn {
+    color: var(--error);
+    font-weight: 600;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .bim :global(.wb-field[data-bim-idle='true'] .wb-control) {
+    border-style: dashed;
+  }
+</style>

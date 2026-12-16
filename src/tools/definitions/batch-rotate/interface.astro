@@ -1,0 +1,309 @@
+---
+---
+<div class="brot">
+  <slot />
+</div>
+<script>
+  (() => {
+    const run = (): void => {
+      const form = document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+      if (!(form instanceof HTMLFormElement)) return;
+      let slug = '';
+      try {
+        const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: unknown };
+        slug = typeof parsed.slug === 'string' ? parsed.slug : '';
+      } catch {
+        slug = '';
+      }
+      if (slug !== '' && slug !== 'batch-rotate') return;
+      const degById = document.getElementById('wb-batch-rotate-degrees');
+      const degrees = degById instanceof HTMLInputElement ? degById : form.querySelector<HTMLInputElement>('input[name="degrees"]');
+      if (!(degrees instanceof HTMLInputElement)) return;
+      const flipById = document.getElementById('wb-batch-rotate-flip');
+      const flip = flipById instanceof HTMLSelectElement ? flipById : form.querySelector<HTMLSelectElement>('select[name="flip"]');
+      const fileById = document.getElementById('wb-batch-rotate-file');
+      const fileInput = fileById instanceof HTMLInputElement ? fileById : form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+      const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+      const degreesField = degrees.closest('.wb-field');
+      if (!degreesField) return;
+      if (degreesField.querySelector('[data-brot-presets]')) return;
+      const VALID: readonly number[] = [0, 90, 180, 270];
+      const effOf = (raw: string): number => {
+        const t = raw.trim();
+        if (t === '') return 0;
+        const n = Number(t);
+        if (!Number.isFinite(n)) return 0;
+        const r = Math.round(n);
+        return VALID.includes(r) ? r : 0;
+      };
+      const snaps = (raw: string): boolean => {
+        const t = raw.trim();
+        if (t === '') return false;
+        const n = Number(t);
+        if (!Number.isFinite(n)) return true;
+        return !VALID.includes(Math.round(n));
+      };
+      const presets = document.createElement('div');
+      presets.setAttribute('role', 'group');
+      presets.setAttribute('aria-label', 'Quarter-turn presets');
+      presets.setAttribute('data-brot-presets', 'true');
+      const CHOICES: ReadonlyArray<{ deg: number; sub: string }> = [
+        { deg: 0, sub: 'No turn' },
+        { deg: 90, sub: 'Clockwise' },
+        { deg: 180, sub: 'Half turn' },
+        { deg: 270, sub: 'Counter-clock' },
+      ];
+      const presetBtns: HTMLButtonElement[] = [];
+      for (const choice of CHOICES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-brot-deg', String(choice.deg));
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', `Set ${choice.deg} degrees, ${choice.sub.toLowerCase()}`);
+        const strong = document.createElement('strong');
+        strong.textContent = `${choice.deg}°`;
+        const sub = document.createElement('span');
+        sub.textContent = choice.sub;
+        btn.append(strong, sub);
+        btn.addEventListener('click', () => {
+          degrees.value = String(choice.deg);
+          degrees.dispatchEvent(new Event('input', { bubbles: true }));
+          degrees.dispatchEvent(new Event('change', { bubbles: true }));
+          update();
+        });
+        presets.append(btn);
+        presetBtns.push(btn);
+      }
+      const snapNote = document.createElement('p');
+      snapNote.className = 'brot-note';
+      snapNote.setAttribute('data-brot-snap', 'true');
+      snapNote.setAttribute('aria-live', 'polite');
+      snapNote.hidden = true;
+      degreesField.append(presets, snapNote);
+      let planNote: HTMLParagraphElement | null = null;
+      const flipField = flip instanceof HTMLSelectElement ? flip.closest('.wb-field') : null;
+      if (flipField) {
+        const order = document.createElement('p');
+        order.className = 'brot-note';
+        order.textContent = 'Flip mirrors the source pixels first; the clockwise turn applies after, so 90° with a mirror differs from 90° alone. With lettering, check the preview before downloading.';
+        planNote = document.createElement('p');
+        planNote.className = 'brot-plan';
+        planNote.setAttribute('data-brot-plan', 'true');
+        planNote.setAttribute('aria-live', 'polite');
+        flipField.append(order, planNote);
+      }
+      let filesNote: HTMLParagraphElement | null = null;
+      const fileField = fileInput instanceof HTMLInputElement ? fileInput.closest('.wb-field') : null;
+      if (fileField) {
+        const batch = document.createElement('p');
+        batch.className = 'brot-note';
+        batch.textContent = 'One image exports as *-transformed.png; two or more arrive together as transformed-images.zip with no per-file links. Files stay in this browser tab and are never uploaded. A file the browser cannot decode stops the whole run, and images over the 40-megapixel canvas limit are refused.';
+        filesNote = document.createElement('p');
+        filesNote.className = 'brot-plan';
+        filesNote.setAttribute('data-brot-files', 'true');
+        filesNote.setAttribute('aria-live', 'polite');
+        fileField.append(batch, filesNote);
+      }
+      let dims: { w: number; h: number } | null = null;
+      let probed = false;
+      let firstName = '';
+      let token = 0;
+      const stemOf = (name: string): string => name.replace(/\.[^.]+$/, '') || 'image';
+      const update = (): void => {
+        const raw = degrees.value;
+        const eff = effOf(raw);
+        for (const btn of presetBtns) {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-brot-deg') === String(eff) ? 'true' : 'false');
+        }
+        const t = raw.trim();
+        if (t !== '' && !Number.isFinite(Number(t))) {
+          snapNote.textContent = 'That value is not a number — the run uses 0°. Only 0, 90, 180 and 270 turn.';
+          snapNote.hidden = false;
+          snapNote.setAttribute('data-warn', 'true');
+        } else if (snaps(raw)) {
+          snapNote.textContent = `${t}° snaps to 0° — only 0, 90, 180 and 270 turn.`;
+          snapNote.hidden = false;
+          snapNote.setAttribute('data-warn', 'true');
+        } else {
+          snapNote.textContent = '';
+          snapNote.hidden = true;
+          snapNote.removeAttribute('data-warn');
+        }
+        if (planNote) {
+          const flipValue = flip instanceof HTMLSelectElement ? flip.value : 'none';
+          const mirror = flipValue === 'horizontal'
+            ? 'mirror left and right first, then turn'
+            : flipValue === 'vertical'
+              ? 'mirror top and bottom first, then turn'
+              : 'no mirror';
+          const shape = eff === 90 || eff === 270 ? 'Width and height swap.' : 'Width and height stay the same.';
+          const turn = eff === 0 ? '0° (no turn)' : eff === 90 ? '90° clockwise' : eff === 180 ? '180° half-turn' : '270° counter-clockwise';
+          let plan = `${turn} · ${mirror}. ${shape}`;
+          if (dims) {
+            const outW = eff === 90 || eff === 270 ? dims.h : dims.w;
+            const outH = eff === 90 || eff === 270 ? dims.w : dims.h;
+            plan += ` First file ${dims.w} × ${dims.h} → ${outW} × ${outH}.`;
+          }
+          planNote.textContent = plan;
+        }
+        if (filesNote) {
+          const files = fileInput instanceof HTMLInputElement && fileInput.files ? [...fileInput.files] : [];
+          if (!files.length) {
+            filesNote.textContent = 'Choose up to 20 images to open the turn controls.';
+          } else if (files.length > 20) {
+            filesNote.textContent = `${files.length} files — over the 20-file limit. The run stops instead of trimming, so remove ${files.length - 20} before running.`;
+          } else if (dims) {
+            const over = dims.w * dims.h > 40000000;
+            const outW = eff === 90 || eff === 270 ? dims.h : dims.w;
+            const outH = eff === 90 || eff === 270 ? dims.w : dims.h;
+            if (files.length === 1) {
+              filesNote.textContent = `1 file: ${firstName} — ${dims.w} × ${dims.h} → ${outW} × ${outH} at ${eff}°. Exports as ${stemOf(firstName)}-transformed.png.${over ? ' Over the 40-megapixel canvas limit — it will be refused.' : ''}`;
+            } else {
+              filesNote.textContent = `${files.length} files — first is ${dims.w} × ${dims.h} → ${outW} × ${outH} at ${eff}°. Exports as transformed-images.zip.${over ? ' The first file is over the 40-megapixel canvas limit and will be refused.' : ''}`;
+            }
+          } else if (probed) {
+            filesNote.textContent = files.length === 1
+              ? `1 file: ${firstName} — this browser could not decode it here, so the run stops with no downloads.`
+              : `${files.length} files — the first file could not be decoded here. The run stops with no downloads when any file is bad.`;
+          } else {
+            filesNote.textContent = files.length === 1 ? '1 file chosen — reading its size…' : `${files.length} files chosen — reading the first file size…`;
+          }
+        }
+      };
+      const probe = async (files: File[]): Promise<void> => {
+        token += 1;
+        const mine = token;
+        dims = null;
+        probed = false;
+        firstName = files.length > 0 ? files[0].name : '';
+        update();
+        if (!files.length) return;
+        try {
+          const bitmap = await createImageBitmap(files[0]);
+          if (mine !== token) {
+            bitmap.close();
+            return;
+          }
+          dims = { w: bitmap.width, h: bitmap.height };
+          probed = true;
+          bitmap.close();
+        } catch {
+          if (mine === token) {
+            dims = null;
+            probed = true;
+          }
+        }
+        if (mine === token) update();
+      };
+      degrees.addEventListener('input', update);
+      degrees.addEventListener('change', update);
+      if (flip instanceof HTMLSelectElement) {
+        flip.addEventListener('change', update);
+        flip.addEventListener('input', update);
+      }
+      if (fileInput instanceof HTMLInputElement) {
+        fileInput.addEventListener('change', () => {
+          const files = fileInput.files ? [...fileInput.files] : [];
+          void probe(files);
+        });
+      }
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          window.setTimeout(() => {
+            token += 1;
+            dims = null;
+            probed = false;
+            firstName = '';
+            update();
+          }, 0);
+        });
+      }
+      form.addEventListener('reset', () => {
+        window.setTimeout(() => {
+          token += 1;
+          dims = null;
+          probed = false;
+          firstName = '';
+          update();
+        }, 0);
+      });
+      update();
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', run, { once: true });
+    } else {
+      run();
+    }
+  })();
+</script>
+<style>
+  .brot {
+    display: contents;
+  }
+  .brot :global([data-brot-presets]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0 0;
+    min-inline-size: 0;
+  }
+  .brot :global([data-brot-presets] button) {
+    flex: 1 1 72px;
+    display: grid;
+    gap: 2px;
+    align-content: center;
+    min-block-size: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .brot :global([data-brot-presets] button strong) {
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .brot :global([data-brot-presets] button span) {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .brot :global([data-brot-presets] button:hover) {
+    border-color: var(--primary);
+  }
+  .brot :global([data-brot-presets] button:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .brot :global([data-brot-presets] button[aria-pressed="true"]) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+  .brot :global(.brot-note) {
+    margin: 8px 0 0;
+    min-inline-size: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .brot :global(.brot-note[hidden]) {
+    display: none !important;
+  }
+  .brot :global(.brot-note[data-warn="true"]) {
+    color: var(--error);
+    font-weight: 600;
+  }
+  .brot :global(.brot-plan) {
+    margin: 8px 0 0;
+    min-inline-size: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

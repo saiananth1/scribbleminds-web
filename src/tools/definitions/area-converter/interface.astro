@@ -1,0 +1,196 @@
+---
+---
+<div class="area-frame">
+  <slot />
+  <aside class="area-scale" aria-labelledby="area-scale-title">
+    <h2 id="area-scale-title">Reading the seven-unit table</h2>
+    <p class="area-lead">Every conversion goes through square metres. One entry lists all seven equivalents, so there is no need to run the tool twice. The rows matching the chosen From and To units are highlighted in the results.</p>
+    <ul class="area-units">
+      <li>
+        <code>mm2</code>
+        <div><strong>Square millimetre</strong><span>0.000001 m² · drawing details and small plates</span></div>
+      </li>
+      <li>
+        <code>cm2</code>
+        <div><strong>Square centimetre</strong><span>0.0001 m² · sketches and materials lists</span></div>
+      </li>
+      <li>
+        <code>ft2</code>
+        <div><strong>Square foot</strong><span>0.09290304 m² · room and flat listings</span></div>
+      </li>
+      <li>
+        <code>m2</code>
+        <div><strong>Square metre</strong><span>1 m² · rooms, flats, floor plans</span></div>
+      </li>
+      <li>
+        <code>acre</code>
+        <div><strong>Acre</strong><span>4,046.856422 m² · 43,560 ft², deeds and farmland</span></div>
+      </li>
+      <li>
+        <code>ha</code>
+        <div><strong>Hectare</strong><span>10,000 m² · metric farmland and deeds</span></div>
+      </li>
+      <li>
+        <code>km2</code>
+        <div><strong>Square kilometre</strong><span>1,000,000 m² · districts and large tracts</span></div>
+      </li>
+    </ul>
+    <p class="area-square">Areas grow with the square: 1 m is 100 cm, but 1 m² is 10,000 cm². That is why 100 m² reads as 1,000,000 cm² in the same table.</p>
+  </aside>
+</div>
+
+<script>
+  (function () {
+    const NAMES: Record<string, string> = {
+      mm2: 'square millimetre',
+      cm2: 'square centimetre',
+      m2: 'square metre',
+      ha: 'hectare',
+      km2: 'square kilometre',
+      ft2: 'square foot',
+      acre: 'acre',
+    };
+    function bind(root: HTMLElement) {
+      if (!root || root.dataset.areaBound) return;
+      root.dataset.areaBound = 'true';
+      const form = root.querySelector('form[data-workbench-tool]');
+      const output = form ? form.querySelector<HTMLElement>('[data-wb-output]') : null;
+      if (!form || !output) return;
+      const enhance = () => {
+        try {
+          var fromEl = form.querySelector<HTMLSelectElement>('select[name="from"]');
+          var toEl = form.querySelector<HTMLSelectElement>('select[name="to"]');
+          var from = fromEl ? fromEl.value : '';
+          var to = toEl ? toEl.value : '';
+          var rows = output.querySelectorAll('table tr');
+          rows.forEach(function (tr, index) {
+            if (index === 0) return;
+            var cells = tr.querySelectorAll('th, td');
+            if (cells.length < 2) return;
+            var unit = (cells[0].textContent || '').trim();
+            if (NAMES[unit] && !cells[0].getAttribute('title')) {
+              cells[0].setAttribute('title', NAMES[unit]);
+            }
+            var match = unit === from || unit === to;
+            tr.classList.toggle('is-area-match', match);
+            if (match) tr.setAttribute('data-area-match', '');
+            else tr.removeAttribute('data-area-match');
+          });
+        } catch (err) {}
+      }
+      form.addEventListener('change', function (event) {
+        var target = event.target;
+        if (target instanceof Element && target.matches('select[data-wb-field]')) enhance();
+      });
+      if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(enhance).observe(output, { childList: true, subtree: true });
+      }
+      enhance();
+    }
+    document.querySelectorAll<HTMLElement>('.area-frame').forEach(bind);
+  })();
+</script>
+
+<style>
+  .area-frame {
+    display: grid;
+    gap: clamp(16px, 2vw, 24px);
+    min-inline-size: 0;
+  }
+
+  .area-scale {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    padding: clamp(16px, 2vw, 24px);
+  }
+
+  .area-scale h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+
+  .area-lead {
+    margin: 8px 0 0;
+    color: var(--ink);
+    line-height: 1.55;
+    max-inline-size: 70ch;
+  }
+
+  .area-units {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  }
+
+  .area-units li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    min-inline-size: 0;
+  }
+
+  .area-units code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 0.875rem;
+    color: var(--ink);
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    padding: 2px 6px;
+  }
+
+  .area-units div {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .area-units strong {
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+
+  .area-units span {
+    font-size: 0.875rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .area-square {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    max-inline-size: 70ch;
+  }
+
+  .area-frame :global([data-wb-output] table tr.is-area-match td) {
+    background: var(--primary-tint);
+  }
+
+  .area-frame :global([data-wb-output] table tr.is-area-match td:first-child) {
+    box-shadow: inset 3px 0 0 var(--primary);
+    font-weight: 700;
+  }
+
+  @media (max-width: 479px) {
+    .area-units {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

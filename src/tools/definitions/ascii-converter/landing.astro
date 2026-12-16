@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props { slug: string; marketing: ToolMarketingContent }
@@ -10,12 +11,39 @@ const howToSteps = [
   "Set Mode to Text to Decimal or Decimal to Text, then select Convert ASCII.",
   "Read codes or characters, then copy with Copy output.",
 ];
+
+const asciiChoices = [
+  {
+    situation: 'Text that needs decimal codes',
+    advice:
+      'Keep Mode on Text to Decimal codes. Every character becomes one decimal number, with space as 32, tab as 9 and line feed as 10. Check the live mapping below the workspace for invisible characters before copying.',
+  },
+  {
+    situation: 'Decimal codes copied from docs or logs',
+    advice:
+      'Set Mode to Decimal codes to Text. Separate codes with spaces, commas or line breaks; extra spacing is ignored. Stick to plain numbers from 0 to 127. Leading zeros such as 065 still read as A.',
+  },
+  {
+    situation: 'Accented letters or emoji that will not round-trip',
+    advice:
+      'Encoding cafe with an accent gives 99 97 102 233 and emoji gives a surrogate value above 127, but decoding refuses anything above 127. For those characters, escape the text instead.',
+    next: { label: 'Escape text with Unicode Converter', href: '/developer-tools/unicode-converter/' },
+  },
+];
 ---
 
 <ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
   <section class="guide-tip" aria-labelledby="guide-tip">
     <h2 id="guide-tip" tabindex="-1">How codes map to characters</h2>
-    <p>Every character counts including spaces and line breaks. For example, Hi with exclamation becomes 72 105 33, with space as 32.</p>
-    <p>Decode accepts decimal codes only and refuses values above 127. Use spaces or line breaks between codes. Edits re-run automatically; there is no file import.</p>
+    <p>Every character counts including spaces and line breaks. For example, Hi with exclamation becomes 72 105 33, with space as 32. Tab is 9 and line feed is 10, so letters on two lines encode with a 10 between the letter codes.</p>
+    <p>Decode splits on spaces, commas and line breaks, so 72, 105, 33 and the same codes on separate lines all return Hi!. Use plain decimal numbers from 0 to 127. Edits re-run automatically; there is no file import.</p>
+    <p>Non-ASCII text does not round-trip here. Encoding e-acute gives 233 and emoji gives a surrogate value above 127, and decoding those values stops with Enter decimal ASCII codes between 0 and 127. Keep those characters in Unicode escapes instead.</p>
   </section>
+
+  <ToolGuideOptions
+    id="ascii-converter-decisions"
+    title="Encode text or decode codes?"
+    intro="Match your starting point to the right direction before you copy the result."
+    options={asciiChoices}
+  />
 </ToolLandingGuide>

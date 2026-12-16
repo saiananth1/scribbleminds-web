@@ -14,33 +14,34 @@ const { marketing, slug } = Astro.props;
 
 const redactChoices = [
   {
-    situation: 'The same name or number repeats in a header or footer',
-    advice: 'Box it once on page 1, then use Copy area 1 to every page so the identical Left, Top, Width, and Height box lands on all 30 pages at once. Open Review all marks and use Go to on each entry to confirm positions.',
+    situation: 'You need to fix a typo while keeping the document searchable',
+    advice: 'Redaction converts every page into a flat image. For harmless visual edits where readers should still copy text or click links, place a white cover and new text instead.',
+    next: { label: 'Make visual text edits in Edit PDF', href: '/pdf-tools/edit-pdf/' },
   },
   {
-    situation: 'The PDF is longer than 30 pages',
-    advice: 'Redaction caps each run at 30 pages. Export just the sensitive range first, then redact that shorter copy so every page still becomes a checked picture.',
-    next: { label: 'Pull the range with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+    situation: 'An entire confidential page or appendix should be omitted',
+    advice: 'Drop whole unwanted pages cleanly before redacting remaining pages so you do not waste area slots or convert clean pages unnecessarily.',
+    next: { label: 'Remove whole sheets with Delete PDF Pages', href: '/pdf-tools/delete-pdf-pages/' },
   },
   {
-    situation: 'The page only needs to look different, not be unrecoverable',
-    advice: 'Full redaction turns every page into an image and strips links, forms, and metadata. For a visual touch-up that keeps text selectable, paint over the line instead.',
-    next: { label: 'Cover wording visually with Edit PDF', href: '/pdf-tools/edit-pdf/' },
+    situation: 'Your PDF is password-locked or the redacted output grows large',
+    advice: 'Decrypt a protected input before opening it here, and run the downloaded -redacted.pdf through compression if portal file-size limits are tight.',
+    next: { label: 'Shrink the finished file with Compress PDF', href: '/pdf-tools/compress-pdf/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="redact-live-run">
-    <h2 id="redact-live-run" tabindex="-1">One sensitive line, fully removed</h2>
-    <p>Open a two-page invoice and draw a box over the private line — or open <strong>Enter coordinates instead</strong> and type <strong>Left</strong> 10%, <strong>Top</strong> 15%, <strong>Width</strong> 50%, <strong>Height</strong> 12%, then <strong>Add redaction area</strong>. Select <strong>Apply redactions</strong> and read the ready message (“2 pages, 1 area blacked out”), then download the <code>-redacted.pdf</code> copy.</p>
-    <p>Reopen the download before sending: press Ctrl/Cmd+F and search for the removed name, try selecting any text, and zoom into headers, footers, and stamps. Every page is now a 1224 × 1584 px picture with no selectable text, links, or attachments — keep the original for editing.</p>
+  <section class="guide-tip" aria-labelledby="redact-check-example">
+    <h2 id="redact-check-example" tabindex="-1">What happens when you apply redactions</h2>
+    <p>Open a 2-page US Letter (<code>612 × 792 pt</code>) invoice with a confidential line near the top, open <strong>Enter coordinates instead</strong>, and add <strong>Left 10%</strong>, <strong>Top 15%</strong>, <strong>Width 50%</strong>, <strong>Height 12%</strong> on page 1. Selecting <strong>Apply redactions</strong> burns a solid black 2 px-padded rectangle into a <code>1,224 × 1,584 px</code> PNG image for page 1, converts unmarked page 2 to JPEG, reports “2 pages, 1 area blacked out”, and outputs <code>invoice-redacted.pdf</code> with zero selectable text and zero attachments or metadata.</p>
+    <p>Reopen the download before sending: test <strong>Ctrl/Cmd+F</strong> for removed terms, scan headers, footers, and signatures at high zoom, and rename the file if your original filename contains sensitive details.</p>
   </section>
 
   <ToolGuideOptions
-    id="redact-scope-choice"
-    title="Scope the redaction before applying"
-    intro="Applying is final for that copy. Settle these scope questions while marks can still be moved or deleted."
+    id="choose-redaction-approach"
+    title="Redaction vs. editing or removing pages"
+    intro="Turning every page into an image guarantees deleted text cannot be copied, at the cost of searchability and file links."
     options={redactChoices}
   />
 </ToolLandingGuide>

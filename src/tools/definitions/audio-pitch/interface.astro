@@ -1,0 +1,247 @@
+---
+/* Audio Pitch workspace helper: the single Semitones number stays the only
+   editor. This adds a read-only interval readout (semitones, musical name,
+   factor, cents, 440 Hz example, timing consequence) plus musical preset
+   chips bound to that control, and file-duration-aware timing notes. */
+---
+<div class="apitch">
+  <slot />
+</div>
+
+<script>
+  import { observeAudioDuration } from '../../audio-duration';
+  (() => {
+    var MIN = -24;
+    var MAX = 24;
+
+    const NAMES: Record<number, string> = {
+      0: 'octave',
+      1: 'minor 2nd',
+      2: 'major 2nd',
+      3: 'minor 3rd',
+      4: 'major 3rd',
+      5: 'perfect 4th',
+      6: 'tritone',
+      7: 'perfect 5th',
+      8: 'minor 6th',
+      9: 'major 6th',
+      10: 'minor 7th',
+      11: 'major 7th',
+    };
+
+    function intervalName(s: number) {
+      if (!Number.isInteger(s)) return 'fine tune';
+      if (s === 0) return 'unison';
+      var dir = s > 0 ? 'up' : 'down';
+      var a = Math.abs(s);
+      var oct = Math.floor(a / 12);
+      var r = a % 12;
+      if (r === 0) return (oct === 1 ? 'octave' : oct + ' octaves') + ' ' + dir;
+      if (oct === 0) return NAMES[r] + ' ' + dir;
+      return 'octave + ' + NAMES[r] + ' ' + dir;
+    }
+
+    function trimNum(x: number, digits: number) {
+      return x.toFixed(digits).replace(/\.?0+$/, '');
+    }
+
+    function fmtSigned(x: number, digits: number) {
+      if (x > 0) return '+' + trimNum(x, digits);
+      if (x < 0) return '−' + trimNum(Math.abs(x), digits);
+      return '0';
+    }
+
+    document.querySelectorAll('form[data-workbench-tool]').forEach(function (form) {
+      var slug = '';
+      try {
+        slug = JSON.parse(form.getAttribute('data-workbench-tool') || '{}').slug || '';
+      } catch (e) {
+        slug = '';
+      }
+      if (slug !== 'audio-pitch') return;
+      const semisEl = form.querySelector<HTMLInputElement>('input[name="semitones"]');
+      var fields = form.querySelector('.wb-fields');
+      if (!semisEl || !fields) return;
+      if (form.querySelector('[data-apitch-help]')) return;
+
+      var anchor = semisEl.closest ? semisEl.closest('.wb-field') : null;
+
+      var help = document.createElement('div');
+      help.setAttribute('data-apitch-help', '');
+      help.innerHTML =
+        '<p class="apitch-readout" id="apitch-readout" data-apitch-readout aria-live="polite"></p>' +
+        '<div class="apitch-presets" role="group" aria-label="Common pitch shifts">' +
+        '<button type="button" data-apitch-preset="-12">−12 octave</button>' +
+        '<button type="button" data-apitch-preset="-7">−7 fifth</button>' +
+        '<button type="button" data-apitch-preset="-2">−2 2nd</button>' +
+        '<button type="button" data-apitch-preset="0">0 unison</button>' +
+        '<button type="button" data-apitch-preset="2">+2 2nd</button>' +
+        '<button type="button" data-apitch-preset="7">+7 fifth</button>' +
+        '<button type="button" data-apitch-preset="12">+12 octave</button>' +
+        '</div>' +
+        '<p class="apitch-note" data-apitch-note>Detune, not time-stretch: pitch and progress move together, so raised clips end early with silence and lowered clips lose the tail. Values clamp to −24…+24. Decoding and rendering stay in this browser; nothing is uploaded.</p>';
+      if (anchor && anchor.parentNode === fields) anchor.after(help);
+      else fields.appendChild(help);
+
+      const readout = help.querySelector('[data-apitch-readout]');
+      if (!readout) return;
+      var presetBtns = Array.prototype.slice.call(help.querySelectorAll('[data-apitch-preset]'));
+      try {
+        semisEl.setAttribute('aria-describedby', 'apitch-readout');
+      } catch (e) {}
+
+      let fileSeconds: number | null = null;
+
+      const render = () => {
+        var raw = semisEl.value;
+        var empty = raw === null || raw === undefined || String(raw).trim() === '';
+        var n = empty ? NaN : Number(raw);
+        if (empty || !Number.isFinite(n)) {
+          readout.textContent = 'Enter a shift from −24 to +24 semitones — empty runs as +2.';
+        } else {
+          // Mirror src/tools/suite/media-extras.ts (audio-pitch branch):
+          // clamp to ±24, cents = semis × 100, detune factor 2^(semis/12),
+          // render length fixed at the input length.
+          var clamped = Math.min(MAX, Math.max(MIN, n));
+          var wasClamped = n !== clamped;
+          var f = Math.pow(2, clamped / 12);
+          var cents = Math.round(clamped * 100 * 10) / 10;
+          var hz = 440 * f;
+          var head =
+            fmtSigned(clamped, 2) +
+            ' semitone' +
+            (Math.abs(clamped) === 1 ? '' : 's') +
+            ' · ' +
+            intervalName(clamped) +
+            ' · ×' +
+            trimNum(f, 5) +
+            ' · ' +
+            fmtSigned(cents, 1) +
+            ' cents · 440 Hz → ' +
+            trimNum(hz, 2) +
+            ' Hz.';
+          var tail;
+          if (clamped === 0) {
+            tail = 'No change: the output matches the input.';
+          } else if (clamped > 0) {
+            tail =
+              fileSeconds !== null
+                ? 'Input ' +
+                  fileSeconds.toFixed(2) +
+                  ' s → pitched audio ends ≈' +
+                  (fileSeconds / f).toFixed(2) +
+                  ' s, then silence to ' +
+                  fileSeconds.toFixed(2) +
+                  ' s.'
+                : 'Raises pitch: the source runs fast and ends early, leaving silence; file length is unchanged.';
+          } else {
+            tail =
+              fileSeconds !== null
+                ? 'Input ' +
+                  fileSeconds.toFixed(2) +
+                  ' s → first ' +
+                  (fileSeconds * f).toFixed(2) +
+                  ' s of the slowed clip fits; the rest is cut, length stays ' +
+                  fileSeconds.toFixed(2) +
+                  ' s.'
+                : 'Lowers pitch: the source runs slow and the ending is cut; file length is unchanged.';
+          }
+          readout.textContent =
+            head + ' ' + tail + (wasClamped ? ' Clamped to ' + fmtSigned(clamped, 2) + ' (processor range −24…+24).' : '');
+        }
+        var cur = Number(semisEl.value);
+        var hasCur = !empty && Number.isFinite(cur);
+        presetBtns.forEach(function (btn) {
+          var pv = Number(btn.getAttribute('data-apitch-preset'));
+          btn.setAttribute('aria-pressed', hasCur && cur === pv ? 'true' : 'false');
+        });
+      }
+
+      presetBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          semisEl.value = btn.getAttribute('data-apitch-preset');
+          semisEl.dispatchEvent(new Event('input', { bubbles: true }));
+          semisEl.dispatchEvent(new Event('change', { bubbles: true }));
+          render();
+        });
+      });
+      semisEl.addEventListener('input', render);
+      semisEl.addEventListener('change', render);
+
+      observeAudioDuration(form, seconds => {
+        fileSeconds = seconds;
+        render();
+      });
+      render();
+    });
+  })();
+</script>
+
+<style>
+  .apitch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+  .apitch :global([data-apitch-help]) {
+    display: grid;
+    gap: 10px;
+    margin: 8px 0 0;
+    padding: 12px;
+    border: 1px solid var(--line, #dbe3ee);
+    background: var(--canvas-softer, #f5f8ff);
+    min-inline-size: 0;
+  }
+  .apitch :global(.apitch-readout) {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    font-weight: 600;
+    color: var(--ink, #10233f);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .apitch :global(.apitch-presets) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .apitch :global(.apitch-presets button) {
+    min-block-size: 44px;
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink, #10233f);
+    background: var(--canvas, #fff);
+    border: 1px solid var(--line-strong, #cbd5e1);
+    cursor: pointer;
+  }
+  .apitch :global(.apitch-presets button:hover) {
+    background: var(--hover, #eef2f7);
+    border-color: var(--primary, #2251ff);
+  }
+  .apitch :global(.apitch-presets button[aria-pressed='true']) {
+    color: var(--canvas, #fff);
+    background: var(--primary, #2251ff);
+    border-color: var(--primary, #2251ff);
+  }
+  .apitch :global(.apitch-presets button:focus-visible) {
+    outline: 2px solid var(--primary, #2251ff);
+    outline-offset: 2px;
+  }
+  .apitch :global(.apitch-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted, #526075);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 479px) {
+    .apitch :global([data-apitch-help]) {
+      padding: 10px;
+    }
+  }
+</style>

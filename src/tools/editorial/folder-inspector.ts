@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Folder Overview — Count Files by Folder & Type',
-      description: 'Group chosen files by folder path and extension, rank each group by bytes, and read the largest-file summary line.',
+      title: 'Folder Overview — Counts by Subfolder & Type',
+      description: 'Count files and total byte sizes across folder paths and lowercase file extensions, sorted heaviest-first with the single largest file named upfront.',
     },
     marketing: {
-      subtitle: 'Select a batch of files to tally folder totals, extension breakdowns, and the largest file in one read-only summary table.',
-      howToHeading: 'Group files by folder and extension',
+      subtitle: 'Summarize file counts and byte totals by folder path and lowercase extension to spot bloated subfolders and dominant formats.',
+      howToHeading: 'Summarize files by folder and type',
       howToSteps: [
-        'Select Choose file(s) or drop multiple files into the area.',
-        'Select Folder Overview to count the selection by folder path and extension.',
-        'Read the folder rows, extension breakdown, and largest-file summary line.',
+        'Drop files or select Choose files to load a selection.',
+        'Select Folder Overview to tally folders and extensions.',
+        'Read folder totals sorted by size, then check the extension breakdown below.',
       ],
       features: [
         {
-          icon: 'layers',
-          title: 'Subfolder totals sorted by bytes',
-          body: 'Splits each folder path at the last slash, totals files and bytes per folder, and ranks the heaviest folders first.',
-        },
-        {
           icon: 'grid',
-          title: 'Extension rollup beside folder rows',
-          body: 'Groups suffixes after the last dot in lowercase, so holiday.JPG and holiday.jpg share one combined row.',
+          title: 'Subfolder totals sorted by bytes',
+          body: 'Groups files sharing a folder path and sorts heaviest directories to the top alongside per-folder file counts.',
         },
         {
-          icon: 'shield',
-          title: 'Read-only count with no cleanup risk',
-          body: 'Reports names, counts, and sizes only; files are never renamed, moved, or deleted, and picking again replaces the set.',
+          icon: 'layers',
+          title: 'Combined extension breakdown',
+          body: 'Merges uppercase and lowercase suffixes under one row in the same table and ranks formats from largest to smallest.',
+        },
+        {
+          icon: 'info',
+          title: 'Highlights the heaviest single file',
+          body: 'Names the largest individual file and total byte count in the summary line without reading file contents.',
         },
       ],
       faqsHeading: 'Folder Overview questions',
       faqs: [
         {
-          question: 'Why do my files all group under one root row?',
-          answer: 'Picker files arrive with an empty folder path, so they group under (root / no folder path) with a tip to drop a folder instead. Folder drops supply real paths like project-tree/photos, which then appear as separate rows.',
+          question: 'Why do all files appear under (root / no folder path)?',
+          answer: 'The file input selects individual files without directory mode, so picked files carry no relative folder path and collect under (root / no folder path). Folder rows populate only when the browser supplies relative paths.',
         },
         {
-          question: 'How are rows ordered when totals tie?',
-          answer: 'Folder rows and extension rows each sort by total bytes from heaviest to lightest, keeping selection order for equal totals. The single largest file is named in the summary line, with the first file winning exact size ties.',
+          question: 'Are folders and extensions sorted alphabetically or by size?',
+          answer: 'Both sections sort descending by total byte size using 1,024-byte KB and MB units, keeping equal-sized entries in first-seen order.',
         },
         {
-          question: 'Does Folder Overview delete files or free space?',
-          answer: 'No. It only counts and measures the current selection, with no downloads, no delete button, and no deduplication. Choosing new files replaces the previous set rather than adding to it.',
+          question: 'Can I add a second batch of files to the current totals?',
+          answer: 'No. Picking or dropping a new selection replaces the previous set, and there are no depth limits or filename filters.',
         },
       ],
-      relatedSlugs: ['file-size-analyzer', 'duplicate-files', 'file-compare'],
+      relatedSlugs: ['file-size-analyzer', 'duplicate-files', 'file-type-detector'],
     },
   },
 };

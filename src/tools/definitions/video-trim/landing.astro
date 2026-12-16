@@ -12,35 +12,36 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const trimFollowUps = [
   {
-    situation: 'Cutting a highlight from a long recording',
-    advice: 'Enter both timestamps explicitly instead of trusting the 0 to 10 defaults, then replay the span mentally before running.',
+    situation: 'Turn the trimmed highlight into an animated GIF',
+    advice: 'Video to GIF always starts from 0 seconds. Cut out your target moment first, then pass the -trim file to Video to GIF.',
+    next: { label: 'Convert the trimmed clip to GIF', href: '/media-tools/video-to-gif/' },
   },
   {
-    situation: 'Unsure where the moment starts or ends',
-    advice: 'Find the seconds in a player first, then enter them here; the cutter cannot preview or nudge boundaries.',
-    next: { label: 'Preview duration and size first', href: '/media-tools/video-inspector/' },
+    situation: 'Lower file size for email or web upload',
+    advice: 'Trimming removes unwanted seconds, while Video Compress lowers pixel width and bitrate.',
+    next: { label: 'Compress the trimmed clip', href: '/media-tools/video-compress/' },
   },
   {
-    situation: 'Highlight also needs GIF size or silence',
-    advice: 'Trim first, then convert the short clip so the GIF encoder or recorder handles seconds instead of minutes.',
-    next: { label: 'Turn the highlight into a GIF', href: '/media-tools/video-to-gif/' },
+    situation: 'Strip room noise or voiceover from the clip',
+    advice: 'If the trimmed clip needs no sound, re-record a silent copy with no audio stream.',
+    next: { label: 'Mute the video track', href: '/media-tools/mute-video/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="video-trim-example">
-    <h2 id="video-trim-example" tabindex="-1">Example: 8.0 s to 20.5 s highlight</h2>
-    <p>A 90-second 1280 × 720 MP4 with Start 8 and End 20.5 replays just that 12.5-second span and downloads as clip-trim.webm, with speech carried over. The result names the trimmed span and the real-time capture used.</p>
-    <p>End past the true length clamps to the final frame, while an End within 0.1 seconds of Start stops with the valid 0-to-duration range. Runs cap at 120 seconds and need the tab visible.</p>
+    <h2 id="video-trim-example" tabindex="-1">Example: cutting seconds 4 to 14 from a longer clip</h2>
+    <p>Load <code>lecture.mp4</code> (30 seconds), set <strong>Start</strong> to <code>4</code> and <strong>End</strong> to <code>14</code>, and press <strong>Trim Video</strong>. The tool seeks to 4.0 s, plays 10 seconds at 1× speed with audio, downloads <code>lecture-trim.webm</code> (or <code>.mp4</code> where supported), and reports <code>Trimmed 4.0s–14.0s (re-recorded in real time, max 120s per run).</code></p>
+    <p><strong>End</strong> defaults to <code>10</code>, so always raise it when trimming past 10 seconds. Spans shorter than 0.1 seconds are rejected, and keeping this tab visible prevents background timer throttling.</p>
   </section>
 
   <ToolGuideOptions
-    id="video-trim-span"
-    title="Set a span that captures cleanly"
-    intro="Small timestamp choices decide whether the cut lands where you expect."
-    options={settingChoices}
+    id="video-trim-next"
+    title="Next steps after trimming a video"
+    intro="Use your trimmed clip directly or chain another step for GIF loops, smaller files, or silent video."
+    options={trimFollowUps}
   />
 </ToolLandingGuide>

@@ -35,6 +35,14 @@ const joinerPrep = [
   <section class="guide-tip" aria-labelledby="audio-joiner-example">
     <h2 id="audio-joiner-example" tabindex="-1">Example: joining 1.00 s and 1.50 s clips into one WAV</h2>
     <p>Selecting <code>part-1-440hz.wav</code> (1.00 s) followed by <code>part-2-880hz.wav</code> (1.50 s) produces one 2.50-second file named <code>joined-audio.wav</code>, and the status line confirms <code>Joined 2 file(s) into 1-channel WAV (2.50s).</code> Selecting the second clip first reverses the playback order.</p>
+    <div class="aj-flow" role="img" aria-label="Two clips stitched end to end: part 1 lasting 1.00 seconds followed by part 2 lasting 1.50 seconds, producing one joined file lasting 2.50 seconds with no gap.">
+      <div class="aj-clip"><span class="aj-clip-num" aria-hidden="true">1</span><span class="aj-clip-name">part-1 · 1.00 s</span></div>
+      <span class="aj-plus" aria-hidden="true">+</span>
+      <div class="aj-clip"><span class="aj-clip-num" aria-hidden="true">2</span><span class="aj-clip-name">part-2 · 1.50 s</span></div>
+      <span class="aj-arrow" aria-hidden="true">→</span>
+      <div class="aj-clip aj-result"><span class="aj-clip-num" aria-hidden="true">▶</span><span class="aj-clip-name">joined · 2.50 s</span></div>
+    </div>
+    <p class="aj-caption">Back-to-back stitching — no added silence or crossfade; order follows your file selection.</p>
     <p>Up to 20 files (MP3, WAV, Ogg, M4A, FLAC, or WebM, 50 MB max each) are decoded per run, up to a 100 MB WAV ceiling. There is no drag-to-reorder list, gap duration, or crossfade setting, and every output downloads as <code>joined-audio.wav</code>.</p>
   </section>
 
@@ -45,3 +53,80 @@ const joinerPrep = [
     options={joinerPrep}
   />
 </ToolLandingGuide>
+
+<style>
+  .aj-flow {
+    margin-block-start: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .aj-clip {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    border-radius: 8px;
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+  }
+  .aj-clip-num {
+    flex: none;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--canvas);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .aj-clip-name {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .aj-result {
+    border-style: solid;
+    background: var(--hover);
+  }
+  .aj-plus,
+  .aj-arrow {
+    flex: none;
+    align-self: center;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .aj-caption {
+    margin-block-start: 8px;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  @media (max-width: 30rem) {
+    .aj-flow {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .aj-plus,
+    .aj-arrow {
+      align-self: center;
+      transform: rotate(90deg);
+    }
+    .aj-clip-name {
+      white-space: normal;
+    }
+  }
+</style>

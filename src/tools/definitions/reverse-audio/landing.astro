@@ -1,4 +1,5 @@
 ---
+import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
@@ -26,15 +27,68 @@ const reverseChoices = [
   {
     situation: 'Reversed stereo clip feels lopsided on small speakers',
     advice: 'Fold the flipped WAV down to a single balanced channel for phone playback and voice edits.',
+    next: { label: 'Mix stereo to mono WAV', href: '/media-tools/stereo-to-mono/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="reverse-audio-example">
-    <h2 id="reverse-audio-example" tabindex="-1">Example: a voice memo that counts aloud</h2>
-    <p>Record yourself slowly counting one, two, three, then load the clip with Choose audio file and select Reverse Audio.</p>
-    <p>The preview plays the count in the opposite order, ending where your recording began. Download the WAV to keep the flipped version for a skit or sound effect.</p>
+  <section slot="overview" class="ra-mirror" aria-labelledby="ra-mirror-title">
+    <h2 id="ra-mirror-title" tabindex="-1">Flip a recording end to start</h2>
+    <p class="sub-lead">{marketing.subtitle}</p>
+    <div class="ra-flip">
+      <div class="ra-side">
+        <h3>Original order</h3>
+        <p class="ra-chips">
+          <span>One</span><span aria-hidden="true">→</span><span>Two</span><span aria-hidden="true">→</span><span>Three</span>
+        </p>
+        <div class="ra-bars" aria-hidden="true">
+          <i style="height: 10px"></i><i style="height: 22px"></i><i style="height: 34px"></i><i style="height: 16px"></i><i style="height: 28px"></i><i style="height: 12px"></i><i style="height: 24px"></i><i style="height: 36px"></i><i style="height: 14px"></i><i style="height: 26px"></i><i style="height: 18px"></i><i style="height: 30px"></i>
+        </div>
+        <p>First sound plays first.</p>
+      </div>
+      <div class="ra-badge" aria-hidden="true"><Icon name="rotate" size={26} /><span>mirrored</span></div>
+      <div class="ra-side">
+        <h3>Reversed order</h3>
+        <p class="ra-chips">
+          <span>Three</span><span aria-hidden="true">→</span><span>Two</span><span aria-hidden="true">→</span><span>One</span>
+        </p>
+        <div class="ra-bars" aria-hidden="true">
+          <i style="height: 30px"></i><i style="height: 18px"></i><i style="height: 26px"></i><i style="height: 14px"></i><i style="height: 36px"></i><i style="height: 24px"></i><i style="height: 12px"></i><i style="height: 28px"></i><i style="height: 16px"></i><i style="height: 34px"></i><i style="height: 22px"></i><i style="height: 10px"></i>
+        </div>
+        <p>Last sound plays first.</p>
+      </div>
+    </div>
+    <p class="ra-note">Nothing is cut or re-leveled. The whole clip simply plays backwards.</p>
+  </section>
+
+  <section class="ra-facts" aria-labelledby="ra-facts-title">
+    <h2 id="ra-facts-title" tabindex="-1">What flips, and what stays the same</h2>
+    <p>Reversal touches one thing only: the order of the sound. Everything else carries over untouched.</p>
+    <div class="ra-facts-grid">
+      <article>
+        <h3>Mirrored end to start</h3>
+        <ul>
+          <li>Every sample plays in reverse order, on all channels at once.</li>
+          <li>Speech and melodies play fully backwards, with no added fades.</li>
+          <li>The download gains a <code>-reversed</code> suffix, so the source name stays recognizable.</li>
+        </ul>
+      </article>
+      <article>
+        <h3>Carried over untouched</h3>
+        <ul>
+          <li>Duration, channel count, and playback rate match the decoded original.</li>
+          <li>Loudness is preserved. Nothing is boosted or normalized.</li>
+          <li>The result exports as uncompressed 16-bit WAV with an in-page preview.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="guide-tip" aria-labelledby="ra-example-title">
+    <h2 id="ra-example-title" tabindex="-1">Example: a voice memo that counts aloud</h2>
+    <p>Record yourself slowly counting one, two, three, then load the clip with <strong>Choose audio file</strong> and select <strong>Reverse Audio</strong>. The preview plays the count backwards — three, two, one — ending where your recording began.</p>
+    <p>For a two-second take the status line reports <code>Reversed 2.00s audio clip</code>, and downloading saves <code>memo-reversed.wav</code> as uncompressed 16-bit WAV. There are no time or channel settings: the whole clip flips end to start on every channel. Input files cap at 50 MB, and exported WAV files cap at 100 MB. Only audio files are accepted. Everything decodes and runs locally in your browser.</p>
   </section>
 
   <ToolGuideOptions
@@ -44,3 +98,99 @@ const reverseChoices = [
     options={reverseChoices}
   />
 </ToolLandingGuide>
+
+<style>
+  .ra-mirror {
+    margin: clamp(8px, 2vw, 24px) 0 0;
+    text-align: start;
+  }
+  .ra-mirror > .sub-lead { margin: 12px 0 0; }
+  .ra-flip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+    margin-block-start: 24px;
+  }
+  .ra-side {
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    padding: 20px 16px;
+    text-align: center;
+  }
+  .ra-side h3 { font-size: 1.0625rem; margin: 0; }
+  .ra-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0 0;
+  }
+  .ra-chips > span:not([aria-hidden]) {
+    border: 1px solid var(--line);
+    background: var(--canvas-softer);
+    color: var(--deep-blue);
+    font-weight: 650;
+    padding: 6px 14px;
+  }
+  .ra-chips > [aria-hidden] { color: var(--primary-pressed); font-weight: 700; }
+  .ra-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    block-size: 44px;
+    margin-block: 14px 10px;
+  }
+  .ra-bars i {
+    display: block;
+    inline-size: 6px;
+    background: var(--primary);
+    opacity: 0.7;
+  }
+  .ra-side > p:last-child { margin: 0; font-size: 0.9375rem; color: var(--muted); }
+  .ra-badge {
+    align-self: center;
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    inline-size: 88px;
+    block-size: 88px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .ra-note { margin: 12px 0 0; max-inline-size: 76ch; }
+  .ra-facts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-block-start: 20px;
+  }
+  .ra-facts-grid article {
+    border: 1px solid var(--line);
+    border-block-start: 3px solid var(--primary);
+    background: var(--canvas);
+    padding: 18px 16px;
+  }
+  .ra-facts-grid h3 { font-size: 1rem; margin: 0; }
+  .ra-facts-grid ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .ra-facts-grid li { position: relative; padding-inline-start: 22px; line-height: 1.5; }
+  .ra-facts-grid li::before {
+    content: "✓";
+    position: absolute;
+    inset-inline-start: 0;
+    color: var(--primary-pressed);
+    font-weight: 700;
+  }
+  @media (max-width: 47.99rem) {
+    .ra-flip { grid-template-columns: minmax(0, 1fr); }
+    .ra-facts-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

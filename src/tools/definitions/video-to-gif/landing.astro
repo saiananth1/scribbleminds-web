@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const gifChoices = [
   {
-    situation: 'Posting a quick reaction or logo loop',
-    advice: 'Keep 8 fps at 420 px wide; motion stays readable and the file stays light enough to attach anywhere.',
+    situation: 'Need a moment from the middle of a video',
+    advice: 'Video to GIF always captures starting at 0 seconds. Cut the highlight first so the GIF starts at the right frame.',
+    next: { label: 'Cut the highlight with Trim Video', href: '/media-tools/video-trim/' },
   },
   {
-    situation: 'Showing a UI interaction or sports move',
-    advice: 'Raise Frames per second toward 15 and keep Seconds short so fast motion reads without hundreds of frames.',
-    next: { label: 'Cut the exact moment first', href: '/media-tools/video-trim/' },
+    situation: 'Want smoother motion (15–20 fps)',
+    advice: 'Keep Seconds short (4–6 s) and Width around 320–420 px so the total stays under 120 frames and file size remains small.',
   },
   {
-    situation: 'Needing stills instead of motion',
-    advice: 'Save evenly spaced PNG frames across the whole clip rather than encoding a looping GIF.',
-    next: { label: 'Extract evenly spaced frames', href: '/media-tools/video-frames/' },
+    situation: 'Making a GIF from still photos instead of video',
+    advice: 'If you already have separate PNG, JPEG, or WebP frames, combine up to 24 images directly with custom delay timing.',
+    next: { label: 'Create a GIF from images', href: '/media-tools/gif-maker-media/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="video-to-gif-example">
-    <h2 id="video-to-gif-example" tabindex="-1">Example: 6 seconds at 8 fps and 420 px</h2>
-    <p>A 30-second 1280 × 720 MP4 with the defaults captures 48 frames from the opening 6 seconds and downloads as clip.gif at 420 px wide with proportional height. Raising Frames per second to 15 smooths motion but roughly doubles the encoded frames.</p>
-    <p>Encoding seeks through the video instead of replaying it in real time, so long sources still finish quickly. Only the opening span up to Seconds converts — cut a later moment with Trim Video first.</p>
+    <h2 id="video-to-gif-example" tabindex="-1">Example: balancing FPS, width, and the 120-frame cap</h2>
+    <p>With default settings (<code>Frames per second</code> = 8, <code>Width</code> = 420, <code>Seconds</code> = 6) on a 1920 × 1080 clip named <code>demo.mp4</code>, the tool seeks 48 frames from <code>0.0 s</code>, scales proportionally to <code>420 × 236 px</code>, and downloads <code>demo.gif</code> with infinite looping and no audio.</p>
+    <p>Total exported frames equal <code>fps × seconds</code> capped at 120 frames, so raising <strong>Frames per second</strong> to 20 limits playback to 6 seconds. Colors quantize to a fixed 256-color GIF89a palette.</p>
   </section>
 
   <ToolGuideOptions
-    id="video-to-gif-balance"
-    title="Balance smoothness against GIF size"
-    intro="Three numbers control how the GIF moves and how heavy it gets."
-    options={settingChoices}
+    id="video-to-gif-settings"
+    title="Tuning GIF settings or picking another tool"
+    intro="Keep dimensions compact and clip length focused to fit cleanly inside the 120-frame limit."
+    options={gifChoices}
   />
 </ToolLandingGuide>

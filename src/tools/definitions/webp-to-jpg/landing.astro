@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const jpgOptions = [
   {
-    situation: 'Strict form accepts only JPG',
-    advice: 'Convert at full size with blank quality for the 92 default and check the download. Transparency becomes white, so confirm the background looks right.',
+    situation: 'Match a strict KB limit without resizing',
+    advice: 'Type 75 or 80 in JPG quality, or compress the downloaded file further to meet an exact byte cap.',
+    next: { label: 'Hit an exact KB limit with Compress Image', href: '/image-tools/compress-image/' },
   },
   {
-    situation: 'File exceeds the byte limit',
-    advice: 'Type JPG quality 75 before shrinking pixels: the same picture measured 322 bytes against 370 at default. Fit Width (px) only when quality alone is not enough.',
-    next: { label: 'Compress the JPG further', href: '/image-tools/compress-image/' },
+    situation: 'Preserve see-through logos and cutouts',
+    advice: 'JPG turns transparency white. Export a PNG instead when your graphic needs an alpha channel.',
+    next: { label: 'Keep transparency with WebP to PNG', href: '/image-tools/webp-to-png/' },
   },
   {
-    situation: 'Graphic must keep its clear background',
-    advice: 'Stop and convert to PNG instead. JPG cannot store transparency, and white-filled cutouts look broken over colored page backgrounds.',
-    next: { label: 'Convert WebP to PNG', href: '/image-tools/webp-to-png/' },
+    situation: 'Resize an oversized image for upload',
+    advice: 'Set Width (px) or Height (px) before converting; blank fields keep original display dimensions up to 4,096 px.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="webp-bands-on-white">
-    <h2 id="webp-bands-on-white" tabindex="-1">Example: WebP bands flattened onto white</h2>
-    <p>A 64 × 32 lossless WebP converts to a 64 × 32 JPG of 370 bytes. The opaque bands stay near their authored colors, the half-transparent green flattens to about 141, 207, 169, and the clear center exports as pure white.</p>
-    <p>Leave JPG quality blank for the 92 default, or type 75 for a smaller file that measured 322 bytes on the same picture. An animated WebP exports only its first frame, byte-identical to converting that frame alone.</p>
+  <section class="guide-tip" aria-labelledby="webp-to-jpg-flattening-example">
+    <h2 id="webp-to-jpg-flattening-example" tabindex="-1">Transparency flattening and quality in WebP to JPG</h2>
+    <p>Converting a 64 × 32 WebP with a 50%-opacity green band (RGB 28, 160, 84, alpha 128) and empty corners at default quality 92 produces a 370-byte JPG where the translucent band blends over white to RGB (141, 207, 169) and empty corners turn pure white (255, 255, 255). Setting JPG quality to 75 trims that export to 322 bytes.</p>
+    <p>Animated WebP files up to 48 frames export frame 1 only. Keep a PNG copy when transparent cutouts must sit over non-white pages.</p>
   </section>
 
   <ToolGuideOptions
-    id="which-jpg-settings"
-    title="Which JPG settings fit your upload?"
-    intro="Match the format list first, then tune size and quality against the byte limit."
-    options={settingChoices}
+    id="webp-to-jpg-choices"
+    title="Adjust quality, dimensions, or output format"
+    intro="Pick the option that fits portal rules, transparency needs, or animation."
+    options={jpgOptions}
   />
 </ToolLandingGuide>

@@ -17,6 +17,7 @@ const copy = tool.copy[locale] ?? tool.copy.en;
 // credentials and output settings in the workspace. Paired inputs share a step.
 const sourceFields: Record<string, string[]> = {
   'amount-in-words': ['amount'],
+  'border-radius-generator': ['tl', 'tr', 'br', 'bl'],
   'conventional-commit': ['subject'],
   'placeholder-image': ['width', 'height'],
   'axios-generator': ['url'],
@@ -332,14 +333,14 @@ const config = {
     isolation: isolate;
     min-block-size: 260px;
     padding: 36px 16px;
-    background-color: #f5f8ff;
-    border: 1.5px dashed #7898e4;
+    background-color: var(--hero-drop-bg);
+    border: 1.5px dashed var(--hero-drop-border);
     border-radius: 0;
     gap: 16px;
   }
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='text'] .wb-input-panel {
-    background-color: #f5f8ff;
-    border: 1.5px dashed #7898e4;
+    background-color: var(--hero-drop-bg);
+    border: 1.5px dashed var(--hero-drop-border);
     padding: 28px 16px;
     border-radius: 0;
     align-content: center;
@@ -366,11 +367,16 @@ const config = {
     .wb-import-row:first-child + .wb-field:last-child:has(> textarea) { display: contents; }
     .wb-import-row:first-child + .wb-field:last-child > textarea { grid-column: 1 / -1; }
   }
-  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
+  :global(.utility:not([data-landing-category])) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
     background-color: var(--primary-tint);
     border-color: var(--primary);
     border-style: solid;
     box-shadow: inset 0 0 0 2px var(--primary);
+  }
+  :global(.utility[data-landing-category]) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
+    background-color: var(--hero-drop-bg);
+    border: none;
+    box-shadow: none;
   }
   .wb-shell[data-wb-stage='app-empty'] .wb-input-panel {
     min-block-size: clamp(15rem, 52svh, 32rem);
@@ -406,7 +412,10 @@ const config = {
     font-weight: 600;
     transition: none;
   }
-  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:hover {
+  :global(.utility[data-landing-category]) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:not(:disabled) {
+    transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+  }
+  :global(.utility:not([data-landing-category])) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:hover {
     background: var(--primary-pressed);
     border-color: var(--primary-pressed);
   }

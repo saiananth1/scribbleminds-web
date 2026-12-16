@@ -1,0 +1,307 @@
+---
+---<div class="blurfaces-scope" data-blur-faces>
+  
+  <slot />
+<section class="tool-interface-prehero blurfaces-helper" aria-labelledby="blurfaces-helper-title">
+    <h2 class="blurfaces-title" id="blurfaces-helper-title">What exactly gets blurred</h2>
+    <p class="blurfaces-lead">Three numbered rectangles mark the only pixels that change. Box 1 always runs; boxes 2 and 3 run only while their include box is ticked. Everything outside the numbered outlines stays byte-identical.</p>
+    <ul class="blurfaces-key">
+      <li><span class="blurfaces-swatch blurfaces-swatch-1" aria-hidden="true">1</span><span><strong>Box 1 — always blurred.</strong> Left edge (%), Top edge (%), Area width (%), Area height (%). Click the preview to recenter it.</span></li>
+      <li><span class="blurfaces-swatch blurfaces-swatch-2" aria-hidden="true">2</span><span><strong>Box 2 — only when Include second area is ticked.</strong> Second area left, top, width and height. Unticked means that face stays sharp.</span></li>
+      <li><span class="blurfaces-swatch blurfaces-swatch-3" aria-hidden="true">3</span><span><strong>Box 3 — only when Include third area is ticked.</strong> Third area left, top, width and height. Unticked means that face stays sharp.</span></li>
+    </ul>
+    <p class="blurfaces-live" data-blurfaces-note aria-live="polite">Stage an image to see exact pixel bounds. Box 1 covers columns 0–50%, rows 0–50% and will blur. Boxes 2 and 3 are off and stay sharp.</p>
+    <p class="blurfaces-fine">Edges are exact rectangles with no feather beyond the outline. Blur softens rather than removes, so open the PNG at full size and raise strength when features stay readable. All work runs locally; nothing uploads.</p>
+  </section>
+</div>
+<script>
+  (function () {
+    const scope = document.querySelector('.blurfaces-scope');
+    if (!scope) return;
+    const found = scope.querySelector('form[data-browser-tool]');
+    if (!(found instanceof HTMLFormElement)) return;
+    const form: HTMLFormElement = found;
+    try {
+      const config = JSON.parse(form.getAttribute('data-browser-tool') || '{}') as { slug?: string };
+      if (config.slug && config.slug !== 'blur-faces') return;
+    } catch (e) { /* fall through: bind by field names */ }
+    const note = scope.querySelector<HTMLElement>('[data-blurfaces-note]');
+    if (!note) return;
+    const live: HTMLElement = note;
+    function get(name: string): HTMLInputElement | null {
+      return form.querySelector<HTMLInputElement>('input[name="' + name + '"]');
+    }
+    const left = get('left');
+    const top = get('top');
+    const areaWidth = get('area-width');
+    const areaHeight = get('area-height');
+    const strength = get('strength');
+    const includeSecond = get('include-second');
+    const left2 = get('left-2');
+    const top2 = get('top-2');
+    const width2 = get('area-width-2');
+    const height2 = get('area-height-2');
+    const includeThird = get('include-third');
+    const left3 = get('left-3');
+    const top3 = get('top-3');
+    const width3 = get('area-width-3');
+    const height3 = get('area-height-3');
+    if (!left || !top || !areaWidth || !areaHeight || !strength || !includeSecond
+      || !left2 || !top2 || !width2 || !height2 || !includeThird
+      || !left3 || !top3 || !width3 || !height3) return;
+    const box1left: HTMLInputElement = left;
+    const box1top: HTMLInputElement = top;
+    const box1w: HTMLInputElement = areaWidth;
+    const box1h: HTMLInputElement = areaHeight;
+    const strengthInput: HTMLInputElement = strength;
+    const secondToggle: HTMLInputElement = includeSecond;
+    const box2left: HTMLInputElement = left2;
+    const box2top: HTMLInputElement = top2;
+    const box2w: HTMLInputElement = width2;
+    const box2h: HTMLInputElement = height2;
+    const thirdToggle: HTMLInputElement = includeThird;
+    const box3left: HTMLInputElement = left3;
+    const box3top: HTMLInputElement = top3;
+    const box3w: HTMLInputElement = width3;
+    const box3h: HTMLInputElement = height3;
+    const watches: HTMLInputElement[] = [box1left, box1top, box1w, box1h, strengthInput,
+      secondToggle, box2left, box2top, box2w, box2h, thirdToggle, box3left, box3top, box3w, box3h];
+    let dims: { w: number; h: number } | null = null;
+    let objectUrl: string | null = null;
+    function intIn(input: HTMLInputElement, min: number, max: number): number | null {
+      const raw = input.value.trim();
+      if (!raw) return null;
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < min || n > max) return null;
+      return n;
+    }
+    function pxBounds(l: number, t: number, w: number, h: number): { w: number; h: number } | null {
+      const size = dims;
+      if (!size) return null;
+      const x = Math.floor((l / 100) * size.w);
+      const y = Math.floor((t / 100) * size.h);
+      const x2 = Math.ceil(((l + w) / 100) * size.w);
+      const y2 = Math.ceil(((t + h) / 100) * size.h);
+      return { w: Math.max(0, x2 - x), h: Math.max(0, y2 - y) };
+    }
+    function describeBox(label: string, enabled: boolean, l: number | null, t: number | null, w: number | null, h: number | null): string {
+      if (!enabled) return label + ' off — stays sharp.';
+      if (l === null || t === null || w === null || h === null) {
+        return label + ': finish all four fields — an incomplete box is ignored and stays sharp.';
+      }
+      if (l + w > 100 || t + h > 100) {
+        return label + ': spills past the edge (left ' + l + '% + width ' + w + '% = ' + (l + w)
+          + '%, top ' + t + '% + height ' + h + '% = ' + (t + h) + '%) — shrink it or move it so both sums stay at or under 100; the outline hides until fixed.';
+      }
+      const px = pxBounds(l, t, w, h);
+      const where = 'columns ' + l + '–' + (l + w) + '%, rows ' + t + '–' + (t + h) + '%'
+        + (px ? ' (about ' + px.w + ' × ' + px.h + ' px on this image)' : '');
+      return label + ': ' + where + ' — will blur.';
+    }
+    function refresh(): void {
+      const s = intIn(strengthInput, 1, 100);
+      const first = describeBox('Box 1', true, intIn(box1left, 0, 99), intIn(box1top, 0, 99), intIn(box1w, 1, 100), intIn(box1h, 1, 100));
+      const second = describeBox('Box 2', secondToggle.checked, intIn(box2left, 0, 99), intIn(box2top, 0, 99), intIn(box2w, 1, 100), intIn(box2h, 1, 100));
+      const third = describeBox('Box 3', thirdToggle.checked, intIn(box3left, 0, 99), intIn(box3top, 0, 99), intIn(box3w, 1, 100), intIn(box3h, 1, 100));
+      const active = (secondToggle.checked ? 1 : 0) + (thirdToggle.checked ? 1 : 0) + 1;
+      let strengthText: string;
+      if (s === null) {
+        strengthText = 'Strength needs a whole number from 1 to 100.';
+      } else if (dims) {
+        const px = pxBounds(intIn(box1left, 0, 99) ?? 0, intIn(box1top, 0, 99) ?? 0, intIn(box1w, 1, 100) ?? 50, intIn(box1h, 1, 100) ?? 50);
+        const sigma = px ? Math.max(1, Math.min(100, Math.min(px.w, px.h) * (0.05 + (s / 100) * 0.7))) : null;
+        strengthText = 'Strength ' + s + '%' + (sigma !== null ? ' (about ' + (Math.round(sigma * 10) / 10) + ' px blur radius on Box 1)' : '') + ' — higher hides more; check faces at full size.';
+      } else {
+        strengthText = 'Strength ' + s + '% — higher hides more; check faces at full size.';
+      }
+      const staged = dims ? '' : ' Stage an image to see exact pixel sizes.';
+      const count = active === 1 ? '1 box will blur in one download; everything outside stays sharp.'
+        : active + ' ticked boxes will blur together in one download; everything outside stays sharp.';
+      live.textContent = first + ' ' + second + ' ' + third + ' ' + strengthText + ' ' + count + staged;
+    }
+    function probe(file: File | null): void {
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch (e) { /* release only */ }
+        objectUrl = null;
+      }
+      dims = null;
+      if (!file) {
+        refresh();
+        return;
+      }
+      try {
+        const current = URL.createObjectURL(file);
+        objectUrl = current;
+        const img = new Image();
+        img.onload = function (): void {
+          if (objectUrl !== current) return;
+          if (img.naturalWidth && img.naturalHeight) dims = { w: img.naturalWidth, h: img.naturalHeight };
+          try { URL.revokeObjectURL(current); } catch (e) { /* release only */ }
+          if (objectUrl === current) objectUrl = null;
+          refresh();
+        };
+        img.onerror = function (): void {
+          if (objectUrl !== current) return;
+          dims = null;
+          try { URL.revokeObjectURL(current); } catch (e) { /* release only */ }
+          if (objectUrl === current) objectUrl = null;
+          refresh();
+        };
+        img.src = current;
+      } catch (e) {
+        dims = null;
+      }
+      refresh();
+    }
+    for (const input of watches) {
+      input.addEventListener('input', refresh);
+      input.addEventListener('change', refresh);
+    }
+    form.addEventListener('tool-files', function (event: Event): void {
+      if (!(event instanceof CustomEvent)) return;
+      const files = event.detail as File[] | undefined;
+      probe(files && files.length ? files[0] : null);
+    });
+    const clearBtn = form.querySelector('[data-clear]');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function (): void {
+        window.setTimeout(function (): void {
+          dims = null;
+          refresh();
+        }, 0);
+      });
+    }
+    refresh();
+  })();
+</script>
+<style>
+  .blurfaces-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .blurfaces-helper {
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .blurfaces-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .blurfaces-lead {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    max-inline-size: 72ch;
+  }
+  .blurfaces-key {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .blurfaces-key li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    min-inline-size: 0;
+  }
+  .blurfaces-swatch {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 22px;
+    block-size: 22px;
+    margin-block-start: 2px;
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .blurfaces-swatch-1 { background: var(--primary); }
+  .blurfaces-swatch-2 { background: #92400e; }
+  .blurfaces-swatch-3 { background: #6d28d9; }
+  .blurfaces-live {
+    margin: 12px 0 0;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .blurfaces-fine {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .blurfaces-scope :global(image-preview .image-frame .outline) {
+    border-width: 3px;
+    box-shadow: 0 0 0 1px #fff, 0 0 0 4px rgb(0 0 0 / 25%);
+  }
+  .blurfaces-scope :global(image-preview .image-frame .outline:not([data-extra-box])) {
+    border-color: var(--primary);
+    border-style: solid;
+  }
+  .blurfaces-scope :global(image-preview .image-frame .outline:not([data-extra-box])::after) {
+    content: "1";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    background: var(--primary);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 7px;
+    pointer-events: none;
+  }
+  .blurfaces-scope :global(image-preview .image-frame [data-extra-box="0"]) {
+    border-color: #92400e;
+    border-style: dashed;
+  }
+  .blurfaces-scope :global(image-preview .image-frame [data-extra-box="0"]::after) {
+    content: "2";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    background: #92400e;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 7px;
+    pointer-events: none;
+  }
+  .blurfaces-scope :global(image-preview .image-frame [data-extra-box="1"]) {
+    border-color: #6d28d9;
+    border-style: dotted;
+  }
+  .blurfaces-scope :global(image-preview .image-frame [data-extra-box="1"]::after) {
+    content: "3";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    background: #6d28d9;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1;
+    padding: 3px 7px;
+    pointer-events: none;
+  }
+</style>

@@ -1,0 +1,380 @@
+<div class="cc-frame">
+  <slot />
+</div>
+
+<style>
+  .cc-frame {
+    display: contents;
+  }
+
+  .cc-frame :global(.cc-visual) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    min-inline-size: 0;
+  }
+
+  .cc-frame :global(.cc-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .cc-frame :global(.cc-levels) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .cc-frame :global(.cc-level) {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--canvas-softer);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .cc-frame :global(.cc-level strong) {
+    display: block;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .cc-frame :global(.cc-level.is-active) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  .cc-frame :global(.cc-level.is-active strong) {
+    color: var(--primary-pressed);
+  }
+
+  .cc-frame :global(.cc-hint) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    overflow-wrap: anywhere;
+  }
+
+  .cc-frame :global(.cc-result) {
+    display: grid;
+    gap: 10px;
+    margin-block: 12px 0;
+    min-inline-size: 0;
+  }
+
+  .cc-frame :global(.cc-scale) {
+    position: relative;
+    padding-block: 5px;
+    min-inline-size: 0;
+  }
+
+  .cc-frame :global(.cc-track) {
+    display: block;
+    block-size: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+  }
+
+  .cc-frame :global(.cc-marker) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inline-size: 3px;
+    transform: translateX(-50%);
+    background: var(--ink);
+    border-inline: 1px solid var(--canvas);
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+
+  .cc-frame :global(.cc-marker.is-maintenance) {
+    background: var(--primary-pressed);
+  }
+
+  .cc-frame :global(.cc-ticks) {
+    display: flex;
+    justify-content: space-between;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    min-inline-size: 0;
+  }
+
+  .cc-frame :global(.cc-caption) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+  }
+
+  .cc-frame :global(.cc-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+</style>
+
+<script>
+  (() => {
+    const LEVELS: Array<[string, string, number]> = [
+      ["Sedentary", "1.2", 1.2],
+      ["Light activity", "1.375", 1.375],
+      ["Moderate activity", "1.55", 1.55],
+      ["Active", "1.725", 1.725],
+      ["Very active", "1.9", 1.9],
+    ];
+
+    const parseCellNumber = (text: string): number | null => {
+      const cleaned = text.replace(/,/g, "");
+      const match = /-?\d+(?:\.\d+)?/.exec(cleaned);
+      if (!match) return null;
+      const v = Number(match[0]);
+      return Number.isFinite(v) ? v : null;
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.ccEnhanced === "true") return;
+      const height = form.querySelector<HTMLInputElement>('input[name="height"]');
+      const activity = form.querySelector<HTMLInputElement>('input[name="activity"]');
+      const fields = form.querySelector<HTMLElement>(".wb-fields");
+      const outputStage = form.querySelector<HTMLElement>("[data-wb-output]");
+      if (!height || !activity || !fields || !outputStage) return;
+      form.dataset.ccEnhanced = "true";
+
+      const visual = document.createElement("div");
+      visual.className = "cc-visual";
+
+      const scaleLabel = document.createElement("p");
+      scaleLabel.className = "cc-label";
+      scaleLabel.textContent = "Activity scale (1\u20131.9)";
+      visual.append(scaleLabel);
+
+      const levels = document.createElement("ul");
+      levels.className = "cc-levels";
+      const levelEls: HTMLElement[] = [];
+      for (const [name, value, preset] of LEVELS) {
+        const li = document.createElement("li");
+        li.className = "cc-level";
+        li.dataset.value = String(preset);
+        const strong = document.createElement("strong");
+        strong.textContent = value + " \u00B7 " + name;
+        li.append(strong);
+        li.append(document.createTextNode("Multiplier applied to resting BMR."));
+        levels.append(li);
+        levelEls.push(li);
+      }
+      visual.append(levels);
+
+      const hint = document.createElement("p");
+      hint.className = "cc-hint";
+      hint.setAttribute("aria-live", "polite");
+      hint.hidden = true;
+      visual.append(hint);
+
+      fields.after(visual);
+
+      const result = document.createElement("div");
+      result.className = "cc-result";
+      result.hidden = true;
+
+      const resultLabel = document.createElement("p");
+      resultLabel.className = "cc-label";
+      resultLabel.textContent = "Estimate ladder";
+      result.append(resultLabel);
+
+      const scale = document.createElement("div");
+      scale.className = "cc-scale";
+      scale.setAttribute("aria-hidden", "true");
+      const track = document.createElement("div");
+      track.className = "cc-track";
+      scale.append(track);
+      const markerCutting = document.createElement("div");
+      markerCutting.className = "cc-marker";
+      const markerBmr = document.createElement("div");
+      markerBmr.className = "cc-marker";
+      const markerMaintenance = document.createElement("div");
+      markerMaintenance.className = "cc-marker is-maintenance";
+      const markerBulking = document.createElement("div");
+      markerBulking.className = "cc-marker";
+      scale.append(markerCutting, markerBmr, markerMaintenance, markerBulking);
+      result.append(scale);
+
+      const ticks = document.createElement("ul");
+      ticks.className = "cc-ticks";
+      const tickLow = document.createElement("li");
+      const tickHigh = document.createElement("li");
+      ticks.append(tickLow, tickHigh);
+      result.append(ticks);
+
+      const caption = document.createElement("p");
+      caption.className = "cc-caption";
+      caption.setAttribute("aria-live", "polite");
+      result.append(caption);
+
+      const note = document.createElement("p");
+      note.className = "cc-note";
+      note.textContent =
+        "Formula estimates from the listed rows only. Cutting is maintenance minus 500, bulking is maintenance plus 300, and protein is a 30%-of-maintenance gram reference. Not medical advice.";
+      result.append(note);
+
+      outputStage.after(result);
+
+      const updateLevels = (): void => {
+        const raw = activity.value.trim();
+        const v = raw === "" ? NaN : Number(raw);
+        let best = -1;
+        let bestDist = Number.POSITIVE_INFINITY;
+        if (Number.isFinite(v)) {
+          for (let i = 0; i < LEVELS.length; i += 1) {
+            const dist = Math.abs(LEVELS[i][2] - (v as number));
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = i;
+            }
+          }
+        }
+        levelEls.forEach((el, i) => {
+          el.classList.toggle("is-active", i === best);
+        });
+      };
+
+      const updateHint = (): void => {
+        const messages: string[] = [];
+        const hText = height.value.trim();
+        if (hText === "") {
+          messages.push("Blank height calculates as 1 cm. Enter centimetres (for example, 175).");
+        } else {
+          const hNum = Number(hText);
+          if (Number.isFinite(hNum) && hNum > 0 && hNum < 10) {
+            messages.push("That looks like metres. Enter centimetres instead (for example, 175 rather than 1.75).");
+          }
+        }
+        const aText = activity.value.trim();
+        if (aText === "") {
+          messages.push("Blank activity calculates as 1. Outside 1\u20131.9 clamps to the nearest bound.");
+        } else {
+          const aNum = Number(aText);
+          if (!Number.isFinite(aNum)) {
+            messages.push("Activity must be a number from 1 to 1.9; other entries clamp to the nearest bound.");
+          } else if (aNum < 1 || aNum > 1.9) {
+            messages.push("Activity outside 1\u20131.9 clamps to the nearest bound.");
+          }
+        }
+        if (messages.length === 0) {
+          hint.hidden = true;
+          hint.textContent = "";
+        } else {
+          hint.hidden = false;
+          hint.textContent = messages.join(" ");
+        }
+      };
+
+      const readRows = (): Map<string, string> => {
+        const map = new Map<string, string>();
+        const rows = outputStage.querySelectorAll("table tr");
+        rows.forEach((tr) => {
+          const cells = tr.querySelectorAll("th, td");
+          if (cells.length >= 2) {
+            const key = (cells[0].textContent ?? "").trim();
+            const value = (cells[1].textContent ?? "").trim();
+            if (key && value) map.set(key, value);
+          }
+        });
+        return map;
+      };
+
+      const updateLadder = (): void => {
+        const rows = readRows();
+        const bmr = rows.has("BMR (Mifflin-St Jeor)") ? parseCellNumber(rows.get("BMR (Mifflin-St Jeor)") as string) : null;
+        const tdee = rows.has("TDEE (maintenance)") ? parseCellNumber(rows.get("TDEE (maintenance)") as string) : null;
+        const cutting = rows.has("Cutting (\u2212500)") ? parseCellNumber(rows.get("Cutting (\u2212500)") as string) : null;
+        const bulking = rows.has("Bulking (+300)") ? parseCellNumber(rows.get("Bulking (+300)") as string) : null;
+        const protein = rows.has("Protein viewed as 30% of TDEE")
+          ? parseCellNumber(rows.get("Protein viewed as 30% of TDEE") as string)
+          : null;
+        if (bmr === null || tdee === null || cutting === null || bulking === null) {
+          result.hidden = true;
+          caption.textContent = "";
+          return;
+        }
+        result.hidden = false;
+        const low = Math.min(cutting, bmr);
+        const high = bulking;
+        const span = high - low > 0 ? high - low : 1;
+        const pct = (n: number): string => (Math.min(100, Math.max(0, ((n - low) / span) * 100))).toFixed(2) + "%";
+        markerCutting.style.left = pct(cutting);
+        markerBmr.style.left = pct(bmr);
+        markerMaintenance.style.left = pct(tdee);
+        markerBulking.style.left = pct(bulking);
+        const int = (n: number): string => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+        tickLow.textContent = int(low) + " kcal";
+        tickHigh.textContent = int(high) + " kcal";
+        const proteinText = protein === null ? "not listed" : int(protein) + " g";
+        caption.textContent =
+          "Resting " + int(bmr) + " kcal, maintenance " + int(tdee) + " kcal/day. " +
+          "Cutting row " + int(cutting) + ", bulking row " + int(bulking) + ", protein reference " + proteinText + ". " +
+          "Dark marker is maintenance.";
+      };
+
+      const update = (): void => {
+        updateLevels();
+        updateHint();
+        updateLadder();
+      };
+
+      height.addEventListener("input", update);
+      activity.addEventListener("input", update);
+      form.addEventListener("submit", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      const observer = new MutationObserver(update);
+      observer.observe(outputStage, { childList: true, characterData: true, subtree: true });
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "calorie-calculator") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

@@ -1,5 +1,4 @@
 ---
-import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
@@ -10,7 +9,44 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, slug } = Astro.props;
+const { marketing } = Astro.props;
+
+const worked = [
+  {
+    expr: 'sqrt(144)+sin(pi/2)',
+    reading: 'The root resolves to 12 and the sine of half pi resolves to 1.',
+    rows: [
+      ['Result', '13'],
+      ['Rounded (4dp)', '13.0000'],
+      ['Formatted', '13'],
+    ],
+  },
+  {
+    expr: 'log(100)+ln(e^3)',
+    reading: 'The base-ten log gives 2 and the natural log of the cubed constant gives 3.',
+    rows: [
+      ['Result', '5'],
+      ['Rounded (4dp)', '5.0000'],
+      ['Formatted', '5'],
+    ],
+  },
+  {
+    expr: '2*(3+4)^2/7',
+    reading: 'Parentheses come first, then the square, then multiply and divide in order.',
+    rows: [
+      ['Result', '14'],
+      ['Rounded (4dp)', '14.0000'],
+      ['Formatted', '14'],
+    ],
+  },
+];
+
+const keyFamilies = [
+  { family: 'Trig', keys: 'sin( cos( tan(', meaning: 'Angles arrive in radians.' },
+  { family: 'Inverse trig', keys: 'asin( acos( atan(', meaning: 'Answers return in radians.' },
+  { family: 'Logs, powers and roots', keys: 'log( ln( sqrt( abs( exp( ^', meaning: 'log is base ten and ln is base e.' },
+  { family: 'Constants and symbols', keys: 'pi e ( ) * / % *pi/180', meaning: '% keeps the remainder; *pi/180 turns a degree value into radians.' },
+];
 
 const calcChoices = [
   {
@@ -31,17 +67,174 @@ const calcChoices = [
 ];
 ---
 
-<ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="scientific-calculator-example">
-    <h2 id="scientific-calculator-example" tabindex="-1">Example: a square root plus a sine peak</h2>
-    <p>Type sqrt(144)+sin(pi/2) into Input text and select Scientific Calculator.</p>
-    <p>The Result row reads 13, because the root resolves to 12 and the sine of half pi resolves to 1. Rounded (4dp) shows the same value with four decimal places for tidy notes.</p>
-  </section>
+<div class="tool-marketing-stack">
+  <div class="tool-guide-content single-column">
+    <p class="sub-lead">{marketing.subtitle}</p>
 
-  <ToolGuideOptions
-    id="scientific-calculator-decisions"
-    title="Choosing the right calculator for the job"
-    intro="Match the task to the tool before you type the expression."
-    options={calcChoices}
-  />
-</ToolLandingGuide>
+    <section class="sc-worked" aria-labelledby="scientific-calculator-worked">
+      <h2 id="scientific-calculator-worked" tabindex="-1">Three expressions, worked to the answer</h2>
+      <p>Each card starts with an expression you can paste into Input text. The middle line shows how the parts resolve. The bottom rows match the Result, Rounded (4dp) and Formatted rows the workspace returns.</p>
+      <div class="sc-ledger">
+        {worked.map((item) => (
+          <article class="sc-card">
+            <h3><code>{item.expr}</code></h3>
+            <p>{item.reading}</p>
+            <dl>
+              {item.rows.map(([label, value]) => (
+                <div>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="sc-keys" aria-labelledby="scientific-calculator-keys">
+      <h2 id="scientific-calculator-keys" tabindex="-1">Which key to press</h2>
+      <p>The keys above the box insert the same names the evaluator reads. Find the family first, then tap the key.</p>
+      <div class="sc-scroll">
+        <table class="sc-table">
+          <thead>
+            <tr><th scope="col">Family</th><th scope="col">Keys</th><th scope="col">Meaning</th></tr>
+          </thead>
+          <tbody>
+            {keyFamilies.map((row) => (
+              <tr>
+                <th scope="row">{row.family}</th>
+                <td><code>{row.keys}</code></td>
+                <td>{row.meaning}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sc-answer" aria-labelledby="scientific-calculator-answer">
+      <h2 id="scientific-calculator-answer" tabindex="-1">Reading the three result rows</h2>
+      <p>Every run returns the same three rows. Result holds the full value, Rounded (4dp) fixes four places after the point, and Formatted groups thousands for notes.</p>
+    </section>
+
+    <section class="sc-limits" aria-labelledby="scientific-calculator-limits">
+      <h2 id="scientific-calculator-limits" tabindex="-1">When it asks for a correction</h2>
+      <p>An empty box has nothing to evaluate, so type a complete expression first. Results that never settle, such as dividing by zero, get a correction prompt instead of a number. Misspelled names and unbalanced parentheses stop the run the same way.</p>
+    </section>
+
+    <ToolGuideOptions
+      id="scientific-calculator-decisions"
+      title="Choosing the right calculator for the job"
+      intro="Match the task to the tool before you type the expression."
+      options={calcChoices}
+    />
+
+    {marketing.faqs.length > 0 && (
+      <section class="faq-section" aria-labelledby="scientific-calculator-faq">
+        <h2 id="scientific-calculator-faq" tabindex="-1">{marketing.faqsHeading}</h2>
+        <div class="faq-list">
+          {marketing.faqs.map((faq, index) => (
+            <details class="faq-item" open={index === 0}>
+              <summary>
+                <span>{faq.question}</span>
+                <span class="faq-toggle" aria-hidden="true"></span>
+              </summary>
+              <div class="faq-answer"><p>{faq.answer}</p></div>
+            </details>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+</div>
+
+<style>
+  .sc-worked > p,
+  .sc-keys > p,
+  .sc-answer > p,
+  .sc-limits > p {
+    margin-block: 12px 0;
+  }
+  .sc-ledger {
+    display: grid;
+    gap: 12px;
+    margin-block-start: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 48rem) {
+    .sc-ledger {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .sc-card {
+    padding: 18px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+  }
+  .sc-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .sc-card h3 code,
+  .sc-table code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875em;
+  }
+  .sc-card > p {
+    margin: 8px 0 0;
+  }
+  .sc-card dl {
+    margin: 12px 0 0;
+    display: grid;
+    gap: 6px;
+  }
+  .sc-card dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: baseline;
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 6px;
+  }
+  .sc-card dt {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .sc-card dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    color: var(--deep-blue);
+  }
+  .sc-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    margin-block-start: 20px;
+    border: 1px solid var(--line);
+  }
+  .sc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .sc-table :is(td, th) {
+    padding: 10px 14px;
+    text-align: start;
+    vertical-align: top;
+  }
+  .sc-table thead {
+    background: var(--hover);
+  }
+  .sc-table th {
+    color: var(--deep-blue);
+    font-weight: 550;
+  }
+  .sc-table tbody tr + tr {
+    border-block-start: 1px solid var(--line);
+  }
+  .sc-table tbody th {
+    white-space: nowrap;
+  }
+</style>

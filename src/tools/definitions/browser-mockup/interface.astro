@@ -1,0 +1,243 @@
+<div class="bwmockup" data-bwmockup>
+  
+  <slot />
+<section class="tool-interface-prehero bwmockup-helper" aria-labelledby="bwmockup-title">
+    <h2 class="bwmockup-title" id="bwmockup-title">What the frame adds</h2>
+    <div class="bwmockup-cols">
+      <div class="bwmockup-stage" data-bwmockup-stage aria-hidden="true">
+        <div class="bwmockup-window">
+          <div class="bwmockup-bar">
+            <span class="bwmockup-dot bwmockup-red"></span>
+            <span class="bwmockup-dot bwmockup-yellow"></span>
+            <span class="bwmockup-dot bwmockup-green"></span>
+          </div>
+          <div class="bwmockup-shot"><span>Your screenshot, unscaled</span></div>
+        </div>
+      </div>
+      <div class="bwmockup-facts">
+        <p class="bwmockup-line">A fixed macOS-style window: <strong>48&nbsp;px</strong> surround, <strong>42&nbsp;px</strong> dark top bar with traffic-light dots, near-black edge. Nothing is cropped and the pixels are never scaled.</p>
+        <p class="bwmockup-line">Output is a PNG sized <strong>W&nbsp;+&nbsp;96 × H&nbsp;+&nbsp;138</strong>, capped at 40&nbsp;megapixels. The frame edge is near-black, so light backdrops separate best. Everything runs on this device.</p>
+        <div class="bwmockup-presets" role="group" aria-label="Backdrop color shortcuts">
+          <button type="button" data-bwmockup-preset="#f1f3fd" aria-pressed="true"><span class="bwmockup-chip" style="background:#f1f3fd"></span>Default</button>
+          <button type="button" data-bwmockup-preset="#ffe8d6" aria-pressed="false"><span class="bwmockup-chip" style="background:#ffe8d6"></span>Warm</button>
+          <button type="button" data-bwmockup-preset="#ddf5e3" aria-pressed="false"><span class="bwmockup-chip" style="background:#ddf5e3"></span>Mint</button>
+          <button type="button" data-bwmockup-preset="#e2e8f0" aria-pressed="false"><span class="bwmockup-chip" style="background:#e2e8f0"></span>Mist</button>
+        </div>
+        <p class="bwmockup-hex" data-bwmockup-hex aria-hidden="true">#f1f3fd</p>
+        <p class="bwmockup-estimate" role="status" data-bwmockup-estimate>Choose a screenshot to see its framed size.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  for (const root of document.querySelectorAll('[data-bwmockup]')) {
+    const form = root.querySelector('form[data-workbench-tool]');
+    const file = form?.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const backdrop = form?.querySelector<HTMLInputElement>('input[name="background"]');
+    const stage = root.querySelector<HTMLElement>('[data-bwmockup-stage]');
+    const hex = root.querySelector<HTMLElement>('[data-bwmockup-hex]');
+    const estimate = root.querySelector<HTMLElement>('[data-bwmockup-estimate]');
+    const presets = [...root.querySelectorAll<HTMLButtonElement>('[data-bwmockup-preset]')];
+    if (!(form instanceof HTMLFormElement) || !(file instanceof HTMLInputElement) || !(backdrop instanceof HTMLInputElement) || !stage || !estimate) continue;
+    const syncBackdrop = () => {
+      const value = backdrop.value.toLowerCase();
+      stage.style.backgroundColor = backdrop.value;
+      if (hex) hex.textContent = backdrop.value;
+      for (const button of presets) {
+        button.setAttribute('aria-pressed', String((button.getAttribute('data-bwmockup-preset') || '').toLowerCase() === value));
+      }
+    };
+    let url: string | undefined;
+    const resetEstimate = () => {
+      if (url) {
+        URL.revokeObjectURL(url);
+        url = undefined;
+      }
+      estimate.textContent = 'Choose a screenshot to see its framed size.';
+    };
+    const preview = (picked?: File) => {
+      if (!picked || picked.size === 0) {
+        resetEstimate();
+        return;
+      }
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(picked);
+      const selectedUrl = url;
+      const probe = new Image();
+      probe.onload = () => {
+        if (selectedUrl !== url) return;
+        const w = probe.naturalWidth;
+        const h = probe.naturalHeight;
+        if (!w || !h) {
+          resetEstimate();
+          return;
+        }
+        const framedW = w + 96;
+        const framedH = h + 138;
+        const mp = (framedW * framedH) / 1000000;
+        estimate.textContent = `${w} × ${h} → framed ${framedW} × ${framedH} PNG · ${mp.toFixed(1)} MP` + (framedW * framedH > 40000000 ? ' — over the 40-megapixel canvas limit, rendering will be refused.' : ' — within the 40-megapixel limit.');
+      };
+      probe.onerror = () => {
+        if (selectedUrl === url) estimate.textContent = 'Could not read that file as an image.';
+      };
+      probe.src = selectedUrl;
+    };
+    for (const button of presets) {
+      button.addEventListener('click', () => {
+        const next = button.getAttribute('data-bwmockup-preset') || '';
+        if (!next) return;
+        backdrop.value = next;
+        backdrop.dispatchEvent(new Event('input', { bubbles: true }));
+        backdrop.dispatchEvent(new Event('change', { bubbles: true }));
+        syncBackdrop();
+      });
+    }
+    backdrop.addEventListener('input', syncBackdrop);
+    backdrop.addEventListener('change', syncBackdrop);
+    file.addEventListener('change', () => preview(file.files?.[0]));
+    form.querySelector<HTMLElement>('[data-wb-drop]')?.addEventListener('drop', (event) => preview(event.dataTransfer?.files[0]));
+    form.querySelector<HTMLElement>('[data-wb-clear]')?.addEventListener('click', resetEstimate);
+    form.addEventListener('reset', resetEstimate);
+    syncBackdrop();
+  }
+</script>
+<style>
+  .bwmockup {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .bwmockup-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .bwmockup-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bwmockup-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 56.25rem) {
+    .bwmockup-cols {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 20px;
+      align-items: start;
+    }
+  }
+  .bwmockup-stage {
+    display: grid;
+    place-items: center;
+    padding: 20px 16px;
+    background: #f1f3fd;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .bwmockup-window {
+    inline-size: min(100%, 15rem);
+    border: 6px solid #051c2c;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #ffffff;
+  }
+  .bwmockup-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #1b2b3a;
+  }
+  .bwmockup-dot {
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 999px;
+  }
+  .bwmockup-red { background: #ff5f56; }
+  .bwmockup-yellow { background: #ffbd2e; }
+  .bwmockup-green { background: #27c93f; }
+  .bwmockup-shot {
+    display: grid;
+    place-items: center;
+    min-block-size: 4.5rem;
+    padding: 10px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: repeating-conic-gradient(var(--line) 0% 25%, #ffffff 0% 50%) 0 0 / 14px 14px;
+  }
+  .bwmockup-shot span {
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: 1px 8px;
+  }
+  .bwmockup-facts {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .bwmockup-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bwmockup-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bwmockup-presets button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .bwmockup-presets button:hover { background: var(--hover); }
+  .bwmockup-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bwmockup-presets button[aria-pressed='true'] {
+    background: var(--active);
+    border-color: var(--primary);
+  }
+  .bwmockup-chip {
+    inline-size: 16px;
+    block-size: 16px;
+    border: 1px solid var(--line-strong);
+    flex: none;
+  }
+  .bwmockup-hex {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .bwmockup-estimate {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+</style>

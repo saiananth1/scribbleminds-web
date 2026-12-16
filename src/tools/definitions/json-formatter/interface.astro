@@ -1,0 +1,441 @@
+---
+/*
+Live JSON health check for JSON Formatter & Validator.
+Decision: the blocking moment is pressing Format JSON and getting only
+"Invalid JSON: ..." with no location, plus no sense of document shape or
+what indentation/sort will cost. The stock workflow already owns the
+textarea, Indentation, Sort keys and Format action, so this panel adds a
+read-only aid bound to those same controls: a parse-error pin (line,
+column and caret snippet from the real JSON.parse message), depth/key
+counts, byte size, and a formatted-size estimate. It never formats,
+copies or uploads; the Output panel stays authoritative.
+*/
+---
+<div class="jf-live">
+  <slot />
+  <section class="jf-panel" aria-labelledby="jf-title" data-jf-panel data-state="empty">
+    <div class="jf-head">
+      <h2 id="jf-title">JSON health check</h2>
+      <p class="jf-summary" data-jf-summary aria-live="polite">Paste JSON into JSON input above to pin syntax errors and preview size, depth and formatted output before Format JSON.</p>
+    </div>
+    <p class="jf-note">This preview reads the same <strong>JSON input</strong> box, <strong>Indentation</strong> and <strong>Sort object keys A–Z</strong> settings as Format JSON. Nothing here formats, copies or uploads; the result still comes from the Output panel.</p>
+    <dl class="jf-stats">
+      <div class="jf-stat">
+        <dt>Status</dt>
+        <dd data-jf-status>Waiting for input.</dd>
+      </div>
+      <div class="jf-stat">
+        <dt>Input size</dt>
+        <dd data-jf-size>Waiting for input.</dd>
+      </div>
+      <div class="jf-stat">
+        <dt>Structure</dt>
+        <dd data-jf-struct>Waiting for input.</dd>
+      </div>
+      <div class="jf-stat">
+        <dt>Formatted size</dt>
+        <dd data-jf-out>Waiting for input.</dd>
+      </div>
+    </dl>
+    <div class="jf-err" data-jf-err hidden>
+      <p class="jf-err-badge" data-jf-badge>Error location appears here.</p>
+      <p class="jf-err-msg" data-jf-msg></p>
+      <pre class="jf-err-snip"><code data-jf-snip></code></pre>
+      <p class="jf-err-hint" data-jf-hint></p>
+    </div>
+    <p class="jf-foot">Large inputs over 250,000 characters get a size-only check here; Format JSON still processes the full text. Parsing and estimates run locally in this tab.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-jf-panel]');
+    if (root === null) return;
+    const scope = root.closest('.jf-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'json-formatter') return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const indentSel = form.querySelector<HTMLSelectElement>('select[name="indent"]');
+    const sortBox = form.querySelector<HTMLInputElement>('input[name="sortKeys"]');
+    if (input === null || indentSel === null || sortBox === null) return;
+    const summary = root.querySelector<HTMLElement>('[data-jf-summary]');
+    const statusEl = root.querySelector<HTMLElement>('[data-jf-status]');
+    const sizeEl = root.querySelector<HTMLElement>('[data-jf-size]');
+    const structEl = root.querySelector<HTMLElement>('[data-jf-struct]');
+    const outEl = root.querySelector<HTMLElement>('[data-jf-out]');
+    const errBox = root.querySelector<HTMLElement>('[data-jf-err]');
+    const badge = root.querySelector<HTMLElement>('[data-jf-badge]');
+    const msg = root.querySelector<HTMLElement>('[data-jf-msg]');
+    const snip = root.querySelector<HTMLElement>('[data-jf-snip]');
+    const hint = root.querySelector<HTMLElement>('[data-jf-hint]');
+    if (summary === null || statusEl === null || sizeEl === null || structEl === null || outEl === null
+      || errBox === null || badge === null || msg === null || snip === null || hint === null) return;
+
+    const MAX_LIVE = 250000;
+    const SNIP_RADIUS = 60;
+
+    function utf8Bytes(value: string): number {
+      return new TextEncoder().encode(value).length;
+    }
+
+    function fmtBytes(n: number): string {
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      return (n / 1048576).toFixed(2) + ' MB';
+    }
+
+    function plural(n: number, one: string, many: string): string {
+      return n.toLocaleString() + ' ' + (n === 1 ? one : many);
+    }
+
+    function posToLineCol(text: string, pos: number): { line: number; col: number } {
+      const clamped = Math.max(0, Math.min(pos, text.length));
+      let line = 1;
+      let lineStart = 0;
+      for (let i = 0; i < clamped; i += 1) {
+        if (text.charAt(i) === '\n') {
+          line += 1;
+          lineStart = i + 1;
+        }
+      }
+      return { line: line, col: clamped - lineStart + 1 };
+    }
+
+    function lineColFromMessage(text: string, message: string): { line: number; col: number; pos: number } | null {
+      const atPos = message.match(/at position (\d+)/);
+      if (atPos !== null && atPos[1] !== undefined) {
+        const pos = Number(atPos[1]);
+        const lc = posToLineCol(text, pos);
+        return { line: lc.line, col: lc.col, pos: Math.max(0, Math.min(pos, text.length)) };
+      }
+      const lc = message.match(/line (\d+) column (\d+)/i);
+      if (lc !== null && lc[1] !== undefined && lc[2] !== undefined) {
+        const line = Number(lc[1]);
+        const col = Number(lc[2]);
+        const lines = text.split('\n');
+        let pos = 0;
+        for (let i = 0; i < Math.min(line - 1, lines.length); i += 1) pos += (lines[i] as string).length + 1;
+        pos += Math.max(0, col - 1);
+        return { line: line, col: col, pos: Math.min(pos, text.length) };
+      }
+      return null;
+    }
+
+    function sortValue(value: unknown): unknown {
+      if (Array.isArray(value)) return value.map(sortValue);
+      if (value !== null && typeof value === 'object') {
+        const rec = value as Record<string, unknown>;
+        const out: Record<string, unknown> = {};
+        for (const key of Object.keys(rec).sort()) out[key] = sortValue(rec[key]);
+        return out;
+      }
+      return value;
+    }
+
+    function analyze(value: unknown): { kind: string; keys: number; depth: number; items: number } {
+      let keys = 0;
+      let depth = 0;
+      let items = 0;
+      const stack: Array<{ value: unknown; depth: number }> = [{ value: value, depth: 0 }];
+      let kind = 'value';
+      if (Array.isArray(value)) {
+        kind = 'array';
+        items = value.length;
+      } else if (value !== null && typeof value === 'object') {
+        kind = 'object';
+      } else if (value === null) {
+        kind = 'null';
+      } else {
+        kind = typeof value;
+      }
+      while (stack.length > 0) {
+        const frame = stack.pop() as { value: unknown; depth: number };
+        if (frame.depth > depth) depth = frame.depth;
+        if (Array.isArray(frame.value)) {
+          for (const item of frame.value) {
+            if (item !== null && typeof item === 'object') stack.push({ value: item, depth: frame.depth + 1 });
+          }
+        } else if (frame.value !== null && typeof frame.value === 'object') {
+          const rec = frame.value as Record<string, unknown>;
+          const ks = Object.keys(rec);
+          keys += ks.length;
+          for (const k of ks) {
+            const child: unknown = rec[k];
+            if (child !== null && typeof child === 'object') stack.push({ value: child, depth: frame.depth + 1 });
+          }
+        }
+      }
+      return { kind: kind, keys: keys, depth: depth, items: items };
+    }
+
+    function buildSnippet(text: string, pos: number): string {
+      const lc = posToLineCol(text, pos);
+      const lines = text.split('\n');
+      const lineText = (lines[lc.line - 1] ?? '').replace(/\t/g, '  ');
+      const col0 = Math.max(0, lc.col - 1);
+      const start = Math.max(0, col0 - SNIP_RADIUS);
+      const end = Math.min(lineText.length, col0 + SNIP_RADIUS);
+      const prefix = start > 0 ? '… ' : '';
+      const suffix = end < lineText.length ? ' …' : '';
+      const shown = prefix + lineText.slice(start, end) + suffix;
+      const caretAt = prefix.length + (col0 - start);
+      return 'line ' + lc.line + ' | ' + (shown === '' ? '(empty line)' : shown) + '\n'
+        + ' '.repeat(('line ' + lc.line + ' | ').length + Math.min(caretAt, shown.length)) + '^ col ' + lc.col;
+    }
+
+    function guessHint(text: string, message: string, pos: number | null): string {
+      const near = pos === null ? text.slice(0, 400) : text.slice(Math.max(0, pos - 12), pos + 12);
+      if (/,\s*[}\]]/.test(near)) return 'Likely cause: a trailing comma before a closing bracket. Remove the comma and press Format JSON again.';
+      if (message.indexOf('Unexpected end') !== -1) return 'Likely cause: truncated input or a missing closing bracket. Compare opening and closing braces at the end of the file.';
+      if (text.indexOf("'") !== -1 && message.indexOf('Unexpected token') !== -1) return 'Likely cause: single-quoted strings. JSON requires double quotes around all strings and keys.';
+      if (/\/\/|\/\*/.test(text)) return 'Likely cause: comments. JSON forbids // and /* */ comments — delete them before formatting.';
+      if (/[{,]\s*[A-Za-z0-9_$]+\s*:/.test(near)) return 'Likely cause: an unquoted object key. Wrap every key in double quotes.';
+      if (/Expected property name/.test(message)) return 'Likely cause: a trailing comma or a missing key quote. Check the marked line for a comma before } or an unquoted key.';
+      return 'Check the marked spot for quotes, commas and brackets: every string needs double quotes, commas must sit between values, and brackets must balance.';
+    }
+
+    const renderEmpty = (): void => {
+      root.dataset.state = 'empty';
+      summary.textContent = 'Paste JSON into JSON input above to pin syntax errors and preview size, depth and formatted output before Format JSON.';
+      statusEl.textContent = 'Waiting for input.';
+      sizeEl.textContent = 'Waiting for input.';
+      structEl.textContent = 'Waiting for input.';
+      outEl.textContent = 'Waiting for input.';
+      errBox.hidden = true;
+    };
+
+    const render = (): void => {
+      const raw = input.value;
+      if (raw === '') {
+        renderEmpty();
+        return;
+      }
+      const chars = Array.from(raw).length;
+      const bytes = utf8Bytes(raw);
+      const lines = raw.split('\n').length;
+      sizeEl.textContent = plural(chars, 'character', 'characters') + ' · ' + fmtBytes(bytes) + ' · ' + plural(lines, 'line', 'lines');
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Invalid JSON.';
+        root.dataset.state = 'error';
+        statusEl.textContent = 'Invalid JSON.';
+        structEl.textContent = 'No structure until syntax is fixed.';
+        outEl.textContent = 'No estimate until syntax is fixed.';
+        const loc = lineColFromMessage(raw, message);
+        if (loc !== null) {
+          summary.textContent = 'Invalid JSON at line ' + loc.line + ', column ' + loc.col + '. Fix the marked spot, then press Format JSON.';
+          badge.textContent = 'Error pin · line ' + loc.line + ', column ' + loc.col + ' (character ' + loc.pos.toLocaleString() + ')';
+          msg.textContent = 'Invalid JSON: ' + message;
+          snip.textContent = buildSnippet(raw, loc.pos);
+          hint.textContent = guessHint(raw, message, loc.pos);
+        } else {
+          summary.textContent = 'Invalid JSON: this browser did not report a position. Check the likely causes below, then press Format JSON.';
+          badge.textContent = 'Error pin · position not reported by this browser';
+          msg.textContent = 'Invalid JSON: ' + message;
+          const head = raw.slice(0, 160).replace(/\t/g, '  ');
+          snip.textContent = head + (raw.length > 160 ? ' …' : '');
+          hint.textContent = guessHint(raw, message, null);
+        }
+        errBox.hidden = false;
+        return;
+      }
+      root.dataset.state = 'ok';
+      errBox.hidden = true;
+      const info = analyze(parsed);
+      const indentLabel = indentSel.value === '0' ? 'minified' : indentSel.value + ' spaces';
+      const sortLabel = sortBox.checked ? ', keys sorted A–Z' : '';
+      let structText = info.kind;
+      if (info.kind === 'object') structText = 'object · ' + plural(info.keys, 'key', 'keys') + ' · depth ' + info.depth;
+      else if (info.kind === 'array') structText = 'array · ' + plural(info.items, 'item', 'items') + ' · depth ' + info.depth;
+      else structText = info.kind + ' · depth ' + info.depth;
+      structEl.textContent = structText + '.';
+      if (raw.length > MAX_LIVE) {
+        statusEl.textContent = 'Valid JSON (' + info.kind + ').';
+        outEl.textContent = 'Large input: live estimate paused; Format JSON still processes the full text.';
+        summary.textContent = 'Valid ' + info.kind + ' (' + fmtBytes(bytes) + '). Large input, so the formatted-size estimate is paused — press Format JSON for the full result.';
+        return;
+      }
+      let estimate = -1;
+      try {
+        const target = sortBox.checked ? sortValue(parsed) : parsed;
+        estimate = JSON.stringify(target, null, Number(indentSel.value)).length;
+      } catch {
+        estimate = -1;
+      }
+      if (estimate < 0) {
+        statusEl.textContent = 'Valid JSON (' + info.kind + ').';
+        outEl.textContent = 'Estimate unavailable.';
+        summary.textContent = 'Valid ' + info.kind + '. The size estimate is unavailable; press Format JSON for the full result.';
+        return;
+      }
+      const delta = estimate - raw.length;
+      const deltaText = delta === 0 ? 'same size as input' : (delta > 0 ? '+' : '') + fmtBytes(delta) + ' vs input';
+      statusEl.textContent = 'Valid JSON (' + info.kind + ').';
+      outEl.textContent = '≈ ' + plural(estimate, 'character', 'characters') + ' with ' + indentLabel + sortLabel + ' (' + deltaText + ').';
+      summary.textContent = 'Valid ' + info.kind + ': ' + structText + ', ' + fmtBytes(bytes) + ' in → ≈ ' + estimate.toLocaleString() + ' chars with ' + indentLabel + sortLabel + '. Press Format JSON to write the result.';
+    };
+
+    let timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 90);
+    };
+
+    input.addEventListener('input', schedule);
+    indentSel.addEventListener('change', render);
+    sortBox.addEventListener('change', render);
+    form.addEventListener('submit', function (): void { window.setTimeout(render, 0); });
+    form.addEventListener('tool-files', function (): void { window.setTimeout(render, 60); });
+    const importInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-import]');
+    if (importInput !== null) importInput.addEventListener('change', function (): void { window.setTimeout(render, 120); });
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', function (): void { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .jf-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .jf-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-inline-start: 3px solid var(--primary);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  .jf-panel [hidden] {
+    display: none !important;
+  }
+  body.tool-workspace-active .jf-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .jf-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .jf-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .jf-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .jf-note,
+  .jf-foot {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .jf-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .jf-stat {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    align-content: start;
+  }
+  .jf-stat dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .jf-stat dd {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .jf-panel[data-state="error"] .jf-stat:first-child {
+    border-color: var(--danger, #b42318);
+  }
+  .jf-panel[data-state="ok"] .jf-stat:first-child {
+    border-color: var(--success, #1a7f37);
+  }
+  .jf-err {
+    margin-block-start: 12px;
+    border: 1px solid var(--danger, #b42318);
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    min-inline-size: 0;
+  }
+  .jf-err-badge {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--hover);
+    border-inline-start: 3px solid var(--danger, #b42318);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .jf-err-msg {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .jf-err-snip {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+  .jf-err-snip code {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    white-space: pre;
+    color: var(--ink);
+  }
+  .jf-err-hint {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  @media (max-width: 479px) {
+    .jf-panel { padding: 16px 14px; }
+    .jf-err { padding: 10px; }
+  }
+</style>

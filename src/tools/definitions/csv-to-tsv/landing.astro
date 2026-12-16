@@ -12,59 +12,60 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const outputChoices = [
+const csvToTsvChoices = [
   {
-    situation: 'Destination requires semicolons or pipes instead',
-    advice: 'This tool always writes tabs. Convert first, then switch the tab output to the separator your importer expects.',
-    next: { label: 'Switch separators in CSV Delimiter Converter', href: '/data-tools/csv-delimiter-converter/' },
+    situation: 'Convert tab-delimited sheets back to CSV',
+    advice: 'When returning from a spreadsheet paste or TSV export to comma-separated format, switch tools so commas inside cells receive quotes again.',
+    next: { label: 'Convert back with TSV to CSV Converter', href: '/data-tools/tsv-to-csv/' },
   },
   {
-    situation: 'Pasted columns land in one spreadsheet cell',
-    advice: 'Paste into a blank sheet, then use the spreadsheet import or split-to-columns command with Tab selected. Quoted commas already sit in single cells and need no cleanup.',
+    situation: 'Need semicolons or pipes instead of tabs',
+    advice: 'CSV to TSV Converter always writes tabs. Use the delimiter converter when your target app expects semicolons, pipes, or commas.',
+    next: { label: 'Choose custom separators in CSV Delimiter Converter', href: '/data-tools/csv-delimiter-converter/' },
   },
   {
-    situation: 'Rows look uneven before importing',
-    advice: 'Conversion preserves ragged widths and short rows as they are. Compare header and row cell counts before importing.',
-    next: { label: 'Check row widths with CSV Validator', href: '/data-tools/csv-validator/' },
+    situation: 'Trim cell edge spaces before pasting',
+    advice: 'Tab conversion preserves leading and trailing spaces inside cells and keeps uneven rows untouched. Trim spacing first if needed.',
+    next: { label: 'Trim cell edges in CSV Formatter', href: '/data-tools/csv-formatter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
   <section class="guide-tip" aria-labelledby="csv-to-tsv-example">
-    <h2 id="csv-to-tsv-example" tabindex="-1">Example: commas go bare while quoted notes stay quoted</h2>
-    <p>A comma header with a quoted name and a quoted note converts to three tab-separated rows with the meta <code>Converted 3 row(s).</code> (each gap below is a tab):</p>
-    <div class="ctt-example">
-      <p class="ctt-label">Comma input</p>
+    <h2 id="csv-to-tsv-example" tabindex="-1">Example: comma CSV to tab-separated TSV</h2>
+    <p>Quotes around <code>"Lopez, Marta"</code> drop in TSV output because tabs divide columns instead of commas, while doubled quotes around <code>"ready"</code> stay quoted:</p>
+    <div class="c2t-example">
+      <p class="c2t-label">CSV input</p>
       <pre><code>customer,city,note
 "Lopez, Marta",Porto,"Said ""ready"" on Monday"
 Kenji,Kyoto,plain</code></pre>
-      <p class="ctt-label">Tab output</p>
+      <p class="c2t-label">TSV output (tab-separated)</p>
       <pre><code>customer	city	note
 Lopez, Marta	Porto	"Said ""ready"" on Monday"
 Kenji	Kyoto	plain</code></pre>
     </div>
-    <p><code>Lopez, Marta</code> loses its quotes because commas need no quoting between tabs, while the note keeps quotes for its embedded double quotes. Empty, whitespace-only, or all-empty inputs convert to empty text with <code>Converted 0 row(s).</code>, CRLF endings normalize to LF, and Copy output carries the full result even past the 600-line preview cut.</p>
+    <p>Empty, whitespace-only, or delimiter-only lines return empty text with <code>Converted 0 row(s).</code> rather than an error, and CRLF endings normalize to LF without a trailing newline. Paste into a blank sheet, and pick Tab in the import wizard if rows land in a single column.</p>
   </section>
 
   <ToolGuideOptions
-    id="csv-to-tsv-output-choice"
-    title="Choose TSV output or another separator"
-    intro="Use tabs for spreadsheet pastes and tab-based importers; switch tools when the destination wants a different separator."
-    options={outputChoices}
+    id="csv-to-tsv-options"
+    title="Handle custom separators and reverse conversions"
+    intro="Use TSV for tab-pasting into sheets, or pick another tool when you need semicolons, pipes, or CSV back."
+    options={csvToTsvChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .ctt-example {
+  .c2t-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .ctt-label { font-weight: 600; }
-  .ctt-example pre {
+  .c2t-label { font-weight: 600; }
+  .c2t-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -73,7 +74,7 @@ Kenji	Kyoto	plain</code></pre>
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .ctt-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ctt-label { grid-row: 1; }
+    .c2t-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c2t-label { grid-row: 1; }
   }
 </style>

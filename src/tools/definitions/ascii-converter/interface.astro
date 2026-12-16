@@ -1,0 +1,294 @@
+<div class="ascii-live">
+  <slot />
+  <section class="ascii-mapping" aria-labelledby="ascii-mapping-title" data-ascii-mapping>
+    <div class="ascii-mapping-head">
+      <h2 id="ascii-mapping-title">Character-by-character mapping</h2>
+      <p class="ascii-summary" data-ascii-summary>Type text or codes above to see each character next to its decimal value.</p>
+    </div>
+    <p class="ascii-hint">This preview reads the same <strong>Text or ASCII codes</strong> box and <strong>Mode</strong> setting as Convert ASCII. Spaces, commas and line breaks are split the same way, and invisible characters are named.</p>
+    <div class="ascii-table-wrap">
+      <table class="ascii-table" data-ascii-table aria-label="Character to decimal code mapping preview">
+        <thead><tr><th scope="col">#</th><th scope="col">Character</th><th scope="col">Decimal</th></tr></thead>
+        <tbody><tr class="ascii-empty"><td colspan="3">Nothing to preview yet.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="ascii-note">Decoding only accepts whole numbers from 0 to 127. Encoding values above 127, such as 233 for é, cannot be decoded back here.</p>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var root = document.querySelector<HTMLElement>('[data-ascii-mapping]');
+    if (!root) return;
+    var scope = root.closest('.ascii-live') || document;
+    var form = scope.querySelector('form[data-workbench-tool]') || document.querySelector('form[data-workbench-tool]');
+    if (!form) return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const mode = form.querySelector<HTMLSelectElement>('select[name="action"]');
+    if (!input || !mode) return;
+    const summary = root.querySelector<HTMLElement>('[data-ascii-summary]');
+    var table = root.querySelector<HTMLElement>('[data-ascii-table]');
+    if (!summary || !table) return;
+    const thead = table.querySelector('thead');
+    const tbody = table.querySelector('tbody');
+    if (!thead || !tbody) return;
+    var MAX_ROWS = 200;
+
+    const CONTROL_NAMES: Record<number, string> = {
+      0: 'NUL', 1: 'SOH', 2: 'STX', 3: 'ETX', 4: 'EOT', 5: 'ENQ', 6: 'ACK', 7: 'BEL',
+      8: 'Backspace', 9: 'Tab', 10: 'Line feed', 11: 'VT', 12: 'FF', 13: 'Carriage return',
+      14: 'SO', 15: 'SI', 16: 'DLE', 17: 'DC1', 18: 'DC2', 19: 'DC3', 20: 'DC4',
+      21: 'NAK', 22: 'SYN', 23: 'ETB', 24: 'CAN', 25: 'EM', 26: 'SUB', 27: 'ESC',
+      28: 'FS', 29: 'GS', 30: 'RS', 31: 'US', 32: 'Space', 127: 'DEL'
+    };
+
+    function printableLabel(ch: string, code: number) {
+      if (Object.prototype.hasOwnProperty.call(CONTROL_NAMES, String(code))) return CONTROL_NAMES[code];
+      if (code > 127) return ch + ' (outside ASCII)';
+      return ch;
+    }
+
+    function el(tag: string, text: string, scopeAttr?: string) {
+      var node = document.createElement(tag);
+      if (scopeAttr) node.setAttribute('scope', scopeAttr);
+      node.textContent = text;
+      return node;
+    }
+
+    const setHead = (cols: string[]) => {
+      thead.replaceChildren();
+      var tr = document.createElement('tr');
+      cols.forEach(function (c) { tr.append(el('th', c, 'col')); });
+      thead.append(tr);
+    }
+
+    const emptyRow = (message: string, span: number) => {
+      tbody.replaceChildren();
+      var tr = document.createElement('tr');
+      tr.className = 'ascii-empty';
+      var td = document.createElement('td');
+      td.setAttribute('colspan', String(span));
+      td.textContent = message;
+      tr.append(td);
+      tbody.append(tr);
+    }
+
+    const renderEncode = (value: string) => {
+      var chars = Array.from(value);
+      setHead(['#', 'Character', 'Decimal']);
+      if (!chars.length) {
+        summary.textContent = 'No characters yet. Type text above to see each character next to its decimal code.';
+        emptyRow('Nothing to preview yet.', 3);
+        return;
+      }
+      var codes = chars.map(function (ch) { return ch.charCodeAt(0); });
+      var shown = chars.slice(0, MAX_ROWS);
+      tbody.replaceChildren();
+      shown.forEach(function (ch, i) {
+        var code = ch.charCodeAt(0);
+        var tr = document.createElement('tr');
+        if (code > 127) tr.className = 'is-outside';
+        tr.append(el('td', String(i + 1)));
+        var charCell = document.createElement('td');
+        charCell.textContent = printableLabel(ch, code);
+        charCell.className = 'ascii-char';
+        tr.append(charCell);
+        tr.append(el('td', String(code)));
+        tbody.append(tr);
+      });
+      var extra = chars.length - shown.length;
+      if (extra > 0) {
+        var more = document.createElement('tr');
+        more.className = 'ascii-more';
+        var td = document.createElement('td');
+        td.setAttribute('colspan', '3');
+        td.textContent = '+' + extra + ' more characters not shown. Convert ASCII still processes the full input.';
+        more.append(td);
+        tbody.append(more);
+      }
+      var outside = codes.filter(function (n) { return n > 127; }).length;
+      var base = chars.length + (chars.length === 1 ? ' character' : ' characters') + ' → ' + codes.length + (codes.length === 1 ? ' decimal code.' : ' decimal codes.');
+      summary.textContent = outside > 0
+        ? base + ' ' + outside + ' value' + (outside === 1 ? ' is' : 's are') + ' above 127 and cannot be decoded back here.'
+        : base + ' Spaces, tabs and line breaks each count as one code.';
+    }
+
+    const renderDecode = (value: string) => {
+      setHead(['#', 'Code text', 'Value', 'Character']);
+      var trimmed = value.trim();
+      if (!trimmed) {
+        summary.textContent = 'No codes yet. Type decimal codes from 0 to 127, separated by spaces, commas or line breaks.';
+        emptyRow('Nothing to preview yet.', 4);
+        return;
+      }
+      var tokens = trimmed.split(/[\s,]+/).filter(Boolean);
+      var shown = tokens.slice(0, MAX_ROWS);
+      var invalid = 0;
+      tbody.replaceChildren();
+      shown.forEach(function (tok, i) {
+        var n = Number(tok);
+        var ok = Number.isInteger(n) && n >= 0 && n <= 127;
+        if (!ok) invalid += 1;
+        var tr = document.createElement('tr');
+        if (!ok) tr.className = 'is-invalid';
+        tr.append(el('td', String(i + 1)));
+        var tokCell = document.createElement('td');
+        tokCell.textContent = tok;
+        tokCell.className = 'ascii-token';
+        tr.append(tokCell);
+        var valCell = document.createElement('td');
+        valCell.textContent = Number.isNaN(n) ? 'Not a number' : String(n);
+        tr.append(valCell);
+        var chCell = document.createElement('td');
+        if (ok) {
+          var ch = String.fromCharCode(n);
+          chCell.textContent = printableLabel(ch, n);
+          chCell.className = 'ascii-char';
+        } else {
+          var reason = Number.isNaN(n)
+            ? 'Will stop conversion'
+            : (!Number.isInteger(n) ? 'Not a whole number' : 'Outside 0–127');
+          chCell.textContent = reason;
+          chCell.className = 'ascii-invalid-reason';
+        }
+        tr.append(chCell);
+        tbody.append(tr);
+      });
+      var extra = tokens.length - shown.length;
+      if (extra > 0) {
+        var more = document.createElement('tr');
+        more.className = 'ascii-more';
+        var td = document.createElement('td');
+        td.setAttribute('colspan', '4');
+        td.textContent = '+' + extra + ' more codes not shown. Convert ASCII still processes the full input.';
+        more.append(td);
+        tbody.append(more);
+      }
+      if (invalid > 0) {
+        summary.textContent = invalid + ' of ' + tokens.length + (tokens.length === 1 ? ' code' : ' codes') + ' cannot be decoded. Only whole numbers from 0 to 127 convert; the run stops with Enter decimal ASCII codes between 0 and 127.';
+      } else {
+        summary.textContent = tokens.length + (tokens.length === 1 ? ' code' : ' codes') + ' → valid decimal input. Extra spaces, commas or line breaks between codes are ignored.';
+      }
+    }
+
+    const render = () => {
+      if (mode.value === 'decode') renderDecode(input.value || '');
+      else renderEncode(input.value || '');
+    }
+
+    var timer = 0;
+    function schedule() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 80);
+    }
+
+    input.addEventListener('input', schedule);
+    mode.addEventListener('change', render);
+    var clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+    if (clearBtn) clearBtn.addEventListener('click', function () { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .ascii-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .ascii-mapping {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .ascii-mapping {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .ascii-mapping-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .ascii-mapping h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .ascii-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .ascii-hint,
+  .ascii-note {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .ascii-table-wrap {
+    margin-block-start: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .ascii-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    background: var(--canvas);
+  }
+  .ascii-table th,
+  .ascii-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ascii-table thead th {
+    background: var(--canvas-soft);
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .ascii-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+  .ascii-char {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .ascii-token {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
+  .ascii-table tr.is-invalid td {
+    background: var(--error-surface);
+  }
+  .ascii-invalid-reason {
+    color: var(--error);
+    font-weight: 600;
+  }
+  .ascii-table tr.is-outside td {
+    background: var(--hover);
+  }
+  .ascii-empty td,
+  .ascii-more td {
+    color: var(--muted);
+  }
+  @media (max-width: 479px) {
+    .ascii-mapping {
+      padding: 16px 14px;
+    }
+    .ascii-table th,
+    .ascii-table td {
+      padding: 8px 10px;
+    }
+  }
+</style>

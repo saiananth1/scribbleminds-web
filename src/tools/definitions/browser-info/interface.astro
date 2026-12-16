@@ -1,0 +1,188 @@
+---
+---
+<div class="browser-info-scope"><slot /></div>
+
+<style>
+  .browser-info-scope {
+    display: grid;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .browser-info-scope :global([data-wb-meta]) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .browser-info-scope :global(.wb-table-wrap) {
+    max-inline-size: 100%;
+  }
+  .browser-info-scope :global(.wb-table) {
+    font-variant-numeric: tabular-nums;
+  }
+  .browser-info-scope :global(.wb-table :is(th, td):first-child) {
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .browser-info-scope :global(.wb-table td:last-child) {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    min-inline-size: 0;
+  }
+  .browser-info-scope :global(.wb-table tr[data-bi-row="user-agent"] td:last-child) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+  .browser-info-scope :global(.wb-table tr:nth-child(even) td) {
+    background: color-mix(in srgb, var(--hover) 38%, transparent);
+  }
+  .browser-info-scope :global(.wb-table tr:hover td) {
+    background: color-mix(in srgb, var(--primary-tint) 55%, transparent);
+  }
+  .browser-info-scope :global(.wb-table th) {
+    z-index: 1;
+  }
+  .browser-info-scope :global(.wb-table tr[data-bi-group-start] td) {
+    border-top: 2px solid var(--line-strong);
+  }
+  .browser-info-scope :global([data-bi-state] .bi-pill) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+    padding: 2px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .browser-info-scope :global([data-bi-state="supported"] .bi-pill),
+  .browser-info-scope :global([data-bi-state="yes"] .bi-pill) {
+    background: color-mix(in srgb, var(--primary-tint) 70%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--line-strong));
+    color: var(--ink);
+  }
+  .browser-info-scope :global([data-bi-state="unavailable"] .bi-pill),
+  .browser-info-scope :global([data-bi-state="no"] .bi-pill) {
+    background: var(--canvas-softer);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  @media (max-width: 47.99rem) {
+    .browser-info-scope :global(.wb-table th),
+    .browser-info-scope :global(.wb-table td) {
+      padding: 6px 8px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const GROUP_BY_LABEL: Record<string, string> = {
+      "User agent": "identity",
+      "Platform": "identity",
+      "Language": "identity",
+      "Languages": "identity",
+      "Online": "device",
+      "Cores": "device",
+      "Device memory": "device",
+      "Viewport": "display",
+      "Screen": "display",
+      "Device pixel ratio": "display",
+      "Cookies enabled": "capability",
+      "Touch points": "capability",
+      "WebGL": "capability",
+      "WebGPU": "capability",
+      "Clipboard": "capability",
+      "Camera/mic (getUserMedia)": "capability"
+    };
+    const GROUP_ORDER: Record<string, number> = { identity: 0, device: 1, display: 2, capability: 3 };
+    const STATUS_VALUES: readonly string[] = ["yes", "no", "supported", "unavailable"];
+    const rowKey = (label: string): string => {
+      const key = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      return key === "" ? "row" : key;
+    };
+    const enhanceTable = (table: HTMLTableElement): void => {
+      const rows = table.querySelectorAll<HTMLTableRowElement>("tr");
+      let previousGroup = "";
+      rows.forEach((row: HTMLTableRowElement, index: number) => {
+        if (index === 0) return;
+        const cells = row.querySelectorAll<HTMLElement>("th, td");
+        if (cells.length < 2) return;
+        const labelCell = cells[0];
+        const valueCell = cells[1];
+        const label = (labelCell.textContent ?? "").trim();
+        if (label === "") return;
+        const group = GROUP_BY_LABEL[label] ?? "";
+        if (group !== "") {
+          row.dataset.biGroup = group;
+          const order = GROUP_ORDER[group] ?? 0;
+          const previousOrder = GROUP_ORDER[previousGroup] ?? 0;
+          if (previousGroup !== "" && order !== previousOrder) {
+            row.dataset.biGroupStart = "true";
+          } else {
+            row.removeAttribute("data-bi-group-start");
+          }
+          previousGroup = group;
+        }
+        row.dataset.biRow = rowKey(label);
+        const rawValue = (valueCell.textContent ?? "").trim();
+        const state = rawValue.toLowerCase();
+        if (STATUS_VALUES.indexOf(state) >= 0) {
+          valueCell.dataset.biState = state;
+          const existing = valueCell.querySelector<HTMLElement>("span.bi-pill");
+          if (existing && (existing.textContent ?? "").trim() === rawValue) return;
+          const pill = document.createElement("span");
+          pill.className = "bi-pill";
+          pill.textContent = rawValue;
+          valueCell.replaceChildren(pill);
+        } else {
+          valueCell.removeAttribute("data-bi-state");
+        }
+      });
+    };
+    const enhance = (output: HTMLElement): void => {
+      const tables = output.querySelectorAll<HTMLTableElement>("table.wb-table");
+      tables.forEach(enhanceTable);
+    };
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.biBound === "true") return;
+      form.dataset.biBound = "true";
+      const output = form.querySelector<HTMLElement>("[data-wb-output]");
+      if (!output) return;
+      enhance(output);
+      if (typeof MutationObserver !== "undefined") {
+        const observer = new MutationObserver(() => enhance(output));
+        observer.observe(output, { childList: true, subtree: true });
+      }
+      form.addEventListener("submit", () => {
+        window.setTimeout(() => enhance(output), 60);
+      });
+    };
+    const boot = (): void => {
+      const scopes = document.querySelectorAll<HTMLElement>(".browser-info-scope");
+      scopes.forEach((scope: HTMLElement) => {
+        const forms = scope.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]");
+        forms.forEach((form: HTMLFormElement) => {
+          const raw = form.getAttribute("data-workbench-tool");
+          if (!raw) return;
+          try {
+            const config = JSON.parse(raw) as { slug?: unknown };
+            if (config.slug !== "browser-info") return;
+          } catch {
+            return;
+          }
+          init(form);
+        });
+      });
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

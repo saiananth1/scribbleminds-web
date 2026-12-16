@@ -4,55 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Images to PDF — Photos Into One PDF File',
-      description: 'Combine up to 30 JPG, PNG, WebP, HEIC, or TIFF photos into one PDF in your browser — one image per page, in your order.',
+      title: 'Images to PDF — Combine Up to 30 Photos',
+      description: 'Merge up to 30 JPG, PNG, WebP, or HEIC images into one PDF, reorder pages, rotate sideways shots, and choose Fit, A4, or US Letter sizing.',
     },
     marketing: {
-      subtitle: 'Arrange your photos, scans and screenshots in order. Each image becomes one PDF page.',
+      subtitle: 'Arrange up to 30 photos, scans, or screenshots in sequence and save them as one PDF with one image per page.',
       howToHeading: 'Combine images into one PDF',
       howToSteps: [
-        'Choose up to 30 still images (JPEG, PNG, BMP, GIF, WebP, HEIC, or TIFF), each up to 10 MB and 50 MB combined.',
-        'Drag thumbnails into page order and rotate any sideways image in 90° steps.',
-        'Pick Fit each image, A4, or US Letter with Portrait or Landscape and a Fit margin.',
-        'Select Create PDF and download images.pdf.',
+        'Select up to 30 still images (50 MB total) using Choose images.',
+        'Drag rows or use Rotate right to fix order, then set Paper size, Orientation, and Margins.',
+        'Select Create PDF and save images.pdf with Download PDF.',
       ],
       features: [
         {
           icon: 'layers',
-          title: 'Your order, one image per page',
-          body: 'Add up to 30 stills, then drag rows into sequence or use Move up, Move down, and Rotate right. Each image gets exactly one page.',
+          title: 'Reorder and rotate every image page',
+          body: 'Drag thumbnails or use Move up and Move down, turn sideways shots in 90° steps with Rotate right, and preview before building.',
         },
         {
           icon: 'sliders',
-          title: 'Fit, A4, or Letter before you run',
-          body: 'Fit each image sizes pages to the photo with no, 18, or 36 pt margins. A4 and Letter keep fixed sheets with an 18 pt inset.',
+          title: 'Fit each image or standardize on A4 and Letter',
+          body: 'Fit each image matches photo shape inside a 612 × 792 pt frame with None, Small, or Large margins; A4 and Letter add an 18 pt inset.',
         },
         {
           icon: 'shield',
-          title: 'Converted once, on your device',
-          body: 'BMP, GIF, WebP, HEIC, and TIFF inputs become JPEG stills first; pages draw as quality-92 JPEGs on white. Transparency becomes white.',
+          title: 'Automatic downscaling for oversized photos',
+          body: 'Flags images above 2,400 px or 5 megapixels with a Scaled for PDF badge and normalizes transparency onto a solid white background.',
         },
       ],
       faqsHeading: 'Images to PDF questions',
       faqs: [
         {
-          question: 'How many images, and which formats?',
-          answer: '1 to 30 still images per PDF: JPEG, PNG, BMP, GIF, WebP, HEIC, and TIFF, each up to 10 MB (50 MB combined), within 24 megapixels and 8,192 px per side. Animated inputs export their opening frame.',
+          question: 'What happens if my images have different shapes in Fit mode?',
+          answer: 'Fit each image scales every photo proportionally to fill a 612 × 792 pt Letter frame and sizes each PDF page to match that photo plus your chosen Margins setting, so a 120 × 80 px image becomes a 612 × 408 pt landscape page.',
         },
         {
-          question: 'Will pages be A4 by default?',
-          answer: 'No. The default Paper size is Fit each image: each page is sized to its image scaled proportionally into a 612 × 792 pt Letter frame, with your chosen margin added. Choose A4 or US Letter when every page must be the same standard sheet.',
+          question: 'Do PNG or WebP images keep transparent backgrounds in the PDF?',
+          answer: 'No. Every image is rendered onto a solid white canvas and embedded as a quality-92 JPEG. Transparent pixels turn white, and animated GIF or WebP files export only their opening frame, while animated PNGs are rejected.',
         },
         {
-          question: 'What happens to transparency and resolution?',
-          answer: 'Pages draw as JPEG on solid white, so transparent pixels become white. Images above 2,400 px on a side or 5 megapixels scale down and are badged Scaled for PDF; encoding is quality 92.',
+          question: 'Why does a photo show a Scaled for PDF badge in the list?',
+          answer: 'Photos larger than 2,400 pixels on a side or 5 megapixels are automatically downscaled before JPEG embedding so multi-photo PDFs stay within the 80 MB output cap. Originals up to 24 megapixels and 8,192 px per side are accepted.',
         },
         {
-          question: 'Can I reorder or rotate photos after selecting them?',
-          answer: 'Yes. Drag rows into sequence or use Move up and Move down, and turn a page with Rotate right in 90° steps before creating. The download keeps that exact order, one image per page.',
+          question: 'Can I place multiple images on the same PDF page?',
+          answer: 'No. Each uploaded image always becomes its own dedicated page in images.pdf. If you need multiple pages tiled on one sheet, create the PDF first and then arrange them with PDF N-Up.',
         },
       ],
-      relatedSlugs: ['scan-to-pdf', 'merge-pdf', 'pdf-converter'],
+      relatedSlugs: ['scan-to-pdf', 'compress-pdf', 'merge-pdf'],
     },
   },
 };

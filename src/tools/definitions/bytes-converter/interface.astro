@@ -1,0 +1,487 @@
+<div class="bytes-frame">
+  <slot />
+  <aside class="bytes-panel" aria-labelledby="bytes-ladder-title" data-bytes-panel>
+    <h2 id="bytes-ladder-title">Binary ladder: every step is times 1,024</h2>
+    <p class="bytes-lead">One entry lists all six units because each rung multiplies by 1,024. Pick the unit on the file or drive label in From, pick where you want to read it in To, then read every equivalent in a single run.</p>
+    <p class="bytes-summary" data-bytes-summary aria-live="polite">Waiting for a size. The six equivalents below follow the same Size, From and To as Convert Bytes.</p>
+    <ol class="bytes-ladder">
+      <li class="bytes-rung" data-bytes-rung="B">
+        <code>B</code>
+        <div class="bytes-rung-body">
+          <strong>Byte <span class="bytes-mark" data-bytes-mark hidden></span></strong>
+          <span class="bytes-factor">1 byte each</span>
+          <span class="bytes-live" data-bytes-live>Waiting</span>
+        </div>
+      </li>
+      <li class="bytes-rung" data-bytes-rung="KB">
+        <code>KB</code>
+        <div class="bytes-rung-body">
+          <strong>Kilobyte <span class="bytes-mark" data-bytes-mark hidden></span></strong>
+          <span class="bytes-factor">1,024 bytes each</span>
+          <span class="bytes-live" data-bytes-live>Waiting</span>
+        </div>
+      </li>
+      <li class="bytes-rung" data-bytes-rung="MB">
+        <code>MB</code>
+        <div class="bytes-rung-body">
+          <strong>Megabyte <span class="bytes-mark" data-bytes-mark hidden></span></strong>
+          <span class="bytes-factor">1,048,576 bytes each</span>
+          <span class="bytes-live" data-bytes-live>Waiting</span>
+        </div>
+      </li>
+      <li class="bytes-rung" data-bytes-rung="GB">
+        <code>GB</code>
+        <div class="bytes-rung-body">
+          <strong>Gigabyte <span class="bytes-mark" data-bytes-mark hidden></span></strong>
+          <span class="bytes-factor">1,073,741,824 bytes each</span>
+          <span class="bytes-live" data-bytes-live>Waiting</span>
+        </div>
+      </li>
+      <li class="bytes-rung" data-bytes-rung="TB">
+        <code>TB</code>
+        <div class="bytes-rung-body">
+          <strong>Terabyte <span class="bytes-mark" data-bytes-mark hidden></span></strong>
+          <span class="bytes-factor">1,099,511,627,776 bytes each</span>
+          <span class="bytes-live" data-bytes-live>Waiting</span>
+        </div>
+      </li>
+      <li class="bytes-rung" data-bytes-rung="PB">
+        <code>PB</code>
+        <div class="bytes-rung-body">
+          <strong>Petabyte <span class="bytes-mark" data-bytes-mark hidden></span></strong>
+          <span class="bytes-factor">1,125,899,906,842,624 bytes each</span>
+          <span class="bytes-live" data-bytes-live>Waiting</span>
+        </div>
+      </li>
+    </ol>
+    <div class="bytes-actions">
+      <p class="bytes-actions-label">Try a common size</p>
+      <div class="bytes-presets" role="group" aria-label="Common sizes">
+        <button type="button" class="bytes-preset" data-bytes-preset data-bytes-value="1024" data-bytes-from="MB" data-bytes-to="GB">1,024 MB equals 1 GB</button>
+        <button type="button" class="bytes-preset" data-bytes-preset data-bytes-value="1000" data-bytes-from="B" data-bytes-to="KB">1,000 B in KB</button>
+        <button type="button" class="bytes-preset" data-bytes-preset data-bytes-value="25" data-bytes-from="MB" data-bytes-to="B">25 MB upload in bytes</button>
+        <button type="button" class="bytes-preset" data-bytes-preset data-bytes-value="2" data-bytes-from="TB" data-bytes-to="GB">2 TB backup in GB</button>
+        <button type="button" class="bytes-preset" data-bytes-preset data-bytes-value="1000000000000" data-bytes-from="B" data-bytes-to="GB">Decimal 1 TB drive in GB</button>
+      </div>
+      <button type="button" class="bytes-swap" data-bytes-swap>Swap From and To</button>
+    </div>
+    <p class="bytes-note">This preview reads the same Size, From and To as Convert Bytes and uses the same times-1,024 math. Nothing here converts or copies; the result still comes from the Output panel. Bits, decimal times-1,000 gigabytes and drive-maker labels are not listed: a decimal 1 TB drive holds 1,000,000,000,000 bytes, which reads near 931 GB here.</p>
+  </aside>
+</div>
+
+<script>
+  ((): void => {
+    const UNITS: string[] = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    const FACTORS: Record<string, number> = {
+      B: 1,
+      KB: 1024,
+      MB: 1048576,
+      GB: 1073741824,
+      TB: 1099511627776,
+      PB: 1125899906842624,
+    };
+
+    const formatValue = (n: number): string => {
+      return new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(n);
+    };
+
+    const readSize = (input: HTMLInputElement): number | null => {
+      if (input.value === '') {
+        return 0;
+      }
+      const parsed: number = Number(input.value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+
+    const enhance = (form: HTMLFormElement): void => {
+      if (form.dataset.bytesEnhanced === 'true') {
+        return;
+      }
+      form.dataset.bytesEnhanced = 'true';
+      const scope: HTMLElement | null = form.closest<HTMLElement>('.bytes-frame');
+      const panel: HTMLElement | null = scope !== null
+        ? scope.querySelector<HTMLElement>('[data-bytes-panel]')
+        : document.querySelector<HTMLElement>('[data-bytes-panel]');
+      if (panel === null) {
+        return;
+      }
+      const valueInput: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="value"]');
+      const fromSelect: HTMLSelectElement | null = form.querySelector<HTMLSelectElement>('select[name="from"]');
+      const toSelect: HTMLSelectElement | null = form.querySelector<HTMLSelectElement>('select[name="to"]');
+      if (valueInput === null || fromSelect === null || toSelect === null) {
+        return;
+      }
+      const summary: HTMLElement | null = panel.querySelector<HTMLElement>('[data-bytes-summary]');
+      const output: HTMLElement | null = form.querySelector<HTMLElement>('[data-wb-output]');
+      if (summary === null) {
+        return;
+      }
+      const rungs: HTMLElement[] = Array.from(panel.querySelectorAll<HTMLElement>('[data-bytes-rung]'));
+
+      const render = (): void => {
+        const size: number | null = readSize(valueInput);
+        const from: string = fromSelect.value;
+        const to: string = toSelect.value;
+        if (!(from in FACTORS) || !(to in FACTORS)) {
+          return;
+        }
+        if (size === null) {
+          summary.textContent = 'Enter a numeric Size above; the six equivalents pause until the value is a number.';
+          return;
+        }
+        const fromFactor: number = FACTORS[from] as number;
+        const toFactor: number = FACTORS[to] as number;
+        const base: number = size * fromFactor;
+        const result: number = base / toFactor;
+        summary.textContent = formatValue(size) + ' ' + from + ' = ' + formatValue(result) + ' ' + to + ' . The six rungs below use the same entry.';
+        rungs.forEach((rung: HTMLElement): void => {
+          const unit: string | undefined = rung.dataset.bytesRung;
+          if (unit === undefined || !(unit in FACTORS)) {
+            return;
+          }
+          const unitFactor: number = FACTORS[unit] as number;
+          const live: HTMLElement | null = rung.querySelector<HTMLElement>('[data-bytes-live]');
+          if (live !== null) {
+            live.textContent = formatValue(base / unitFactor);
+          }
+          const mark: HTMLElement | null = rung.querySelector<HTMLElement>('[data-bytes-mark]');
+          if (mark !== null) {
+            const isFrom: boolean = unit === from;
+            const isTo: boolean = unit === to;
+            if (isFrom && isTo) {
+              mark.hidden = false;
+              mark.textContent = 'From · To';
+            } else if (isFrom) {
+              mark.hidden = false;
+              mark.textContent = 'From';
+            } else if (isTo) {
+              mark.hidden = false;
+              mark.textContent = 'To';
+            } else {
+              mark.hidden = true;
+              mark.textContent = '';
+            }
+          }
+          rung.classList.toggle('is-from', unit === from);
+          rung.classList.toggle('is-to', unit === to);
+        });
+        if (output !== null) {
+          const rows: NodeListOf<HTMLTableRowElement> = output.querySelectorAll<HTMLTableRowElement>('table tr');
+          rows.forEach((tr: HTMLTableRowElement, index: number): void => {
+            if (index === 0) {
+              return;
+            }
+            const cells: NodeListOf<Element> = tr.querySelectorAll('th, td');
+            if (cells.length < 2) {
+              return;
+            }
+            const firstCell: Element | null = cells.item(0);
+            if (firstCell === null) {
+              return;
+            }
+            const unit: string = (firstCell.textContent || '').trim();
+            const match: boolean = unit === from || unit === to;
+            tr.classList.toggle('is-bytes-match', match);
+          });
+        }
+      };
+
+      valueInput.addEventListener('input', render);
+      fromSelect.addEventListener('change', render);
+      toSelect.addEventListener('change', render);
+      form.addEventListener('reset', (): void => {
+        window.setTimeout(render, 0);
+      });
+      const clearBtn: HTMLButtonElement | null = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+      if (clearBtn !== null) {
+        clearBtn.addEventListener('click', (): void => {
+          window.setTimeout(render, 0);
+        });
+      }
+      if (typeof MutationObserver !== 'undefined' && output !== null) {
+        new MutationObserver(render).observe(output, { childList: true, subtree: true });
+      }
+
+      const presets: NodeListOf<HTMLButtonElement> = panel.querySelectorAll<HTMLButtonElement>('[data-bytes-preset]');
+      presets.forEach((btn: HTMLButtonElement): void => {
+        btn.addEventListener('click', (): void => {
+          const v: string | null = btn.getAttribute('data-bytes-value');
+          const f: string | null = btn.getAttribute('data-bytes-from');
+          const t: string | null = btn.getAttribute('data-bytes-to');
+          if (v === null || f === null || t === null) {
+            return;
+          }
+          if (!(f in FACTORS) || !(t in FACTORS)) {
+            return;
+          }
+          valueInput.value = v;
+          fromSelect.value = f;
+          toSelect.value = t;
+          valueInput.dispatchEvent(new Event('input', { bubbles: true }));
+          fromSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          toSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          render();
+          if (form.dataset.wbStage !== 'workspace' && typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          }
+        });
+      });
+
+      const swapBtn: HTMLButtonElement | null = panel.querySelector<HTMLButtonElement>('[data-bytes-swap]');
+      if (swapBtn !== null) {
+        swapBtn.addEventListener('click', (): void => {
+          const f: string = fromSelect.value;
+          const t: string = toSelect.value;
+          fromSelect.value = t;
+          toSelect.value = f;
+          fromSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          toSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          render();
+          if (form.dataset.wbStage !== 'workspace' && typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          }
+        });
+      }
+
+      render();
+    };
+
+    const boot = (): void => {
+      const forms: NodeListOf<HTMLFormElement> = document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]');
+      forms.forEach((form: HTMLFormElement): void => {
+        let slug = '';
+        try {
+          const raw: string | null = form.getAttribute('data-workbench-tool');
+          if (raw === null) {
+            return;
+          }
+          const cfg: unknown = JSON.parse(raw);
+          if (typeof cfg !== 'object' || cfg === null) {
+            return;
+          }
+          const rec: Record<string, unknown> = cfg as Record<string, unknown>;
+          if (typeof rec['slug'] !== 'string') {
+            return;
+          }
+          slug = rec['slug'] as string;
+        } catch (err) {
+          return;
+        }
+        if (slug !== 'bytes-converter') {
+          return;
+        }
+        enhance(form);
+      });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+      boot();
+    }
+    void UNITS;
+  })();
+</script>
+
+<style>
+  .bytes-frame {
+    display: grid;
+    gap: clamp(16px, 2vw, 24px);
+    min-inline-size: 0;
+  }
+  .bytes-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+  }
+  .bytes-panel [hidden] {
+    display: none !important;
+  }
+  body.tool-workspace-active .bytes-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .bytes-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bytes-lead {
+    margin: 8px 0 0;
+    color: var(--ink);
+    line-height: 1.55;
+    max-inline-size: 70ch;
+  }
+  .bytes-summary {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  .bytes-ladder {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  }
+  .bytes-rung {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    min-inline-size: 0;
+  }
+  .bytes-rung code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 0.875rem;
+    color: var(--ink);
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    padding: 2px 6px;
+  }
+  .bytes-rung-body {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .bytes-rung-body strong {
+    font-size: 0.9375rem;
+    color: var(--ink);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .bytes-factor {
+    font-size: 0.8125rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .bytes-live {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .bytes-mark {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--primary-pressed);
+    background: var(--primary-tint);
+    border: 1px solid var(--primary);
+    padding: 1px 6px;
+    white-space: nowrap;
+  }
+  .bytes-rung.is-from,
+  .bytes-rung.is-to {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+  .bytes-actions {
+    margin-top: 14px;
+    display: grid;
+    gap: 8px;
+  }
+  .bytes-actions-label {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  .bytes-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bytes-preset {
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .bytes-preset:hover {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary-pressed);
+  }
+  .bytes-preset:focus-visible,
+  .bytes-swap:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bytes-swap {
+    justify-self: start;
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bytes-swap:hover {
+    border-color: var(--primary);
+    color: var(--primary-pressed);
+  }
+  .bytes-note {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    max-inline-size: 70ch;
+  }
+  .bytes-frame :global([data-wb-output] table tr.is-bytes-match td) {
+    background: var(--primary-tint);
+  }
+  .bytes-frame :global([data-wb-output] table tr.is-bytes-match td:first-child) {
+    box-shadow: inset 3px 0 0 var(--primary);
+    font-weight: 700;
+  }
+  @media (max-width: 479px) {
+    .bytes-panel {
+      padding: 16px 14px;
+    }
+    .bytes-ladder {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bytes-preset {
+      flex: 1 1 auto;
+      text-align: center;
+    }
+    .bytes-swap {
+      justify-self: stretch;
+      text-align: center;
+    }
+  }
+</style>

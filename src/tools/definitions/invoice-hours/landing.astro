@@ -12,36 +12,39 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const billingChoices = [
   {
-    situation: 'Each row has its own quantity and price',
-    advice: 'Use the bill generator with Name | Qty | Unit Price lines plus a tax rate instead of a single hourly rate.',
-    next: { label: 'Price items with Simple Bill Generator', href: '/business-tools/bill-generator/' },
+    situation: 'You need multiple hourly rates, a currency code, tax, or PDF output',
+    advice: 'Timesheet to Invoice uses dollars ($) with one rate and exports plain text only (no Print / Save as PDF button). Switch when clients need formal tax rows or printable PDFs.',
+    next: { label: 'Create a printable bill with Invoice Generator', href: '/business-tools/invoice-generator/' },
   },
   {
-    situation: 'The client already paid and needs proof',
-    advice: 'Issue a receipt with merchant, payer, currency, and tax lines rather than an hours-based invoice.',
-    next: { label: 'Confirm payment with Receipt Generator', href: '/business-tools/receipt-generator/' },
+    situation: 'You want to check whether your hourly rate covers expenses',
+    advice: 'Calculate a sustainable minimum hourly and 8-hour day rate from target income, overhead, and billable hours before billing.',
+    next: { label: 'Check target rates with Freelance Hourly Rate Calculator', href: '/business-tools/freelance-rate-calculator/' },
   },
   {
-    situation: 'You are still deciding what hourly rate to charge',
-    advice: 'Estimate a sustainable charge from salary targets and billable hours before invoicing at that rate.',
-    next: { label: 'Estimate rates with Freelance Rate Calculator', href: '/business-tools/freelance-rate-calculator/' },
+    situation: 'You are billing product quantities plus percentage tax',
+    advice: 'Use Item | Qty | Price rows with an editable Tax rate (%) when charging by unit quantity rather than hours.',
+    next: { label: 'Bill quantities and tax with Simple Bill Generator', href: '/business-tools/bill-generator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="invoice-hours-task-example">
-    <h2 id="invoice-hours-task-example" tabindex="-1">Example: two task lines total USD 637.50</h2>
-    <p>For client <code>Harborline</code> at Hourly rate <code>75</code>, entering <code>Design | 6</code> and <code>Review | 2.5</code> reports <code>Invoice for Harborline: USD 637.50.</code> Each row shows hours, rate, and line total — 6 h × USD 75.00 = USD 450.00 plus 2.5 h × USD 75.00 = USD 187.50 — followed by TOTAL DUE and a generation-date stamp in <code>invoice-hours.txt</code>.</p>
-    <p>Write one <code>Task | hours</code> pair per line; a bare number bills as Work for that many hours. Negative and non-numeric hours clamp to zero, an empty client prints as Client, and running with no lines still writes a USD 0.00 file, so add at least one row before downloading.</p>
+  <section class="guide-tip" aria-labelledby="timesheet-line-format">
+    <h2 id="timesheet-line-format" tabindex="-1">Example: pipe-separated hours vs. bare numbers</h2>
+    <p>Setting <strong>Client name</strong> to <strong>Northbridge Studio</strong>, <strong>Hourly rate ($)</strong> to <strong>80</strong>, and entering these three rows in <strong>Line items</strong> skips blank lines and calculates each row in dollars:</p>
+    <pre><code>API integration | 6.5
+QA &amp; bug fixes | 2.5
+3</code></pre>
+    <p>Row 1 bills <strong>6.5 h × $80.00 = $520.00</strong>, Row 2 bills <strong>2.5 h × $80.00 = $200.00</strong>, and Row 3 (with no pipe separator) uses the label <strong>Work</strong> for <strong>3 h × $80.00 = $240.00</strong>, giving <strong>TOTAL DUE: $960.00</strong>. Check that every task uses a plain decimal number after <code>|</code> (such as <code>1.5</code>, not <code>1h 30m</code>, which parses as <code>0</code>) before selecting <strong>Copy output</strong> or downloading <code>invoice-hours.txt</code>.</p>
   </section>
 
   <ToolGuideOptions
-    id="invoice-hours-choices"
-    title="Choosing the right billing document"
-    intro="Match the document to how you charge: one hourly rate, per-item prices, or a payment receipt."
-    options={settingChoices}
+    id="timesheet-billing-choices"
+    title="When you need different rates, tax, or PDF output"
+    intro="Use Timesheet to Invoice for quick dollar timesheets, or pick a sibling tool when your billing format requires tax, custom currencies, or print output."
+    options={billingChoices}
   />
 </ToolLandingGuide>

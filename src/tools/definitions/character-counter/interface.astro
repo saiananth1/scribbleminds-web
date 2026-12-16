@@ -1,0 +1,223 @@
+---
+/*
+Live reading aid for Character Counter.
+Decision: the tool answers which of three numbers controls a limit
+(total UTF-16 units, without whitespace, UTF-8 bytes), and the stock
+workbench only shows the bare table after a run. This panel keeps the
+working controls untouched and adds a static row guide plus a read-only
+interpretation bound to the real output table: whitespace share and
+whether multibyte characters make bytes exceed characters. It never
+recomputes from the input, duplicates the count action, or edits output
+text; highlighting is class-only so exact counts stay intact.
+*/
+---
+<div class="chc-frame">
+  <slot />
+  <aside class="chc-guide" aria-labelledby="chc-guide-title" data-chc-guide>
+    <h2 id="chc-guide-title">Reading the three counts</h2>
+    <p class="chc-lead">Pick the row that matches the receiving limit. Total and bytes can disagree on emoji and accented characters, so check both before you paste.</p>
+    <ul class="chc-rows">
+      <li>
+        <strong>Characters (total)</strong>
+        <span>UTF-16 code units, the same number as the input length. Spaces, tabs and line breaks each count one. Use it when the destination counts the same way.</span>
+      </li>
+      <li>
+        <strong>Characters (no whitespace)</strong>
+        <span>Total with every whitespace character removed. Use it for no-spaces limits. Whitespace-only text reads 0 here while total still counts.</span>
+      </li>
+      <li>
+        <strong>Bytes (UTF-8)</strong>
+        <span>Storage size in UTF-8 bytes. Use it for byte-limited fields and APIs. Accented characters and emoji use extra bytes: 😀 counts 2 total units and 4 bytes.</span>
+      </li>
+    </ul>
+    <p class="chc-live" data-chc-live aria-live="polite">Select Count Characters to see the three counts interpreted here. Empty text reports zeros.</p>
+    <p class="chc-note">A precomposed é counts 1 total unit and 2 bytes; a decomposed e plus combining mark counts one more unit and one more byte while rendering the same. Other counters may disagree on emoji and line breaks, so trust this result where the receiver counts the same way.</p>
+  </aside>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-chc-guide]');
+    if (root === null) return;
+    const scope = root.closest('.chc-frame');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch (err) {
+      void err;
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'character-counter') return;
+    const outputEl = form.querySelector<HTMLElement>('[data-wb-output]');
+    const live = root.querySelector<HTMLElement>('[data-chc-live]');
+    if (outputEl === null || live === null) return;
+    const stage: HTMLElement = outputEl;
+
+    function readCount(label: string): number | null {
+      const rows = stage.querySelectorAll('table tr');
+      for (const tr of Array.from(rows)) {
+        const cells = tr.querySelectorAll('th, td');
+        if (cells.length < 2) continue;
+        const name = (cells[0].textContent ?? '').trim();
+        if (name !== label) continue;
+        const raw = (cells[1].textContent ?? '').trim().replace(/,/g, '');
+        if (raw === '') return null;
+        const value = Number(raw);
+        return Number.isFinite(value) ? value : null;
+      }
+      return null;
+    }
+
+    function clearFlags(): void {
+      const flagged = stage.querySelectorAll('table tr.is-chc-flag');
+      for (const tr of Array.from(flagged)) {
+        tr.classList.remove('is-chc-flag');
+        tr.removeAttribute('data-chc-flag');
+      }
+    }
+
+    function flagRow(label: string): void {
+      const rows = stage.querySelectorAll('table tr');
+      for (const tr of Array.from(rows)) {
+        const cells = tr.querySelectorAll('th, td');
+        if (cells.length < 2) continue;
+        if ((cells[0].textContent ?? '').trim() === label) {
+          tr.classList.add('is-chc-flag');
+          tr.setAttribute('data-chc-flag', '');
+        }
+      }
+    }
+
+    function plural(n: number, one: string, many: string): string {
+      return n + ' ' + (n === 1 ? one : many);
+    }
+
+    const render = (): void => {
+      const total = readCount('Characters (total)');
+      const noWs = readCount('Characters (no whitespace)');
+      const bytes = readCount('Bytes (UTF-8)');
+      clearFlags();
+      if (total === null || noWs === null || bytes === null) {
+        live.textContent = 'Select Count Characters to see the three counts interpreted here. Empty text reports zeros.';
+        return;
+      }
+      const whitespace = total - noWs;
+      const wsText = whitespace <= 0
+        ? 'No whitespace counted.'
+        : plural(whitespace, 'whitespace character counts', 'whitespace characters count') + ' in total but not without whitespace.';
+      const byteText = bytes === total
+        ? 'Bytes match characters: ASCII-range text.'
+        : 'Bytes exceed characters: accented characters or emoji use multiple bytes, so check the byte limit too.';
+      live.textContent = plural(total, 'character total', 'characters total')
+        + ' · ' + plural(noWs, 'character without whitespace', 'characters without whitespace')
+        + ' · ' + plural(bytes, 'byte', 'bytes')
+        + '. ' + wsText + ' ' + byteText;
+      if (whitespace > 0) flagRow('Characters (no whitespace)');
+      if (bytes !== total) flagRow('Bytes (UTF-8)');
+    };
+
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(render);
+      observer.observe(stage, { childList: true, subtree: true });
+    }
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', function (): void { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .chc-frame {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .chc-guide {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .chc-guide {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .chc-guide h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .chc-lead {
+    margin: 8px 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-inline-size: 70ch;
+  }
+  .chc-rows {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  }
+  .chc-rows li {
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    background: var(--canvas-soft);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    min-inline-size: 0;
+  }
+  .chc-rows strong {
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .chc-rows span {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .chc-live {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .chc-note {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    max-inline-size: 70ch;
+  }
+  .chc-frame :global([data-wb-output] table tr.is-chc-flag td) {
+    background: var(--primary-tint);
+  }
+  .chc-frame :global([data-wb-output] table tr.is-chc-flag td:first-child) {
+    box-shadow: inset 3px 0 0 var(--primary);
+    font-weight: 700;
+  }
+  @media (max-width: 479px) {
+    .chc-guide {
+      padding: 16px 14px;
+    }
+    .chc-rows {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

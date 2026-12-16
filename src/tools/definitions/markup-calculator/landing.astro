@@ -14,33 +14,34 @@ const { marketing, slug } = Astro.props;
 
 const markupChoices = [
   {
-    situation: 'Pricing from cost upward',
-    advice: 'Cost 60 sold for 100 gives Gross Profit 40.00 with Margin 40% and Markup 66.67%. A keystone double such as cost 25 at price 50 reads Margin 50% with Markup 100%.',
+    situation: 'Checking margin first from revenue targets',
+    advice: 'If your team reports profitability against revenue rather than wholesale cost, switch to the revenue-first margin view.',
+    next: { label: 'Start from selling price in Profit Margin Calculator', href: '/business-tools/profit-margin/' },
   },
   {
-    situation: 'Quoting a markdown from the ticket price',
-    advice: 'When the question starts from a percent off a sticker price rather than cost-plus pricing, compute the saving and final sale price first.',
-    next: { label: 'Price the markdown in Discount Calculator', href: '/business-tools/discount-calculator/' },
+    situation: 'Running a discount on marked-up items',
+    advice: 'A 40% discount on a 66.67% markup (100 down to 60) wipes out your entire gross profit. Check markdown impact before discounting.',
+    next: { label: 'Check markdown price in Discount Calculator', href: '/business-tools/discount-calculator/' },
   },
   {
-    situation: 'Checking whether the markup covers overhead',
-    advice: 'A healthy per-unit markup still needs volume. Divide fixed costs by the unit contribution to find how many units the markup must sell.',
-    next: { label: 'Find the volume in Break-Even Calculator', href: '/business-tools/break-even-calculator/' },
+    situation: 'Checking unit volume needed to cover overhead',
+    advice: 'Gross profit per unit must pay down fixed monthly expenses before the business breaks even.',
+    next: { label: 'Calculate unit volume in Break-Even Calculator', href: '/business-tools/break-even-calculator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="markup-split-example">
-    <h2 id="markup-split-example" tabindex="-1">Example: cost 60 sold for 100 splits 40% and 66.67%</h2>
-    <p>At the defaults—Cost 60 and Sale price 100—the meta line reads Margin 40% first, then Markup 66.67%. The rows show Sale Price 100.00, Cost 60.00, Gross Profit 40.00, Gross Margin 40%, and Markup 66.67%. Fractional cents such as cost 33.33 at price 50 report Margin 33.34% with Markup 50.02%.</p>
-    <p>Cost 0 guards Markup to 0% with Gross Margin 100% instead of Infinity or NaN, and an empty Cost reads as 0 the same way. Sale price floors at 0.01, never zero. Money rows are bare numbers with no currency symbol.</p>
+  <section class="guide-tip" aria-labelledby="markup-vs-margin-example">
+    <h2 id="markup-vs-margin-example" tabindex="-1">Example: 60 cost sold at 100 vs. 33.33 cost at 50</h2>
+    <p>At the default Cost 60 and Sale price 100, Gross Profit is 40.00, Gross Margin is 40%, and Markup is 66.67%. On uneven decimals such as Cost 33.33 and Sale price 50, Gross Profit is 16.67, Gross Margin is 33.34%, and Markup is 50.02%. Equal Cost and Sale price yield 0% for both, while selling below cost turns both negative.</p>
+    <p>Cost floors at 0 (with a 0% Markup guard) and Sale price floors at 0.01. Outputs display plain numbers without a currency symbol and exclude taxes, shipping, and fixed business overhead.</p>
   </section>
 
   <ToolGuideOptions
     id="markup-pricing-choices"
-    title="Turning a markup into a selling decision"
-    intro="Set the ticket from cost, then verify the discount and volume behind it."
+    title="Applying markup benchmarks in pricing"
+    intro="Avoid common cost-vs-price percentage mistakes when setting or discounting shelf prices."
     options={markupChoices}
   />
 </ToolLandingGuide>

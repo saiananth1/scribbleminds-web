@@ -12,63 +12,62 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const dedupeChoices = [
+const cleaningChoices = [
   {
-    situation: 'Accidental double-paste or repeated export rows',
-    advice: 'Leave Remove duplicate rows switched on. The counts line reports removed rows, such as removed 1 duplicate(s), so every drop stays visible.',
+    situation: 'Need to keep internal spacing or line breaks inside cells',
+    advice: 'CSV Cleaner collapses repeated internal spaces and quoted newlines into single spaces. Switch to CSV Studio when only outer cell edges should be trimmed.',
+    next: { label: 'Trim edges only in CSV Studio', href: '/data-tools/csv-studio/' },
   },
   {
-    situation: 'Repeated rows that represent real events',
-    advice: 'Switch Remove duplicate rows off before selecting Clean CSV. Identical transactions are preserved while spacing is still normalized.',
-    next: { label: 'Check row widths with CSV Validator', href: '/data-tools/csv-validator/' },
+    situation: 'Two identical rows are legitimate separate transactions',
+    advice: 'Uncheck Remove duplicate rows so spacing cleanup and blank-row removal still run without dropping repeated records.',
   },
   {
-    situation: 'Semicolon or tab input from another app',
-    advice: 'Paste it as is; the first line decides the delimiter and output stays comma-separated. Confirm quoted commas survived before importing.',
-    next: { label: 'Reformat delimiters with CSV Formatter', href: '/data-tools/csv-formatter/' },
+    situation: 'Need to verify column alignment or change delimiter',
+    advice: 'Cleaning preserves ragged row widths as-is and writes comma CSV. Check structural widths before loading the output into another system.',
+    next: { label: 'Check cleaned rows in CSV Validator', href: '/data-tools/csv-validator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="cleaner-guide guide-tip" aria-labelledby="cleaner-example">
-    <h2 id="cleaner-example" tabindex="-1">Example: padded header and a doubled Alice row</h2>
-    <p>Spacing is normalized before duplicates are compared: each cell edge is trimmed and inner runs of spaces collapse to one. Two rows that differed only by padding then match exactly, and only the first copy is kept.</p>
-    <div class="cleaner-example">
-      <p class="cleaner-example-label">Pasted input</p>
-      <pre><code> name , city
- Alice   Smith , New   York
-Alice Smith,New York
-alice smith,New York
-"Reyes, Amelia" , Lisbon</code></pre>
-      <p class="cleaner-example-label">Cleaned output</p>
-      <pre><code>name,city
-Alice Smith,New York
-alice smith,New York
-"Reyes, Amelia",Lisbon</code></pre>
+  <section class="cln-guide guide-tip" aria-labelledby="csv-cleaner-example">
+    <h2 id="csv-cleaner-example" tabindex="-1">How spacing cleanup affects duplicates</h2>
+    <p>The cleaner drops blank or delimiter-only rows, trims outer cell edges, and collapses repeated internal spaces to one space before checking for exact duplicates. Because cleanup runs first, two rows that only differed by extra spaces match and deduplicate.</p>
+    <div class="cln-example">
+      <p class="cln-example-label">Pasted input</p>
+      <pre><code> name , city , note
+ Alice   Smith , New   York ,
+Alice Smith,New York,
+alice smith,New York,
+,,
+"Reyes, Amelia" , Lisbon , Ready</code></pre>
+      <p class="cln-example-label">Cleaned output (Remove duplicate rows ON)</p>
+      <pre><code>name,city,note
+Alice Smith,New York,
+alice smith,New York,
+"Reyes, Amelia",Lisbon,Ready</code></pre>
     </div>
-    <p>The second Alice row disappears because it matches the first after cleanup, while the lowercase alice row survives: matching is case-sensitive. The quoted comma in “Reyes, Amelia” stays in one cell, and leading zeros or decimals would pass through untouched since cells are never parsed as numbers.</p>
-    <p>Blank lines and comma-only lines never reach the output, and a quoted line break inside a cell becomes a single space. The counts line reads Kept 4 clean row(s) (removed 1 duplicate(s)), and cleaned.csv downloads byte-identical to the shown text.</p>
+    <p>Here the status line reads <code>Kept 4 clean row(s) (removed 1 duplicate(s)).</code> Lowercase <code>alice smith</code> stays separate because matching is case-sensitive. The preview shows up to 100 table rows and 600 text lines (120,000 characters), while Copy output and Download <code>cleaned.csv</code> include every row.</p>
   </section>
-
   <ToolGuideOptions
-    id="cleaner-dedupe-choice"
-    title="Should duplicate removal stay on?"
-    intro="Remove duplicate rows is switched on by default. Change it only when repeats carry meaning."
-    options={dedupeChoices}
+    id="choose-cleaning-mode"
+    title="When to adjust CSV Cleaner options"
+    intro="Check how your downstream importer handles spacing, case sensitivity, and repeated rows."
+    options={cleaningChoices}
   />
 </ToolLandingGuide>
 
 <style>
-  .cleaner-example {
+  .cln-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .cleaner-example-label { font-weight: 600; }
-  .cleaner-example pre {
+  .cln-example-label { font-weight: 600; }
+  .cln-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -77,7 +76,7 @@ alice smith,New York
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .cleaner-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cleaner-example-label { grid-row: 1; }
+    .cln-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cln-example-label { grid-row: 1; }
   }
 </style>

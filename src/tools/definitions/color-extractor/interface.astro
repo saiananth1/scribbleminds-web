@@ -1,0 +1,189 @@
+<div class="cex" data-cex>
+  <slot />
+  <p class="cex-note">Method: the image is sampled at 64 × 64. Pixels with alpha below 128 are skipped, each channel snaps to the nearest multiple of 32 capped at 255, and only the top 8 colours are listed with shares normalised across the listed rows.</p>
+</div>
+<script>
+  ((): void => {
+    const scope: HTMLElement | null = document.querySelector<HTMLElement>('[data-cex]');
+    if (scope === null || scope.dataset.cexReady === 'true') return;
+    const form: HTMLFormElement | null = scope.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'color-extractor') return;
+    scope.dataset.cexReady = 'true';
+    const output: HTMLElement | null = form.querySelector<HTMLElement>('[data-wb-output]');
+    if (output === null) return;
+    const HEX_RE: RegExp = /^#[0-9A-F]{6}$/;
+    const SHARE_RE: RegExp = /^(\d+(?:\.\d+)?)%$/;
+    const markCopied = (btn: HTMLButtonElement, hex: string): void => {
+      btn.setAttribute('aria-label', 'Copied ' + hex);
+      btn.dataset.copied = 'true';
+      window.setTimeout((): void => {
+        btn.removeAttribute('data-copied');
+        btn.setAttribute('aria-label', 'Copy ' + hex);
+      }, 1600);
+    };
+    const copyValue = (value: string, btn: HTMLButtonElement, hex: string): void => {
+      const fallback = (): void => {
+        const area: HTMLTextAreaElement = document.createElement('textarea');
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.append(area);
+        area.select();
+        try {
+          document.execCommand('copy');
+          markCopied(btn, hex);
+        } catch {
+          btn.setAttribute('aria-label', 'Copy failed for ' + hex);
+        }
+        area.remove();
+      };
+      if (typeof navigator.clipboard !== 'undefined' && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(value).then((): void => {
+          markCopied(btn, hex);
+        }).catch(fallback);
+      } else {
+        fallback();
+      }
+    };
+    const enhanceRows = (): void => {
+      const table: HTMLTableElement | null = output.querySelector<HTMLTableElement>('table.wb-table');
+      const swatch: HTMLDivElement | null = output.querySelector<HTMLDivElement>('.wb-swatch');
+      if (table === null) {
+        if (swatch !== null) {
+          swatch.removeAttribute('role');
+          swatch.removeAttribute('aria-label');
+        }
+        return;
+      }
+      const rows: HTMLTableRowElement[] = Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).slice(1);
+      const summary: string[] = [];
+      for (const row of rows) {
+        const cells: HTMLTableCellElement[] = Array.from(row.querySelectorAll<HTMLTableCellElement>('td'));
+        if (cells.length < 2) continue;
+        const hexCell: HTMLTableCellElement = cells[0];
+        const shareCell: HTMLTableCellElement = cells[1];
+        const hex: string = (hexCell.textContent ?? '').trim().toUpperCase();
+        const shareText: string = (shareCell.textContent ?? '').trim();
+        if (!HEX_RE.test(hex)) continue;
+        summary.push(hex + ' ' + shareText);
+        let btn: HTMLButtonElement | null = hexCell.querySelector<HTMLButtonElement>('[data-cex-copy]');
+        if (btn === null) {
+          const made: HTMLButtonElement = document.createElement('button');
+          made.type = 'button';
+          made.setAttribute('data-cex-copy', '');
+          const dot: HTMLSpanElement = document.createElement('span');
+          dot.setAttribute('data-cex-dot', '');
+          dot.setAttribute('aria-hidden', 'true');
+          made.append(dot);
+          hexCell.prepend(made);
+          const target: HTMLButtonElement = made;
+          const value: string = hex;
+          target.addEventListener('click', (): void => {
+            copyValue(value, target, value);
+          });
+          btn = made;
+        }
+        const dotEl: HTMLSpanElement | null = btn.querySelector<HTMLSpanElement>('[data-cex-dot]');
+        if (dotEl !== null) dotEl.style.backgroundColor = hex;
+        btn.setAttribute('aria-label', 'Copy ' + hex);
+        const shareMatch: RegExpMatchArray | null = SHARE_RE.exec(shareText);
+        if (shareMatch !== null) {
+          row.style.setProperty('--cex-pct', shareMatch[1] + '%');
+        } else {
+          row.style.removeProperty('--cex-pct');
+        }
+      }
+      if (swatch !== null) {
+        if (summary.length > 0) {
+          swatch.setAttribute('role', 'img');
+          swatch.setAttribute('aria-label', 'Palette preview: ' + summary.join(', '));
+        } else {
+          swatch.removeAttribute('role');
+          swatch.removeAttribute('aria-label');
+        }
+      }
+    };
+    const observer: MutationObserver = new MutationObserver((): void => {
+      enhanceRows();
+    });
+    observer.observe(output, { childList: true, subtree: true });
+    const clearBtn: HTMLButtonElement | null = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) {
+      clearBtn.addEventListener('click', (): void => {
+        window.setTimeout(enhanceRows, 0);
+      });
+    }
+    enhanceRows();
+  })();
+</script>
+<style>
+  .cex {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .cex-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    max-inline-size: 72ch;
+    overflow-wrap: anywhere;
+  }
+  .cex :global([data-wb-output] .wb-swatch) {
+    border-radius: 10px;
+  }
+  .cex :global([data-wb-output] .wb-table td:first-child) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: nowrap;
+  }
+  .cex :global([data-wb-output] .wb-table td:nth-child(2)) {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 18%, transparent) var(--cex-pct, 0%), transparent var(--cex-pct, 0%));
+  }
+  .cex :global([data-cex-copy]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 22px;
+    block-size: 22px;
+    margin-inline-end: 8px;
+    padding: 0;
+    vertical-align: -4px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .cex :global([data-cex-copy]:hover) {
+    border-color: var(--line-strong);
+    background: var(--hover);
+  }
+  .cex :global([data-cex-copy]:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cex :global([data-cex-copy][data-copied]) {
+    border-color: var(--primary);
+  }
+  .cex :global([data-cex-dot]) {
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 999px;
+    border: 1px solid rgb(15 23 42 / 0.25);
+  }
+</style>

@@ -2,43 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose one supported image up to 16 MiB.",
-  "Select 2×, 3×, or 4× under Enlargement so the result fits 4,096 px per side and 12.5 megapixels.",
-  "Select Upscale image, verify the new dimensions, and download the PNG.",
-];
-const sizeChoices = [
+const { marketing, slug } = Astro.props;
+
+const upscaleChoices = [
   {
-    situation: 'Small avatar or icon for a larger slot',
-    advice: 'Use 2× first and check whether edges look clean at the target size. Doubling both sides already quadruples the pixel count, which is enough for most thumbnails.',
-    next: { label: 'Fit exact pixel dimensions', href: '/image-tools/resize-image/' },
+    situation: 'Need exact pixel width like 800 × 600 px',
+    advice: 'When a form requires custom pixel bounds rather than a 2×, 3×, or 4× factor, enter exact target dimensions directly.',
+    next: { label: 'Set custom dimensions with Resize image', href: '/image-tools/resize-image/' },
   },
   {
-    situation: 'Legacy photo for print or a hero banner',
-    advice: 'Try 3× or 4× only from the sharpest original available. Lanczos estimates new pixels from existing data, so soft or heavily compressed sources stay soft when enlarged.',
+    situation: 'Enlarged graphic edges look slightly soft',
+    advice: 'Run an unsharp pass after enlarging to emphasize text edges and fine line work.',
+    next: { label: 'Crisp up detail with Sharpen Image', href: '/image-tools/sharpen-image/' },
   },
   {
-    situation: 'Enlarged PNG too heavy to upload',
-    advice: 'Keep the dimensions and shrink the bytes afterward. Lossless PNGs grow fast at 4×, so run the download through the compressor before submitting the form.',
-    next: { label: 'Compress the enlarged PNG', href: '/image-tools/compress-image/' },
+    situation: 'Upscaled PNG file exceeds a portal size cap',
+    advice: 'Doubling dimensions creates 4× as many pixels in lossless PNG. Compress the exported PNG into JPG or WebP under a byte limit.',
+    next: { label: 'Compress the enlarged PNG under a byte limit', href: '/image-tools/compress-image/' },
   },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="scene-2x-4x">
-    <h2 id="scene-2x-4x" tabindex="-1">Example: 120 × 80 scene at 2× and 4×</h2>
-    <p>Enlarge the 120 × 80 scene at the default 2× to get a 240 × 160 PNG named <strong>scene-upscale.png</strong>; the red block interior still reads the same color at its new center. Switching <strong>Enlargement</strong> to 4 gives 480 × 320 under the same filename.</p>
-    <p>Every factor reuses the stem-plus-upscale name, so downloads overwrite. A 1100 × 100 source is refused at 4× because 4400 px breaks the 4,096 px side cap — crop first or pick a smaller factor.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="upscale-lanczos-example">
+    <h2 id="upscale-lanczos-example" tabindex="-1">Example: scaling a 120 × 80 graphic at 2× vs. 4×</h2>
+    <p>Enlarging a 120 × 80 px transparent graphic at the default <strong>2×</strong> outputs a <strong>240 × 160 px</strong> PNG (4× the pixel count), while <strong>4×</strong> outputs <strong>480 × 320 px</strong> (16× the pixels) with transparent regions intact. Choosing <strong>4×</strong> on a 1,100 × 100 px image stops with an error because 4,400 px exceeds the 4,096 px side ceiling.</p>
+    <p>Lanczos interpolation computes new pixels from existing neighbors and cannot restore missing detail from blurry originals. Animated GIF or WebP inputs export only their first frame.</p>
   </section>
+
   <ToolGuideOptions
-    id="upscale-or-resize"
-    title="Upscale, resize, or compress afterward?"
-    intro="Enlargement multiplies dimensions; neighboring tools handle exact sizes and file weight."
-    options={sizeChoices}
+    id="upscale-next-choices"
+    title="Need custom pixels, crisper edges, or smaller file size?"
+    intro="Pick the follow-up tool when you need arbitrary pixel dimensions, edge sharpening, or byte compression."
+    options={upscaleChoices}
   />
 </ToolLandingGuide>

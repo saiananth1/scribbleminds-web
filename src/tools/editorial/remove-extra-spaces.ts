@@ -4,45 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Remove Extra Spaces — Collapse Double Spaces',
-      description: 'Collapse double spaces and tabs into single spaces, strip trailing spaces, and reduce triple line breaks to one blank line.',
+      title: 'Remove Extra Spaces — Collapse Blank Runs',
+      description: 'Collapse repeated spaces and tabs into single spaces, strip trailing spaces before line breaks, and limit blank-line gaps.',
     },
     marketing: {
-      subtitle: 'Paste messy copy with doubled spacing and collapse every run of spaces or tabs into a single gap.',
-      howToHeading: 'Collapse doubled spacing',
+      subtitle: 'Normalize irregular spacing from PDFs, emails, and copied tables while keeping intended single paragraph breaks intact.',
+      howToHeading: 'Collapse extra spaces and blank gaps',
       howToSteps: [
-        'Paste text with uneven gaps into the input box.',
-        'Select Remove Extra Spaces to collapse each run of spaces or tabs.',
-        'Copy the cleaned text and check that single spaces inside names and codes survived.',
+        'Paste unevenly spaced text into Input text.',
+        'Select Remove Extra Spaces to normalize spaces, tabs, and triple line breaks.',
+        'Review the cleaned preview and select Copy output.',
       ],
       features: [
         {
-          icon: 'scissors',
-          title: 'Space and tab runs become one',
-          body: 'Every run of two or more spaces or tabs collapses into a single space, so double-tapped gaps and pasted table gaps even out.',
+          icon: 'compress',
+          title: 'Spaces and tabs collapsed together',
+          body: 'Turns runs of two or more spaces or tabs into one space while leaving single tabs and single spaces untouched.',
         },
         {
-          icon: 'file-text',
-          title: 'Trailing spaces and stacked blanks trimmed',
-          body: 'Spaces before a line break disappear, and three or more consecutive line breaks shrink to a single blank line.',
+          icon: 'scissors',
+          title: 'Trailing line spaces stripped cleanly',
+          body: 'Deletes stray spaces right before each line break so copied paragraphs and code lines stop carrying invisible padding.',
+        },
+        {
+          icon: 'layers',
+          title: 'Double line breaks preserved',
+          body: 'Reduces three or more consecutive newlines down to a single blank line so paragraph structure survives cleanup.',
         },
       ],
       faqsHeading: 'Remove Extra Spaces questions',
       faqs: [
         {
-          question: 'Does it delete single spaces between words?',
-          answer: 'No. Only runs of two or more spaces or tabs collapse, so normally spaced sentences pass through unchanged.',
+          question: 'Why does one leading space remain at the start of an indented line?',
+          answer: 'Runs of two or more spaces or tabs collapse into a single space anywhere on a line, and only trailing spaces before line breaks are deleted completely. If you want leading indentation removed too, pass the result through Trim Whitespace.',
         },
         {
-          question: 'Does it remove blank lines?',
-          answer: 'Not entirely. Three or more consecutive line breaks shrink to two, leaving one blank line, while lone blank lines stay put. Runs of leading spaces also collapse to one, so indented code loses its alignment.',
+          question: 'Why did some gaps between words stay wide after cleanup?',
+          answer: 'Only regular ASCII spaces and tabs are matched. Non-breaking spaces copied from web pages or word processors are not collapsed, and single tabs on their own stay intact unless paired with another space or tab.',
         },
         {
-          question: 'What happens to tabs?',
-          answer: 'Two or more tabs, or tabs mixed with spaces, collapse into a single space. A lone tab between two words is left alone.',
+          question: 'How does Remove Extra Spaces treat empty lines between paragraphs?',
+          answer: 'A single blank line between paragraphs stays untouched. Three or more consecutive line breaks collapse down to two line breaks, leaving one clean empty line.',
         },
       ],
-      relatedSlugs: ['trim-whitespace', 'text-cleaner', 'strip-html-tags'],
+      relatedSlugs: ['trim-whitespace', 'text-cleaner', 'find-replace'],
     },
   },
 };

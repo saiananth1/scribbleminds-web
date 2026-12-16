@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const svgChoices = [
   {
-    situation: 'Icon or logo for screens and slides',
-    advice: 'Convert with blank fields to honor the declared or viewBox size with transparency intact. The vector re-renders, so edges stay crisp at any declared size.',
+    situation: 'Notice reports omitted fonts or linked images',
+    advice: 'Only artwork, inline styles, and data URIs stored inside the .svg file render. Convert text to outlines and embed images before uploading.',
   },
   {
-    situation: 'Raster far larger than the drawing',
-    advice: 'Type Width (px) to fit proportionally rather than trusting an oversized declaration past 4,096 px, which is refused. Confirm small text stays legible after scaling.',
-    next: { label: 'Shrink pixel dimensions', href: '/image-tools/resize-image/' },
+    situation: 'Need a solid white background in JPG',
+    advice: 'PNG keeps backgrounds transparent. Switch to JPG conversion to blend empty areas and soft edges onto solid white.',
+    next: { label: 'Export on white with SVG to JPG', href: '/image-tools/svg-to-jpg/' },
   },
   {
-    situation: 'Upload requires JPG instead',
-    advice: 'Convert to JPG at the same declared size; transparency flattens onto white while the pixels match.',
-    next: { label: 'Convert SVG to JPG', href: '/image-tools/svg-to-jpg/' },
+    situation: 'Need a multi-size Windows icon (.ico)',
+    advice: 'Export your SVG to PNG at 256 × 256 or larger first, then package standard icon sizes together.',
+    next: { label: 'Build a Windows icon with Image to ICO', href: '/image-tools/image-to-ico/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="svg-viewbox-64-32">
-    <h2 id="svg-viewbox-64-32" tabindex="-1">Example: viewBox drawing at 64 × 32</h2>
-    <p>A viewBox-only SVG spanning 0 0 64 32 rasterizes to a 64 × 32 PNG with blank size fields. Red and blue bands land exactly, the half-opacity green stays within one step per channel, and empty regions remain transparent.</p>
-    <p>An explicit width of 32 with height 16 overrides the viewBox and exports 32 × 16, while percentage sizes fall back to the viewBox. A linked remote image is skipped with an on-screen notice, and only embedded artwork converts.</p>
+  <section class="guide-tip" aria-labelledby="svg-to-png-sizing-rules">
+    <h2 id="svg-to-png-sizing-rules" tabindex="-1">How SVG attributes, percentages, and viewBox set PNG size</h2>
+    <p>An SVG with viewBox="0 0 64 32" and no width or height renders at 64 × 32 PNG, keeping both opaque shapes and half-transparent fills (alpha 128). If the root tag sets width="32" height="16", those explicit pixel attributes win (32 × 16); if it sets width="100%" height="100%", percentage values fall back to the 64 × 32 viewBox.</p>
+    <p>Setting only width="48" keeps height="32" from the viewBox and centers the artwork with transparent letterbox rows at 48 × 32. Embedded scripts, SMIL animations, &lt;!DOCTYPE&gt; headers, and external fonts or images are excluded.</p>
   </section>
 
   <ToolGuideOptions
-    id="which-svg-size"
-    title="Which size should the PNG be?"
-    intro="Declared SVG sizes usually answer this; typed fields handle the exceptions."
-    options={settingChoices}
+    id="svg-to-png-decisions"
+    title="Prepare your SVG or choose another output"
+    intro="Fix sizing or external-asset issues before rasterizing, or switch formats for icons and photos."
+    options={svgChoices}
   />
 </ToolLandingGuide>

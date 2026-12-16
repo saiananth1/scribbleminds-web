@@ -1,0 +1,415 @@
+<div class="becalc-frame">
+  <slot />
+</div>
+
+<style>
+  .becalc-frame {
+    display: contents;
+  }
+
+  .becalc-frame :global(.becalc-preview) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    padding: 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .becalc-frame :global(.becalc-eyebrow) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .becalc-frame :global(.becalc-readout) {
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    font-weight: 650;
+    line-height: 1.4;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .becalc-frame :global(.becalc-block) {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+
+  .becalc-frame :global(.becalc-bar-title) {
+    margin: 2px 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .becalc-frame :global(.becalc-track) {
+    display: flex;
+    block-size: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+    min-inline-size: 0;
+  }
+
+  .becalc-frame :global(.becalc-seg) {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .becalc-frame :global(.becalc-seg.is-variable) {
+    background: color-mix(in srgb, var(--primary) 28%, var(--canvas));
+  }
+
+  .becalc-frame :global(.becalc-seg.is-contrib) {
+    background: var(--primary);
+  }
+
+  .becalc-frame :global(.becalc-seg.is-fixed) {
+    background: color-mix(in srgb, var(--primary) 38%, var(--canvas));
+  }
+
+  .becalc-frame :global(.becalc-seg.is-revvar) {
+    background: color-mix(in srgb, var(--primary) 68%, var(--canvas));
+  }
+
+  .becalc-frame :global(.becalc-seg.is-slack) {
+    background: var(--primary-pressed);
+  }
+
+  .becalc-frame :global(.becalc-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+
+  .becalc-frame :global(.becalc-legend li) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .becalc-frame :global(.becalc-swatch) {
+    inline-size: 10px;
+    block-size: 10px;
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+  }
+
+  .becalc-frame :global(.becalc-swatch.is-variable) {
+    background: color-mix(in srgb, var(--primary) 28%, var(--canvas));
+  }
+
+  .becalc-frame :global(.becalc-swatch.is-contrib) {
+    background: var(--primary);
+  }
+
+  .becalc-frame :global(.becalc-swatch.is-fixed) {
+    background: color-mix(in srgb, var(--primary) 38%, var(--canvas));
+  }
+
+  .becalc-frame :global(.becalc-swatch.is-revvar) {
+    background: color-mix(in srgb, var(--primary) 68%, var(--canvas));
+  }
+
+  .becalc-frame :global(.becalc-swatch.is-slack) {
+    background: var(--primary-pressed);
+  }
+
+  .becalc-frame :global(.becalc-hint) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--error);
+    background: var(--error-surface);
+    border: 1px solid var(--error);
+    border-inline-start: 3px solid var(--error);
+    overflow-wrap: anywhere;
+  }
+
+  .becalc-frame :global(.becalc-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+
+  @media (max-width: 479px) {
+    .becalc-frame :global(.becalc-preview) {
+      padding: 10px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const fmt2 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    const fmtInt = (n: number): string => {
+      return n.toLocaleString("en-US");
+    };
+
+    const pct1 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    };
+
+    const clampPct = (n: number): number => {
+      if (!Number.isFinite(n)) return 0;
+      if (n < 0) return 0;
+      if (n > 100) return 100;
+      return n;
+    };
+
+    const readNum = (el: HTMLInputElement | null, fallback: number): number => {
+      if (!el) return fallback;
+      const text: string = el.value;
+      if (text.trim() === "") return 0;
+      const v: number = Number(text);
+      return Number.isFinite(v) ? v : fallback;
+    };
+
+    const setWidth = (el: HTMLElement, pct: number): void => {
+      el.style.width = clampPct(pct).toFixed(2) + "%";
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.becalcEnhanced === "true") return;
+      const fixedEl = form.querySelector<HTMLInputElement>('input[name="fixedCosts"]');
+      const priceEl = form.querySelector<HTMLInputElement>('input[name="price"]');
+      const varEl = form.querySelector<HTMLInputElement>('input[name="variableCost"]');
+      const fields = form.querySelector(".wb-fields");
+      if (!fixedEl || !priceEl || !varEl || !fields) return;
+      form.dataset.becalcEnhanced = "true";
+
+      const preview = document.createElement("div");
+      preview.className = "becalc-preview";
+
+      const eyebrow = document.createElement("p");
+      eyebrow.className = "becalc-eyebrow";
+      eyebrow.textContent = "Break-even preview";
+      preview.append(eyebrow);
+
+      const readout = document.createElement("p");
+      readout.className = "becalc-readout";
+      readout.setAttribute("aria-live", "polite");
+      preview.append(readout);
+
+      const priceBlock = document.createElement("div");
+      priceBlock.className = "becalc-block";
+      const priceTitle = document.createElement("p");
+      priceTitle.className = "becalc-bar-title";
+      priceTitle.textContent = "Each sale keeps";
+      priceBlock.append(priceTitle);
+      const priceTrack = document.createElement("div");
+      priceTrack.className = "becalc-track";
+      priceTrack.setAttribute("aria-hidden", "true");
+      const priceVar = document.createElement("div");
+      priceVar.className = "becalc-seg is-variable";
+      const priceContrib = document.createElement("div");
+      priceContrib.className = "becalc-seg is-contrib";
+      priceTrack.append(priceVar, priceContrib);
+      priceBlock.append(priceTrack);
+      const priceLegend = document.createElement("ul");
+      priceLegend.className = "becalc-legend";
+      const priceVarItem = document.createElement("li");
+      const priceVarSwatch = document.createElement("span");
+      priceVarSwatch.className = "becalc-swatch is-variable";
+      priceVarSwatch.setAttribute("aria-hidden", "true");
+      const priceVarText = document.createElement("span");
+      priceVarItem.append(priceVarSwatch, priceVarText);
+      const priceContribItem = document.createElement("li");
+      const priceContribSwatch = document.createElement("span");
+      priceContribSwatch.className = "becalc-swatch is-contrib";
+      priceContribSwatch.setAttribute("aria-hidden", "true");
+      const priceContribText = document.createElement("span");
+      priceContribItem.append(priceContribSwatch, priceContribText);
+      priceLegend.append(priceVarItem, priceContribItem);
+      priceBlock.append(priceLegend);
+      preview.append(priceBlock);
+
+      const revBlock = document.createElement("div");
+      revBlock.className = "becalc-block";
+      const revTitle = document.createElement("p");
+      revTitle.className = "becalc-bar-title";
+      revTitle.textContent = "Revenue at break-even covers";
+      revBlock.append(revTitle);
+      const revTrack = document.createElement("div");
+      revTrack.className = "becalc-track";
+      revTrack.setAttribute("aria-hidden", "true");
+      const revFixed = document.createElement("div");
+      revFixed.className = "becalc-seg is-fixed";
+      const revVar = document.createElement("div");
+      revVar.className = "becalc-seg is-revvar";
+      const revSlack = document.createElement("div");
+      revSlack.className = "becalc-seg is-slack";
+      revTrack.append(revFixed, revVar, revSlack);
+      revBlock.append(revTrack);
+      const revLegend = document.createElement("ul");
+      revLegend.className = "becalc-legend";
+      const revFixedItem = document.createElement("li");
+      const revFixedSwatch = document.createElement("span");
+      revFixedSwatch.className = "becalc-swatch is-fixed";
+      revFixedSwatch.setAttribute("aria-hidden", "true");
+      const revFixedText = document.createElement("span");
+      revFixedItem.append(revFixedSwatch, revFixedText);
+      const revVarItem = document.createElement("li");
+      const revVarSwatch = document.createElement("span");
+      revVarSwatch.className = "becalc-swatch is-revvar";
+      revVarSwatch.setAttribute("aria-hidden", "true");
+      const revVarText = document.createElement("span");
+      revVarItem.append(revVarSwatch, revVarText);
+      const revSlackItem = document.createElement("li");
+      const revSlackSwatch = document.createElement("span");
+      revSlackSwatch.className = "becalc-swatch is-slack";
+      revSlackSwatch.setAttribute("aria-hidden", "true");
+      const revSlackText = document.createElement("span");
+      revSlackItem.append(revSlackSwatch, revSlackText);
+      revLegend.append(revFixedItem, revVarItem, revSlackItem);
+      revBlock.append(revLegend);
+      preview.append(revBlock);
+
+      const hint = document.createElement("p");
+      hint.className = "becalc-hint";
+      hint.hidden = true;
+      preview.append(hint);
+
+      const note = document.createElement("p");
+      note.className = "becalc-note";
+      preview.append(note);
+
+      fields.after(preview);
+
+      const update = (): void => {
+        const fixed: number = Math.max(0, readNum(fixedEl, 10000));
+        const variable: number = Math.max(0, readNum(varEl, 20));
+        const price: number = readNum(priceEl, 50);
+        const contrib: number = price - variable;
+        const landing: boolean = form.dataset.wbStage !== "workspace";
+
+        if (!(contrib > 0)) {
+          readout.textContent = "No break-even yet — price must clear variable cost.";
+          if (price > 0) {
+            setWidth(priceVar, (variable / price) * 100);
+            setWidth(priceContrib, 0);
+          } else {
+            setWidth(priceVar, 100);
+            setWidth(priceContrib, 0);
+          }
+          priceVarText.textContent = "Variable " + fmt2(variable) + " per unit";
+          priceContribText.textContent = "Keeps " + fmt2(contrib) + " per unit";
+          revBlock.hidden = true;
+          hint.hidden = false;
+          hint.textContent =
+            "Price " + fmt2(price) + " does not clear variable " + fmt2(variable) +
+            ". Raise price above " + fmt2(variable) + " or cut per-unit cost, then retry.";
+          if (landing) {
+            note.textContent =
+              "Preview uses price " + fmt2(price) + " and variable " + fmt2(variable) +
+              ". Choose Calculate Break-Even to adjust all three fields.";
+          } else {
+            note.textContent = "Contribution is price minus variable cost only. Fix the margin before trusting any unit count.";
+          }
+          return;
+        }
+
+        const units: number = Math.ceil(fixed / contrib);
+        const revenue: number = units * price;
+        const varTotal: number = variable * units;
+        const slack: number = revenue - fixed - varTotal;
+
+        if (units === 0) {
+          readout.textContent = "0 units — no fixed costs to cover. Each sale keeps " + fmt2(contrib) + ".";
+        } else {
+          readout.textContent =
+            fmtInt(units) + " units × " + fmt2(price) + " = " + fmt2(revenue) +
+            " revenue · keeps " + fmt2(contrib) + " per unit.";
+        }
+
+        setWidth(priceVar, (variable / price) * 100);
+        setWidth(priceContrib, (contrib / price) * 100);
+        priceVarText.textContent = "Variable " + fmt2(variable) + " (" + pct1((variable / price) * 100) + "%)";
+        priceContribText.textContent = "Keeps " + fmt2(contrib) + " (" + pct1((contrib / price) * 100) + "%)";
+
+        if (units === 0) {
+          revBlock.hidden = true;
+        } else {
+          revBlock.hidden = false;
+          setWidth(revFixed, (fixed / revenue) * 100);
+          setWidth(revVar, (varTotal / revenue) * 100);
+          setWidth(revSlack, (Math.max(0, slack) / revenue) * 100);
+          revFixedText.textContent = "Fixed " + fmt2(fixed) + " (" + pct1((fixed / revenue) * 100) + "%)";
+          revVarText.textContent = "Variable " + fmt2(varTotal) + " (" + pct1((varTotal / revenue) * 100) + "%)";
+          if (slack > 0.005) {
+            revSlackText.textContent = "Rounding +" + fmt2(slack) + " extra";
+          } else {
+            revSlackText.textContent = "Exact split — no rounding extra";
+          }
+        }
+
+        hint.hidden = true;
+        hint.textContent = "";
+        if (landing) {
+          note.textContent =
+            "Preview uses price " + fmt2(price) + " and variable " + fmt2(variable) +
+            ". Choose Calculate Break-Even to adjust all three. Units round up — a partial unit still needs a whole sale.";
+        } else if (units !== 0 && slack > 0.005) {
+          note.textContent =
+            "Units round up, so " + fmtInt(units) + " units over-cover fixed costs by " + fmt2(slack) +
+            ". Each sale past this point keeps " + fmt2(contrib) + ". Plain numbers, no currency symbol.";
+        } else {
+          note.textContent = "Units round up — a partial unit still needs a whole sale. Plain numbers, no currency symbol.";
+        }
+      };
+
+      fixedEl.addEventListener("input", update);
+      priceEl.addEventListener("input", update);
+      varEl.addEventListener("input", update);
+      form.addEventListener("submit", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "break-even-calculator") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

@@ -1,0 +1,265 @@
+---
+---
+<div class="csh">
+  <slot />
+</div>
+<script>
+  (() => {
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.cshReady === "true") return;
+      const columnsEl = form.querySelector<HTMLInputElement>('input[name="columns"]');
+      const cellEl = form.querySelector<HTMLInputElement>('input[name="cellWidth"]');
+      const fileEl = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+      if (!columnsEl || !cellEl || !fileEl) return;
+      const columnsInput: HTMLInputElement = columnsEl;
+      const cellInput: HTMLInputElement = cellEl;
+      const fileInput: HTMLInputElement = fileEl;
+      const columnsField = columnsInput.closest<HTMLElement>(".wb-field");
+      const cellField = cellInput.closest<HTMLElement>(".wb-field");
+      const fileField = fileInput.closest<HTMLElement>(".wb-field");
+      if (!columnsField || !cellField || !fileField) return;
+      if (cellField.querySelector("[data-csh-plan]")) return;
+      form.dataset.cshReady = "true";
+
+      const filesNote = document.createElement("p");
+      filesNote.className = "csh-note";
+      filesNote.setAttribute("data-csh-files", "true");
+      filesNote.setAttribute("aria-live", "polite");
+      fileField.append(filesNote);
+
+      const planNote = document.createElement("p");
+      planNote.className = "csh-note";
+      planNote.setAttribute("data-csh-plan", "true");
+      planNote.setAttribute("aria-live", "polite");
+
+      const grid = document.createElement("div");
+      grid.className = "csh-grid";
+      grid.setAttribute("data-csh-grid", "true");
+      grid.setAttribute("aria-hidden", "true");
+      cellField.append(planNote, grid);
+
+      let staged: File[] = [];
+      try {
+        staged = fileInput.files ? [...fileInput.files] : [];
+      } catch {
+        staged = [];
+      }
+
+      const clampCols = (n: number): number => Math.max(1, Math.min(6, Math.round(n)));
+      const clampCell = (n: number): number => Math.max(120, Math.min(600, Math.round(n)));
+
+      const fallbackCols = (used: number): number => {
+        if (used > 0) return Math.ceil(Math.sqrt(used));
+        return 3;
+      };
+
+      const parsedCols = (): { raw: string; num: number; valid: boolean } => {
+        const raw: string = columnsInput.value;
+        const text: string = raw.trim();
+        if (text === "") return { raw, num: 0, valid: true };
+        const n: number = Number(text);
+        if (!Number.isFinite(n)) return { raw, num: fallbackCols(staged.length > 20 ? 20 : staged.length), valid: false };
+        return { raw, num: n, valid: true };
+      };
+
+      const parsedCell = (): { raw: string; num: number; valid: boolean } => {
+        const raw: string = cellInput.value;
+        const text: string = raw.trim();
+        if (text === "") return { raw, num: 0, valid: true };
+        const n: number = Number(text);
+        if (!Number.isFinite(n)) return { raw, num: 320, valid: false };
+        return { raw, num: n, valid: true };
+      };
+
+      const formatMp = (w: number, h: number): string => {
+        const mp: number = (w * h) / 1000000;
+        return (Math.round(mp * 100) / 100).toString();
+      };
+
+      const update = (): void => {
+        const used: number = staged.length > 20 ? 20 : staged.length;
+        const pc = parsedCols();
+        const pw = parsedCell();
+        const effCols: number = clampCols(pc.num);
+        const effCell: number = clampCell(pw.num);
+        const rows: number = used > 0 ? Math.ceil(used / effCols) : 1;
+        const sheetW: number = effCols * effCell + 20;
+        const sheetH: number = rows * (effCell + 28) + 20;
+
+        if (!staged.length) {
+          filesNote.textContent = "Stage 2 to 20 images to plan the sheet. Two or more files run; one file is refused.";
+        } else if (staged.length === 1) {
+          filesNote.textContent = "1 image staged (" + (staged[0].name || "image") + ") — add one more to run. Minimum is 2.";
+        } else if (staged.length <= 20) {
+          filesNote.textContent = staged.length + " images staged. Filenames print under each cell (first 40 characters).";
+        } else {
+          filesNote.textContent = staged.length + " files staged — only the first 20 are used (" + (staged.length - 20) + " ignored).";
+        }
+
+        const parts: string[] = [];
+        if (used > 0) {
+          parts.push(used + (used === 1 ? " image" : " images") + " · " + effCols + (effCols === 1 ? " column" : " columns") + " → " + rows + (rows === 1 ? " row" : " rows"));
+        } else {
+          parts.push(effCols + (effCols === 1 ? " column" : " columns") + " → " + rows + " row preview");
+        }
+        parts.push("sheet " + sheetW + " × " + sheetH + " px (" + formatMp(sheetW, sheetH) + " MP)");
+        const emptySlots: number = used > 0 ? rows * effCols - used : 0;
+        if (emptySlots > 0) {
+          parts.push("last row leaves " + emptySlots + " white slot" + (emptySlots === 1 ? "" : "s") + " with no label");
+        }
+        if (pc.raw.trim() !== "" && pc.valid && Math.round(pc.num) !== effCols) {
+          parts.push("Columns " + pc.raw.trim() + " → " + effCols);
+        }
+        if (!pc.valid && pc.raw.trim() !== "") {
+          parts.push("Columns entry ignored, using " + effCols);
+        }
+        if (pw.raw.trim() !== "" && pw.valid && Math.round(pw.num) !== effCell) {
+          parts.push("Cell " + pw.raw.trim() + " px → " + effCell + " px");
+        }
+        if (!pw.valid && pw.raw.trim() !== "") {
+          parts.push("Cell entry ignored, using " + effCell + " px");
+        }
+        planNote.textContent = parts.join(". ") + ".";
+
+        grid.replaceChildren();
+        grid.style.gridTemplateColumns = "repeat(" + effCols + ", minmax(0, 1fr))";
+        const total: number = rows * effCols;
+        for (let i = 0; i < total; i += 1) {
+          const cell = document.createElement("div");
+          cell.className = "csh-cell";
+          if (used === 0 || i >= used) {
+            cell.setAttribute("data-empty", "true");
+            cell.textContent = used === 0 ? "" : "—";
+          } else {
+            cell.textContent = String(i + 1);
+          }
+          grid.append(cell);
+        }
+      };
+
+      columnsInput.addEventListener("input", update);
+      columnsInput.addEventListener("change", update);
+      cellInput.addEventListener("input", update);
+      cellInput.addEventListener("change", update);
+
+      form.addEventListener("tool-files", (event: Event): void => {
+        if (!(event instanceof CustomEvent)) return;
+        const detail: unknown = event.detail;
+        if (!Array.isArray(detail)) {
+          staged = [];
+          update();
+          return;
+        }
+        staged = detail.filter((item: unknown): item is File => item instanceof File);
+        update();
+      });
+
+      fileInput.addEventListener("change", (): void => {
+        window.setTimeout((): void => {
+          try {
+            const current: File[] = fileInput.files ? [...fileInput.files] : [];
+            if (current.length || !staged.length) {
+              staged = current;
+              update();
+            }
+          } catch {
+            return;
+          }
+        }, 0);
+      });
+
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", (): void => {
+          window.setTimeout((): void => {
+            staged = [];
+            update();
+          }, 0);
+        });
+      }
+      form.addEventListener("reset", (): void => {
+        window.setTimeout((): void => {
+          staged = [];
+          update();
+        }, 0);
+      });
+
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form: HTMLFormElement): void => {
+        let slug = "";
+        try {
+          const parsed: unknown = JSON.parse(form.getAttribute("data-workbench-tool") || "{}");
+          if (typeof parsed === "object" && parsed !== null && "slug" in parsed) {
+            const value: unknown = (parsed as Record<string, unknown>)["slug"];
+            if (typeof value === "string") slug = value;
+          }
+        } catch {
+          slug = "";
+        }
+        if (slug !== "" && slug !== "contact-sheet") return;
+        if (slug === "") {
+          const probe = form.querySelector<HTMLInputElement>('input[name="cellWidth"]');
+          if (!probe) return;
+        }
+        init(form);
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+<style>
+  .csh {
+    display: contents;
+  }
+  .csh :global(.csh-note) {
+    margin: 8px 0 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    border-inline-start: 3px solid var(--primary);
+    background: var(--canvas-soft);
+    padding: 6px 10px;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .csh :global(.csh-grid) {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0 0;
+    min-inline-size: 0;
+    max-inline-size: 16rem;
+  }
+  .csh :global(.csh-cell) {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / 1.18;
+    border: 1px solid var(--primary);
+    background: var(--primary-tint);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+  .csh :global(.csh-cell[data-empty="true"]) {
+    border-style: dashed;
+    border-color: var(--line-strong);
+    background: var(--canvas);
+    color: var(--muted);
+  }
+  @media (max-width: 479px) {
+    .csh :global(.csh-grid) {
+      max-inline-size: 100%;
+    }
+  }
+</style>

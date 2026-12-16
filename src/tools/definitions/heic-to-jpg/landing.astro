@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const heicChoices = [
   {
-    situation: 'Portal lists JPG or JPEG only',
-    advice: 'Convert at full size with blank fields for quality 92. Upload the downloaded .jpg file, not the original .heic, and confirm it opens upright.',
+    situation: 'Portal rejects the JPG at 1.5 MB',
+    advice: 'Type 75 in JPG quality or reduce Width (px) before converting, or target an exact byte ceiling afterward.',
+    next: { label: 'Hit an exact KB cap with Compress Image', href: '/image-tools/compress-image/' },
   },
   {
-    situation: 'Portal also enforces a byte or pixel cap',
-    advice: 'Type JPG quality 75 or fit Width (px) to the listed maximum, then compare the download with the printed limit. Pixel dimensions stay full when fields stay blank.',
-    next: { label: 'Shrink the JPG copy', href: '/image-tools/compress-image/' },
+    situation: 'Need lossless pixels for editing',
+    advice: 'JPG uses lossy compression. Export a lossless PNG when you plan to add text overlays or crop repeatedly.',
+    next: { label: 'Export lossless pixels with HEIC to PNG', href: '/image-tools/heic-to-png/' },
   },
   {
-    situation: 'Planning edits or need perfect pixels',
-    advice: 'Convert to PNG instead for a lossless base that later saves never degrade. The PNG is larger but preserves the decoded photo exactly.',
-    next: { label: 'Convert HEIC to PNG', href: '/image-tools/heic-to-png/' },
+    situation: '48 MP photo triggers a dimension error',
+    advice: 'Inputs over 4,096 px on a side or 12.5 megapixels are refused before decoding. Export a smaller copy from your phone gallery first.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="heic-phone-photo-full-size">
-    <h2 id="heic-phone-photo-full-size" tabindex="-1">Example: 12-megapixel iPhone photo at full size</h2>
-    <p>A 4032 × 3024 iPhone photo holds about 12.2 megapixels, inside the 12.5-megapixel cap, so it converts at full dimensions with blank size fields. Recorded orientation is baked into the pixels and GPS metadata is stripped.</p>
-    <p>Leave JPG quality blank for 92, then compare the download with the form limit: efficient HEIC compression means the JPG can outweigh the original. A 48 MP photo exceeds the caps and is refused before encoding, so export a smaller copy from Photos first.</p>
+  <section class="guide-tip" aria-labelledby="heic-to-jpg-size-tradeoff">
+    <h2 id="heic-to-jpg-size-tradeoff" tabindex="-1">How quality and width change a 12 MP HEIC export</h2>
+    <p>A 4032 × 3024 iPhone HEIC photo (1.03 MB) exported at full size and default quality 92 produces a 1.55 MB JPG — larger than the original because HEIC compresses tighter than JPEG. Setting JPG quality to 75 keeps 4032 × 3024 pixels and cuts the file to 552 KB; setting Width (px) to 2016 scales it to 2016 × 1512 at 414 KB.</p>
+    <p>Only the primary still photo converts: Live Photo motion, Portrait depth maps, and HDR gain maps are omitted, and burst or sequence files are rejected.</p>
   </section>
 
   <ToolGuideOptions
-    id="which-heic-export"
-    title="Which export fits your form?"
-    intro="JPG satisfies most upload portals; PNG suits later editing. Both drop the iPhone-only extras."
-    options={settingChoices}
+    id="heic-to-jpg-decisions"
+    title="Fit portal limits or keep a lossless copy"
+    intro="Adjust conversion settings when a portal blocks HEIC or sets strict pixel and KB limits."
+    options={heicChoices}
   />
 </ToolLandingGuide>

@@ -1,21 +1,46 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose an image and check its orientation in the preview.",
-  "Select Left to right or Top to bottom under Flip direction.",
-  "Select Flip image and download the PNG.",
+const { marketing, slug } = Astro.props;
+
+const flipChoices = [
+  {
+    situation: 'Photo is sideways or upside down, not mirrored',
+    advice: 'Flipping mirrors text backwards. Use Rotate image at 90° or 180° so signs and faces turn upright while lettering stays readable.',
+    next: { label: 'Turn 90° or 180° with Rotate image', href: '/image-tools/rotate-image/' },
+  },
+  {
+    situation: 'Mirroring and framing up to 20 images together',
+    advice: 'Combine horizontal or vertical flips with clockwise turns, aspect-ratio cropping, and solid borders in Image Transform.',
+    next: { label: 'Batch flip and rotate in Image Transform', href: '/image-tools/image-transform/' },
+  },
+  {
+    situation: 'Trimming margins after mirroring',
+    advice: 'Remove extra edge space around a reflected graphic or portrait before exporting or sharing.',
+    next: { label: 'Trim unwanted borders with Crop image', href: '/image-tools/crop-image/' },
+  },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Pick the mirror direction</h2>
-    <p>A horizontal flip exchanges left and right. A vertical flip exchanges top and bottom. Either direction mirrors text in the image.</p>
-    <p>If the photo is sideways, rotate it instead so the lettering remains readable.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="flip-mirror-example">
+    <h2 id="flip-mirror-example" tabindex="-1">Example: how Left to right vs. Top to bottom move four corners</h2>
+    <p>Take a 240 × 120 px graphic with red top-left, blue top-right, amber bottom-left, and green bottom-right corners. Choosing <strong>Left to right</strong> exchanges the horizontal pairs so blue moves to top-left and green moves to bottom-left, keeping 240 × 120 px with zero edge blur.</p>
+    <p>Choosing <strong>Top to bottom</strong> moves amber and green to the top row instead. Both directions mirror embedded text backwards and export frame 1 only from animated GIF or WebP inputs.</p>
   </section>
+
+  <ToolGuideOptions
+    id="flip-orientation-choices"
+    title="Flip, rotate, or batch process?"
+    intro="Choose between single-axis mirroring, true rotation, and multi-image batches."
+    options={flipChoices}
+  />
 </ToolLandingGuide>

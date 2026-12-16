@@ -4,54 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'CSV Merge Columns — Join Fields With Separator',
-      description: 'Combine CSV columns into one with a custom separator and name. Empty cells still join, header order decides placement, and output stays comma-separated.',
+      title: 'CSV Merge Columns — Join Fields with Separator',
+      description: 'Combine two or more CSV columns into a single named column using any separator. Quote commas automatically and copy the merged CSV output.',
     },
     marketing: {
-      subtitle: 'Join chosen CSV columns into a single field with your separator, keeping the remaining columns in header order.',
+      subtitle: 'Join two or more CSV columns into one named column with any separator, then copy the formatted table.',
       howToHeading: 'Merge CSV columns into one field',
       howToSteps: [
-        'Paste rows with a header row into Input text.',
-        'Select CSV Merge Columns, then set Columns (comma-separated), Separator, and Merged column name.',
-        'Read the merged text, then select Copy output.',
+        'Paste CSV or delimited rows with a header into Input text.',
+        'Select CSV Merge Columns, then enter Columns (comma-separated), Separator, and Merged column name.',
+        'Check the merged preview table and text, then select Copy output.',
       ],
       features: [
         {
-          icon: 'layers',
-          title: 'Header order decides the join',
-          body: 'Picked columns merge left to right as they appear in the header, so typing last,first still yields Ada-Lovelace when first comes first.',
+          icon: 'convert',
+          title: 'Custom separator and column name',
+          body: 'Joins selected headers with a space, hyphen, pipe, or comma, and outputs the result under your Merged column name.',
         },
         {
-          icon: 'info',
-          title: 'Empty cells still contribute separators',
-          body: 'Blank picked cells are never skipped, so Grace with no middle name gains a double space that flags the gap.',
+          icon: 'sliders',
+          title: 'Header-order column matching',
+          body: 'Defaults to the first two columns when Columns is blank, and joins picked fields in their CSV header order.',
         },
         {
-          icon: 'pen',
-          title: 'Blank field picks the first two',
-          body: 'Leaving Columns (comma-separated) empty merges the first two header columns; unknown or mismatched names are silently skipped.',
+          icon: 'check',
+          title: 'Automatic RFC-4180 quoting',
+          body: 'Wraps merged values in double quotes whenever the combined text or separator introduces a comma or line break.',
         },
       ],
       faqsHeading: 'CSV Merge Columns questions',
       faqs: [
         {
-          question: 'Where does the merged column appear?',
-          answer: 'Picked columns are removed and the merged field is appended at the end under Merged column name, which starts as combined. Unpicked columns keep their header order.',
+          question: 'Why did typing last,first still join as first then last?',
+          answer: 'Columns are matched against the header left to right and joined in their original header order, regardless of the order typed into Columns (comma-separated). Leave Columns blank to merge the first two headers automatically.',
         },
         {
-          question: 'Does Keep original columns change the output?',
-          answer: 'No. Picked columns are removed either way in this build, so the checkbox leaves text and counts byte-identical. Leave it checked or uncheck it freely.',
+          question: 'Why does an empty middle cell leave a double space?',
+          answer: 'Every selected cell participates in the join even when empty, so joining Grace, blank, and Hopper with a single space gives Grace  Hopper. Paste the output into CSV Cleaner afterward if you want extra inner spaces collapsed.',
         },
         {
-          question: 'Why do I see double spaces in merged names?',
-          answer: 'Empty picked cells still join with separators, so Grace with an empty middle name and a space separator gains a double space. Fill the gap or accept the spacing before importing.',
+          question: 'What happens if a column name does not match or has a typo?',
+          answer: 'Header matching is case-sensitive against trimmed column names. Unmatched names are ignored; if zero columns match (or if Columns holds only spaces), the merged column appends with empty values.',
         },
         {
-          question: 'Is the match on column names case-sensitive?',
-          answer: 'Yes. First does not match first, and unknown names are skipped silently. The counts line tells you how many columns actually merged.',
+          question: 'Why is there no Download button after merging?',
+          answer: 'CSV Merge Columns shows the first 50 rows as a table and outputs full comma-separated text for Copy output without creating a file download. Paste the copied CSV into CSV Cleaner or CSV Formatter if you want a file download.',
         },
       ],
-      relatedSlugs: ['csv-split-column', 'csv-formatter', 'csv-to-json'],
+      relatedSlugs: ['csv-split-column', 'csv-cleaner', 'csv-sort-filter'],
     },
   },
 };

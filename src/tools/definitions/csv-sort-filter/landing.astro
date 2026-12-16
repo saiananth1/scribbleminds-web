@@ -12,61 +12,61 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const sortChoices = [
+const sortFilterChecks = [
   {
-    situation: 'Top scores within one city',
-    advice: 'Type the city into Filter text contains, set Sort by column to score, and choose desc. Headers stay pinned while matching rows order by value.',
+    situation: 'Numbers sort like text (100 before 20)',
+    advice: 'One non-numeric value anywhere in the column—even in rows hidden by your filter—switches sorting to text mode. Profile column types to spot stray strings.',
+    next: { label: 'Check column types in CSV Analyzer', href: '/data-tools/csv-analyzer/' },
   },
   {
-    situation: 'Numbers sorting like text',
-    advice: 'One label or blank-adjacent quirk anywhere in the column flips the whole column to text order. Clean the column first so every non-empty cell is numeric.',
-    next: { label: 'Profile column types in CSV Analyzer', href: '/data-tools/csv-analyzer/' },
+    situation: 'Empty cells shift into the middle of numeric order',
+    advice: 'Blanks evaluate as 0 when sorting numeric columns. Count empty cells per column first if blanks need filling before sorting.',
+    next: { label: 'Count column gaps in CSV Missing', href: '/data-tools/csv-missing/' },
   },
   {
-    situation: 'A filter that matches nothing',
-    advice: 'The header is never filtered away, so the output is the single header line with 0 row(s). Broaden the text or check letter case before assuming the data is gone.',
-    next: { label: 'Count gaps that block matches in CSV Missing', href: '/data-tools/csv-missing/' },
+    situation: 'Need semicolon, pipe, or tab output after filtering',
+    advice: 'Copy output gives comma-separated text. Paste the filtered CSV into CSV Formatter to switch the output separator.',
+    next: { label: 'Change delimiter in CSV Formatter', href: '/data-tools/csv-formatter/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="sort-guide guide-tip" aria-labelledby="sort-example">
-    <h2 id="sort-example" tabindex="-1">Example: Berlin rows ordered by score</h2>
-    <p>Rows sort by the chosen column first, then the filter keeps matches. Numeric columns compare by value; mixed columns fall back to text order. The header never sorts or filters away.</p>
-    <div class="sort-example">
-      <p class="sort-example-label">Pasted input</p>
+  <section class="csf-guide guide-tip" aria-labelledby="csv-sort-filter-example">
+    <h2 id="csv-sort-filter-example" tabindex="-1">Filter rows and sort by numeric values</h2>
+    <p>Entering <code>Berlin</code> under Filter text contains and sorting <code>score</code> descending returns only matching rows ordered by number, with the header pinned at row 1. Sort by column is case-sensitive and falls back to column 1 if blank or unmatched.</p>
+    <div class="csf-example">
+      <p class="csf-example-label">Pasted input (score · desc · filter: Berlin)</p>
       <pre><code>name,city,score
-Alice,Berlin,98
-Bob,Paris,85
-Cara,Berlin,91</code></pre>
-      <p class="sort-example-label">Sorted and filtered output</p>
+Ana,Berlin,85
+Kenji,Tokyo,99
+Nora,Berlin,92
+Liam,Oslo,70</code></pre>
+      <p class="csf-example-label">Sorted and filtered output</p>
       <pre><code>name,city,score
-Alice,Berlin,98
-Cara,Berlin,91</code></pre>
+Nora,Berlin,92
+Ana,Berlin,85</code></pre>
     </div>
-    <p>With Sort by column set to score, Direction to desc, and Filter text contains set to Berlin, only the two Berlin rows remain, ordered 98 before 91. The status line reads Sorted by “score” (descending), 2 row(s) matching “berlin”: the filter matches case-insensitively and its text is shown lowercased.</p>
-    <p>A blank or unknown Sort by column quietly uses the first column, and sort ties keep their input order. Copy output holds the full result with no download link offered.</p>
+    <p>The status reads <code>Sorted by “score” (descending), 2 row(s) matching “berlin”.</code> Preview tables display up to 50 rows and text previews truncate after 600 lines (120,000 characters), while Copy output holds every matched row.</p>
   </section>
-
   <ToolGuideOptions
-    id="sort-filter-choice"
-    title="How do sort and filter combine?"
-    intro="Sorting always runs first on one column then the filter keeps substring matches."
-    options={sortChoices}
+    id="sort-filter-checks"
+    title="What to check when sorting or filtering CSV"
+    intro="Catch mixed column types, blank numeric cells, and delimiter needs before exporting."
+    options={sortFilterChecks}
   />
 </ToolLandingGuide>
 
 <style>
-  .sort-example {
+  .csf-example {
     display: grid;
     gap: 8px 20px;
     margin-block: 20px;
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
   }
-  .sort-example-label { font-weight: 600; }
-  .sort-example pre {
+  .csf-example-label { font-weight: 600; }
+  .csf-example pre {
     margin: 0;
     padding: 16px;
     background: var(--canvas-softer);
@@ -75,7 +75,7 @@ Cara,Berlin,91</code></pre>
     line-height: 1.6;
   }
   @media (min-width: 640px) {
-    .sort-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .sort-example-label { grid-row: 1; }
+    .csf-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .csf-example-label { grid-row: 1; }
   }
 </style>

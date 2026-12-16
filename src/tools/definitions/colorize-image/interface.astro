@@ -1,0 +1,324 @@
+<div class="ci-scope" data-colorize-image>
+  
+  <slot />
+<section class="tool-interface-prehero ci-helper" aria-labelledby="ci-helper-title">
+    <h2 class="ci-title" id="ci-helper-title">Pick the tint, then dial the strength</h2>
+    <p class="ci-lead">One tint covers the whole frame. The blend keeps brightness and swaps hue, so mid-tones shift most while pure black stays black and pure white stays white.</p>
+    <div class="ci-cols">
+      <div class="ci-block">
+        <h3 class="ci-sub">What this tint does</h3>
+        <div class="ci-tintrow">
+          <span class="ci-chip" data-ci-chip aria-hidden="true"></span>
+          <span class="ci-hex" data-ci-hex aria-live="polite">#2251FF · Strength 45</span>
+        </div>
+        <p class="ci-line" data-ci-tint-note aria-live="polite">Tint #2251FF at Strength 45 gives a balanced tint. Mid-tones take the tint while detail stays readable.</p>
+        <div class="ci-meter" data-ci-meter aria-hidden="true">
+          <span data-ci-seg></span>
+          <span data-ci-seg></span>
+          <span data-ci-seg></span>
+          <span data-ci-seg></span>
+        </div>
+        <p class="ci-fine">Strength runs 0 to 100 and starts at 45. Zero keeps the original, 100 is a full tint. A tint shifts the cast; it cannot recover the original colours of a black-and-white photo.</p>
+      </div>
+      <div class="ci-block">
+        <h3 class="ci-sub">Will it fit this photo</h3>
+        <p class="ci-line" data-ci-photo-note aria-live="polite">Choose a file to see its dimensions and output name here.</p>
+        <p class="ci-fine">The download keeps the same dimensions as a PNG. To shift existing hues instead of tinting everything, use <a href="/image-tools/hue-shift/">Hue Shift</a>.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function (): void {
+    const scope = document.querySelector<HTMLElement>('[data-colorize-image]');
+    if (!scope) return;
+    const form = scope.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'colorize-image') return;
+    const tint = form.querySelector<HTMLInputElement>('input[name="color"]');
+    const strength = form.querySelector<HTMLInputElement>('input[name="strength"]');
+    const file = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const drop = form.querySelector<HTMLElement>('[data-wb-drop]');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    const tintNote = scope.querySelector<HTMLElement>('[data-ci-tint-note]');
+    const photoNote = scope.querySelector<HTMLElement>('[data-ci-photo-note]');
+    const chip = scope.querySelector<HTMLElement>('[data-ci-chip]');
+    const hex = scope.querySelector<HTMLElement>('[data-ci-hex]');
+    const meter = scope.querySelector<HTMLElement>('[data-ci-meter]');
+    if (!tint || !strength || !tintNote || !photoNote || !hex) return;
+    const segs: HTMLElement[] = meter ? Array.from(meter.querySelectorAll<HTMLElement>('[data-ci-seg]')) : [];
+    let dims: { w: number; h: number } | null = null;
+    let currentUrl: string | null = null;
+    function clampStrength(raw: string): number | null {
+      const trimmed: string = raw.trim();
+      if (!trimmed) return null;
+      const n: number = Number(trimmed);
+      if (!Number.isFinite(n)) return null;
+      return Math.max(0, Math.min(100, Math.round(n)));
+    }
+    function bandFor(s: number): { label: string; level: number; hint: string } {
+      if (s <= 15) return { label: 'a subtle wash', level: 1, hint: 'Original hues still dominate. Raise toward 45 for an obvious cast.' };
+      if (s <= 45) return { label: 'a balanced tint', level: 2, hint: 'Mid-tones take the tint while detail stays readable.' };
+      if (s <= 75) return { label: 'a strong cast', level: 3, hint: 'Hues converge on the tint. Check skin tones and shadows before downloading.' };
+      return { label: 'a near-monochrome tint', level: 4, hint: 'Almost every pixel converges. Black stays black and white stays white.' };
+    }
+    function tintHex(): string {
+      const v: string = tint ? (tint as HTMLInputElement).value : '#2251ff';
+      return v && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toUpperCase() : '#2251FF';
+    }
+    function syncMeter(level: number): void {
+      for (let i = 0; i < segs.length; i += 1) {
+        const el: HTMLElement = segs[i] as HTMLElement;
+        if (i < level) el.setAttribute('data-on', 'true');
+        else el.removeAttribute('data-on');
+      }
+    }
+    function stemOf(name: string): string {
+      const i: number = name.lastIndexOf('.');
+      return i > 0 ? name.slice(0, i) : name;
+    }
+    function currentFile(): File | null {
+      if (file && file.files && file.files.length > 0) {
+        const first: File | null = file.files.item(0);
+        return first;
+      }
+      return null;
+    }
+    function syncTint(): void {
+      if (!tintNote) return;
+      if (!hex) return;
+      if (!strength) return;
+      const s: number | null = clampStrength((strength as HTMLInputElement).value);
+      const t: string = tintHex();
+      if (chip) chip.style.backgroundColor = t;
+      if (s === null) {
+        hex.textContent = t + ' · Strength —';
+        tintNote.textContent = 'Enter a whole number from 0 to 100. Zero keeps the original and 100 is a full tint.';
+        syncMeter(0);
+      } else {
+        const band = bandFor(s);
+        hex.textContent = t + ' · Strength ' + s;
+        tintNote.textContent = 'Tint ' + t + ' at Strength ' + s + ' gives ' + band.label + '. ' + band.hint;
+        syncMeter(band.level);
+      }
+      syncPhoto();
+    }
+    function syncPhoto(): void {
+      if (!photoNote) return;
+      const f: File | null = currentFile();
+      if (!f) {
+        if (!dims) photoNote.textContent = 'Choose a file to see its dimensions and output name here.';
+        return;
+      }
+      const outName: string = stemOf(f.name || 'image') + '-colorized.png';
+      if (!dims) {
+        photoNote.textContent = f.name + ' staged. Reading dimensions. Exports ' + outName + ' at the same size.';
+        return;
+      }
+      const w: number = dims.w;
+      const h: number = dims.h;
+      const mp: number = (w * h) / 1000000;
+      const mpText: string = (Math.round(mp * 10) / 10).toString();
+      if (w * h > 40000000) {
+        photoNote.textContent = w + ' by ' + h + ' (' + mpText + ' MP) is over the 40-megapixel browser canvas cap, so this file will be refused. Shrink it first, then colorize.';
+        return;
+      }
+      const s: number | null = clampStrength((strength as HTMLInputElement).value);
+      const sText: string = s === null ? 'the current Strength' : 'Strength ' + s;
+      photoNote.textContent = w + ' by ' + h + ' (' + mpText + ' MP). ' + sText + ' applies to the whole frame. Exports ' + outName + ' at the same size.';
+    }
+    function revokeCurrent(): void {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+        currentUrl = null;
+      }
+    }
+    function probe(f: File | null): void {
+      revokeCurrent();
+      dims = null;
+      if (!f) {
+        syncPhoto();
+        return;
+      }
+      syncPhoto();
+      try {
+        const url: string = URL.createObjectURL(f);
+        currentUrl = url;
+        const img: HTMLImageElement = new Image();
+        img.onload = (): void => {
+          if (currentUrl !== url) return;
+          if (img.naturalWidth && img.naturalHeight) dims = { w: img.naturalWidth, h: img.naturalHeight };
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncPhoto();
+        };
+        img.onerror = (): void => {
+          if (currentUrl !== url) return;
+          dims = null;
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncPhoto();
+        };
+        img.src = url;
+      } catch {
+        dims = null;
+        syncPhoto();
+      }
+    }
+    tint.addEventListener('input', syncTint);
+    tint.addEventListener('change', syncTint);
+    strength.addEventListener('input', syncTint);
+    strength.addEventListener('change', syncTint);
+    if (file) {
+      file.addEventListener('change', (): void => {
+        probe(currentFile());
+      });
+    }
+    if (drop) {
+      drop.addEventListener('drop', (e: DragEvent): void => {
+        const dt: DataTransfer | null = e.dataTransfer;
+        if (dt && dt.files && dt.files.length > 0) {
+          const first: File | null = dt.files.item(0);
+          if (first) probe(first);
+        }
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', (): void => {
+        window.setTimeout((): void => {
+          dims = null;
+          revokeCurrent();
+          syncTint();
+          photoNote.textContent = 'Choose a file to see its dimensions and output name here.';
+        }, 0);
+      });
+    }
+    form.addEventListener('reset', (): void => {
+      window.setTimeout((): void => {
+        dims = null;
+        revokeCurrent();
+        syncTint();
+      }, 0);
+    });
+    syncTint();
+  })();
+</script>
+<style>
+  .ci-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .ci-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .ci-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .ci-lead {
+    margin: 0 0 14px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-inline-size: 72ch;
+  }
+  .ci-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .ci-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .ci-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .ci-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ci-tintrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+  .ci-chip {
+    inline-size: 44px;
+    block-size: 28px;
+    flex: none;
+    border: 1px solid var(--line-strong);
+    background: #2251ff;
+  }
+  .ci-hex {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .ci-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .ci-meter {
+    display: flex;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .ci-meter [data-ci-seg] {
+    flex: 1 1 0;
+    block-size: 8px;
+    background: var(--line);
+    min-inline-size: 0;
+  }
+  .ci-meter [data-ci-seg][data-on='true'] {
+    background: var(--primary);
+  }
+  .ci-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .ci-fine a {
+    color: var(--primary-pressed);
+    text-underline-offset: 3px;
+  }
+</style>

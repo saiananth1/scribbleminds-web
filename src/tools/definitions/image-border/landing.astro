@@ -2,42 +2,46 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose an image under Choose image to open it in the framing workspace.",
-  "Set Border width (px) between 2 and 200 and pick a Frame color.",
-  "Select Add Border, check the new dimensions, and download the padded PNG.",
-];
-const thicknessChoices = [
+const { marketing, slug } = Astro.props;
+
+const borderChoices = [
   {
-    situation: 'Small thumbnail or avatar',
-    advice: 'Stay narrow, around 2 to 12 px. A heavy frame overwhelms a small picture and eats the upload budget a thumbnail form allows.',
+    situation: 'Subtle separator for screenshots on light pages',
+    advice: 'Use a narrow 2 to 8 px Border width (px) in a soft gray or dark slate like #1f2937 so white UI screenshots do not blend into a white webpage.',
+    next: { label: 'Round screenshot corners instead', href: '/image-tools/rounded-corners/' },
   },
   {
-    situation: 'Print, certificate, or gallery matte',
-    advice: 'Go heavier, 36 px and up in a dark tone such as #1f2937. The photo shifts inward by the full width, so faces and edges keep breathing room.',
+    situation: 'Classic photo mat or Polaroid-style frame',
+    advice: 'Keep the default #ffffff Frame color and raise Border width (px) between 24 and 80 px, or pair the framed photo with a warm or monochrome preset.',
+    next: { label: 'Apply a film look in Image Filters', href: '/image-tools/image-filters/' },
   },
   {
-    situation: 'The form demands exact dimensions',
-    advice: 'Frame first, then shape the result: the border grows every side, so a 240 × 120 photo with 36 px becomes 312 × 192. Trim afterward when the portal is strict.',
-    next: { label: 'Crop the framed image to size', href: '/image-tools/crop-image/' },
+    situation: 'Need an exact final upload width or a caption bar',
+    advice: 'Remember the border adds twice its width to both dimensions. If you need a bottom label strip or must stay under a strict pixel size, adjust after framing.',
+    next: { label: 'Resize the framed PNG in Resize Image', href: '/image-tools/resize-image/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="border-36-frame">
-    <h2 id="border-36-frame" tabindex="-1">Example: 36 px frame on a 240 × 120 photo</h2>
-    <p>A 240 × 120 photo with <strong>Border width (px)</strong> set to 36 and <strong>Frame color</strong> at #1f2937 downloads as <strong>photo-bordered.png</strong> at 312 × 192. The photo moves unchanged to offset (36, 36) — the last border pixel sits at (35, 35) and the first right-edge border pixel at (276, 36).</p>
-    <p>Widths clamp to the 2–200 range: typing 500 acts as 200 for a 640 × 520 result, and 0 acts as 2 for 244 × 124. The confirmation line reports the clamped width, so check the final dimensions when a picture must fit an exact upload size.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="border-dimension-example">
+    <h2 id="border-dimension-example" tabindex="-1">Example: A 36 px border on a 240 × 120 px photo</h2>
+    <p>Setting <strong>Border width (px)</strong> to <strong>36</strong> and <strong>Frame color</strong> to <strong>#1f2937</strong> expands a 240 × 120 px image by 72 px on both axes, producing a <strong>312 × 192 px</strong> PNG named <code>&lt;name&gt;-bordered.png</code>. Your original picture sits intact inside at offset (36, 36) without losing a single edge pixel.</p>
+    <p>Values outside 2–200 px clamp automatically (0 becomes 2 px; 500 becomes 200 px), and the finished canvas cannot exceed 40 megapixels. Because Frame color paints the full canvas underneath, any transparent PNG pixels take on the frame colour.</p>
   </section>
+
   <ToolGuideOptions
-    id="frame-thickness"
-    title="How thick should the frame be?"
-    intro="Thin frames suit thumbnails; heavy frames suit prints and certificates."
-    options={thicknessChoices}
+    id="choose-border-width-and-next"
+    title="Choosing border thickness and follow-up edits"
+    intro="Pick a frame width that fits your layout before exporting the PNG."
+    options={borderChoices}
   />
 </ToolLandingGuide>

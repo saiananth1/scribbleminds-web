@@ -1,0 +1,409 @@
+<div class="cidr-frame">
+  <slot />
+  <section class="cidr-plan" aria-labelledby="cidr-plan-title" data-cidr-plan>
+    <div class="cidr-head">
+      <h2 id="cidr-plan-title">Split plan preview</h2>
+      <p class="cidr-summary" data-cidr-summary aria-live="polite">Type a CIDR block above to preview the split.</p>
+    </div>
+    <p class="cidr-note">This preview reads the same <strong>Input</strong> and <strong>New Prefix</strong> boxes as Subnet Splitter, including its snap-back and 64-subnet limit. The full Subnet, Network, Broadcast and Hosts table still comes from the run output.</p>
+    <div class="cidr-actions" role="group" aria-label="Set the new prefix relative to the entered block">
+      <span class="cidr-actions-label">New prefix:</span>
+      <button type="button" class="cidr-preset" data-cidr-bits="1" aria-label="Set new prefix to base plus 1 bit, doubling subnets">+1 bit · ×2</button>
+      <button type="button" class="cidr-preset" data-cidr-bits="2" aria-label="Set new prefix to base plus 2 bits, four subnets">+2 bits · ×4</button>
+      <button type="button" class="cidr-preset" data-cidr-bits="4" aria-label="Set new prefix to base plus 4 bits, sixteen subnets">+4 bits · ×16</button>
+    </div>
+    <dl class="cidr-stats">
+      <div class="cidr-stat">
+        <dt>Subnets</dt>
+        <dd data-cidr-v-count>Waiting for input.</dd>
+      </div>
+      <div class="cidr-stat">
+        <dt>New prefix</dt>
+        <dd data-cidr-v-prefix>Waiting for input.</dd>
+      </div>
+      <div class="cidr-stat">
+        <dt>Addresses each</dt>
+        <dd data-cidr-v-size>Waiting for input.</dd>
+      </div>
+      <div class="cidr-stat">
+        <dt>Usable each</dt>
+        <dd data-cidr-v-usable>Waiting for input.</dd>
+      </div>
+    </dl>
+    <div class="cidr-bar" data-cidr-bar aria-hidden="true"></div>
+    <p class="cidr-range" data-cidr-range></p>
+    <p class="cidr-warn" data-cidr-warn hidden></p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    function ipToInt(text: string): number {
+      const parts = text.trim().split(".").map(Number);
+      if (parts.length !== 4) throw new Error("bad");
+      for (let i = 0; i < parts.length; i += 1) {
+        const p = parts[i] as number;
+        if (!Number.isInteger(p) || p < 0 || p > 255) throw new Error("bad");
+      }
+      const a = parts[0] as number;
+      const b = parts[1] as number;
+      const c = parts[2] as number;
+      const d = parts[3] as number;
+      return (((a << 24) >>> 0) + (b << 16) + (c << 8) + d) >>> 0;
+    }
+
+    function intToIp(n: number): string {
+      return ((n >>> 24) & 255) + "." + ((n >>> 16) & 255) + "." + ((n >>> 8) & 255) + "." + (n & 255);
+    }
+
+    function fmt(n: number): string {
+      return n.toLocaleString("en-US");
+    }
+
+    function bind(root: HTMLElement): void {
+      if (root.dataset.cidrBound === "true") return;
+      const form = root.querySelector<HTMLFormElement>("form[data-workbench-tool]");
+      if (form === null) return;
+      let slug = "";
+      try {
+        slug = (JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string }).slug ?? "";
+      } catch {
+        slug = "";
+      }
+      if (slug !== "cidr-splitter") return;
+      const cidrInput = form.querySelector<HTMLInputElement>('input[name="input"]');
+      const prefixInput = form.querySelector<HTMLInputElement>('input[name="newPrefix"]');
+      const summary = root.querySelector<HTMLElement>("[data-cidr-summary]");
+      const vCount = root.querySelector<HTMLElement>("[data-cidr-v-count]");
+      const vPrefix = root.querySelector<HTMLElement>("[data-cidr-v-prefix]");
+      const vSize = root.querySelector<HTMLElement>("[data-cidr-v-size]");
+      const vUsable = root.querySelector<HTMLElement>("[data-cidr-v-usable]");
+      const bar = root.querySelector<HTMLElement>("[data-cidr-bar]");
+      const range = root.querySelector<HTMLElement>("[data-cidr-range]");
+      const warn = root.querySelector<HTMLElement>("[data-cidr-warn]");
+      if (cidrInput === null || prefixInput === null || summary === null || vCount === null || vPrefix === null || vSize === null || vUsable === null || bar === null || range === null || warn === null) return;
+      root.dataset.cidrBound = "true";
+      const presets = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-cidr-bits]"));
+
+      const setStats = (count: string, prefix: string, size: string, usable: string): void => {
+        vCount.textContent = count;
+        vPrefix.textContent = prefix;
+        vSize.textContent = size;
+        vUsable.textContent = usable;
+      };
+
+      const drawBar = (count: number): void => {
+        bar.replaceChildren();
+        if (!Number.isInteger(count) || count < 1 || count > 64) {
+          bar.style.gridTemplateColumns = "";
+          return;
+        }
+        bar.style.gridTemplateColumns = "repeat(" + count + ", minmax(0, 1fr))";
+        for (let i = 0; i < count; i += 1) {
+          const seg = document.createElement("div");
+          seg.className = "cidr-seg";
+          bar.append(seg);
+        }
+      };
+
+      const setPresets = (enabled: boolean): void => {
+        for (const btn of presets) btn.disabled = !enabled;
+      };
+
+      const update = (): void => {
+        const raw = cidrInput.value;
+        if (raw.trim() === "") {
+          summary.textContent = "Type a dotted IPv4 block such as 192.0.2.0/24 above to preview the split.";
+          setStats("Waiting for input.", "Waiting for input.", "Waiting for input.", "Waiting for input.");
+          drawBar(0);
+          range.textContent = "";
+          warn.hidden = true;
+          warn.textContent = "";
+          setPresets(false);
+          return;
+        }
+        const m = /^\s*(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?\s*$/.exec(raw);
+        if (m === null) {
+          summary.textContent = "That is not a dotted IPv4 CIDR. Use an address plus prefix, such as 192.0.2.0/24.";
+          setStats("No valid block.", "No valid block.", "No valid block.", "No valid block.");
+          drawBar(0);
+          range.textContent = "";
+          warn.hidden = true;
+          warn.textContent = "";
+          setPresets(false);
+          return;
+        }
+        let ip = 0;
+        try {
+          ip = ipToInt(m[1] as string);
+        } catch {
+          summary.textContent = "That IPv4 address has an octet outside 0 to 255.";
+          setStats("No valid block.", "No valid block.", "No valid block.", "No valid block.");
+          drawBar(0);
+          range.textContent = "";
+          warn.hidden = true;
+          warn.textContent = "";
+          setPresets(false);
+          return;
+        }
+        const base = m[2] === undefined ? 32 : Number(m[2]);
+        if (!Number.isInteger(base) || base < 0 || base > 32) {
+          summary.textContent = "The prefix after / must be a whole number from 0 to 32.";
+          setStats("No valid block.", "No valid block.", "No valid block.", "No valid block.");
+          drawBar(0);
+          range.textContent = "";
+          warn.hidden = true;
+          warn.textContent = "";
+          setPresets(false);
+          return;
+        }
+        const parsed = Number(prefixInput.value);
+        const wanted = Number.isFinite(parsed) ? Math.round(parsed) : base + 2;
+        const eff = Math.max(base, Math.min(32, wanted));
+        const snapped = eff === base && wanted < base;
+        const emptySnap = eff === base && prefixInput.value.trim() === "";
+        const borrowed = eff - base;
+        const count = 2 ** borrowed;
+        if (count > 64) {
+          summary.textContent = "That would create " + fmt(count) + " subnets — choose a larger new prefix (max 64 shown).";
+          setStats(fmt(count) + " subnets", "/" + eff, "Too many to list", "Too many to list");
+          drawBar(0);
+          range.textContent = "Base /" + base + " borrowing " + borrowed + " bits. The run stops with this message instead of listing rows.";
+          warn.hidden = true;
+          warn.textContent = "";
+          setPresets(true);
+          return;
+        }
+        const size = 2 ** (32 - eff);
+        const usable = size >= 2 ? size - 2 : 0;
+        const bitWord = borrowed === 1 ? "bit" : "bits";
+        if (borrowed === 0) {
+          summary.textContent = "One /" + eff + " subnet: the block itself, " + fmt(size) + " addresses (" + fmt(usable) + " usable).";
+        } else {
+          summary.textContent = "Splits /" + base + " into " + fmt(count) + " × /" + eff + " (" + borrowed + " borrowed " + bitWord + ", " + fmt(size) + " addresses and " + fmt(usable) + " usable each).";
+        }
+        setStats(fmt(count) + (count === 1 ? " subnet" : " subnets"), "/" + eff, fmt(size) + " addresses", fmt(usable) + " hosts");
+        drawBar(count);
+        const last = (ip + count * size - 1) >>> 0;
+        range.textContent = "First " + intToIp(ip) + "/" + eff + " · last broadcast " + intToIp(last) + " · base /" + base + " holds " + fmt(2 ** (32 - base)) + " addresses.";
+        const baseSize = 2 ** (32 - base);
+        const notes: string[] = [];
+        if (snapped || emptySnap) notes.push("New prefix at or below /" + base + " snaps back to one /" + base + " row for the block itself.");
+        if (baseSize > 1 && ip % baseSize !== 0) notes.push("This address is not the network address, so the listed blocks follow the tool from " + intToIp(ip) + " rather than a masked boundary.");
+        if (notes.length > 0) {
+          warn.hidden = false;
+          warn.textContent = notes.join(" ");
+        } else {
+          warn.hidden = true;
+          warn.textContent = "";
+        }
+        setPresets(true);
+      };
+
+      for (const btn of presets) {
+        btn.addEventListener("click", () => {
+          const raw = cidrInput.value;
+          const m = /^\s*(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?\s*$/.exec(raw);
+          if (m === null) return;
+          const base = m[2] === undefined ? 32 : Number(m[2]);
+          if (!Number.isInteger(base) || base < 0 || base > 32) return;
+          const step = Number(btn.getAttribute("data-cidr-bits") || "0");
+          if (!Number.isFinite(step) || step <= 0) return;
+          prefixInput.value = String(Math.min(32, base + Math.round(step)));
+          prefixInput.dispatchEvent(new Event("input", { bubbles: true }));
+          prefixInput.dispatchEvent(new Event("change", { bubbles: true }));
+          update();
+        });
+      }
+
+      let timer = 0;
+      const schedule = (): void => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(update, 80);
+      };
+      cidrInput.addEventListener("input", schedule);
+      prefixInput.addEventListener("input", schedule);
+      cidrInput.addEventListener("change", update);
+      prefixInput.addEventListener("change", update);
+      const clearBtn = form.querySelector<HTMLButtonElement>("[data-wb-clear]");
+      if (clearBtn !== null) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      update();
+    }
+
+    function boot(): void {
+      document.querySelectorAll<HTMLElement>(".cidr-frame").forEach(bind);
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+
+<style>
+  .cidr-frame {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .cidr-plan {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .cidr-plan {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .cidr-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .cidr-plan h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cidr-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .cidr-note {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .cidr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-block-start: 12px;
+  }
+  .cidr-actions-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cidr-preset {
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cidr-preset:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary-pressed);
+  }
+  .cidr-preset:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cidr-preset:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .cidr-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .cidr-stat {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .cidr-stat dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cidr-stat dd {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .cidr-bar {
+    display: grid;
+    gap: 2px;
+    margin-block-start: 12px;
+    min-block-size: 28px;
+    min-inline-size: 0;
+  }
+  .cidr-bar:empty {
+    min-block-size: 0;
+    margin-block-start: 0;
+  }
+  .cidr-seg {
+    min-block-size: 28px;
+    min-inline-size: 0;
+    background: var(--primary-tint);
+    border: 1px solid var(--primary);
+  }
+  .cidr-seg:nth-child(even) {
+    background: var(--canvas-softer);
+  }
+  .cidr-range,
+  .cidr-warn {
+    margin: 12px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .cidr-range {
+    color: var(--text);
+  }
+  .cidr-range:empty {
+    display: none;
+  }
+  .cidr-warn {
+    padding: 10px 12px;
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    color: var(--ink);
+  }
+  .cidr-warn[hidden] {
+    display: none;
+  }
+  @media (max-width: 479px) {
+    .cidr-plan {
+      padding: 16px 14px;
+    }
+    .cidr-preset {
+      flex: 1 1 auto;
+      text-align: center;
+    }
+  }
+</style>

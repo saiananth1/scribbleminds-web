@@ -1,0 +1,309 @@
+<div class="cvr-frame">
+  <slot />
+</div>
+
+<style>
+  .cvr-frame {
+    display: contents;
+  }
+
+  .cvr-frame :global(.cvr-preview) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    padding: 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cvr-frame :global(.cvr-eyebrow) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .cvr-frame :global(.cvr-readout) {
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    font-weight: 650;
+    line-height: 1.4;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .cvr-frame :global(.cvr-track) {
+    display: flex;
+    block-size: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+    min-inline-size: 0;
+  }
+
+  .cvr-frame :global(.cvr-seg) {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .cvr-frame :global(.cvr-seg.is-done) {
+    background: var(--primary);
+  }
+
+  .cvr-frame :global(.cvr-seg.is-left) {
+    background: color-mix(in srgb, var(--primary) 28%, var(--canvas));
+  }
+
+  .cvr-frame :global(.cvr-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+
+  .cvr-frame :global(.cvr-legend li) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cvr-frame :global(.cvr-swatch) {
+    inline-size: 10px;
+    block-size: 10px;
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+  }
+
+  .cvr-frame :global(.cvr-swatch.is-done) {
+    background: var(--primary);
+  }
+
+  .cvr-frame :global(.cvr-swatch.is-left) {
+    background: color-mix(in srgb, var(--primary) 28%, var(--canvas));
+  }
+
+  .cvr-frame :global(.cvr-caption) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .cvr-frame :global(.cvr-warn) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    overflow-wrap: anywhere;
+  }
+
+  .cvr-frame :global(.cvr-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+
+  @media (max-width: 479px) {
+    .cvr-frame :global(.cvr-preview) {
+      padding: 10px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const fmtInt = (n: number): string => {
+      return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+    };
+
+    const trim1 = (n: number): string => {
+      return n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+    };
+
+    const trim4 = (n: number): string => {
+      return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+    };
+
+    const clampPct = (n: number): number => {
+      if (!Number.isFinite(n)) return 0;
+      if (n < 0) return 0;
+      if (n > 100) return 100;
+      return n;
+    };
+
+    const parseField = (el: HTMLInputElement | null, fallback: number): number => {
+      if (!el) return fallback;
+      const v: number = Number(el.value);
+      return Number.isFinite(v) ? v : fallback;
+    };
+
+    const setWidth = (el: HTMLElement, pct: number): void => {
+      el.style.width = clampPct(pct).toFixed(2) + "%";
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.cvrEnhanced === "true") return;
+      const visitorsEl = form.querySelector<HTMLInputElement>('input[name="visitors"]');
+      const conversionsEl = form.querySelector<HTMLInputElement>('input[name="conversions"]');
+      const fields = form.querySelector(".wb-fields");
+      if (!visitorsEl || !conversionsEl || !fields) return;
+      form.dataset.cvrEnhanced = "true";
+
+      const preview = document.createElement("div");
+      preview.className = "cvr-preview";
+
+      const eyebrow = document.createElement("p");
+      eyebrow.className = "cvr-eyebrow";
+      eyebrow.textContent = "Rate preview";
+      preview.append(eyebrow);
+
+      const readout = document.createElement("p");
+      readout.className = "cvr-readout";
+      readout.setAttribute("aria-live", "polite");
+      preview.append(readout);
+
+      const track = document.createElement("div");
+      track.className = "cvr-track";
+      track.setAttribute("aria-hidden", "true");
+      const segDone = document.createElement("div");
+      segDone.className = "cvr-seg is-done";
+      const segLeft = document.createElement("div");
+      segLeft.className = "cvr-seg is-left";
+      track.append(segDone, segLeft);
+      preview.append(track);
+
+      const legend = document.createElement("ul");
+      legend.className = "cvr-legend";
+      const doneItem = document.createElement("li");
+      const doneSwatch = document.createElement("span");
+      doneSwatch.className = "cvr-swatch is-done";
+      doneSwatch.setAttribute("aria-hidden", "true");
+      const doneText = document.createElement("span");
+      doneItem.append(doneSwatch, doneText);
+      const leftItem = document.createElement("li");
+      const leftSwatch = document.createElement("span");
+      leftSwatch.className = "cvr-swatch is-left";
+      leftSwatch.setAttribute("aria-hidden", "true");
+      const leftText = document.createElement("span");
+      leftItem.append(leftSwatch, leftText);
+      legend.append(doneItem, leftItem);
+      preview.append(legend);
+
+      const caption = document.createElement("p");
+      caption.className = "cvr-caption";
+      preview.append(caption);
+
+      const warn = document.createElement("p");
+      warn.className = "cvr-warn";
+      warn.hidden = true;
+      preview.append(warn);
+
+      const note = document.createElement("p");
+      note.className = "cvr-note";
+      note.textContent = "Mirrors the result rows: visitors floors to 1, conversions floors to 0, and empty fields count as zero.";
+      preview.append(note);
+
+      fields.after(preview);
+
+      const update = (): void => {
+        const rawVisitors: number = parseField(visitorsEl, 5000);
+        const rawConversions: number = parseField(conversionsEl, 165);
+        const visitors: number = Math.max(1, rawVisitors);
+        const conversions: number = Math.max(0, rawConversions);
+        const cvr: number = (conversions / visitors) * 100;
+        const rateText: string = cvr.toFixed(2) + "%";
+        const visitorsText: string = fmtInt(visitors);
+        const conversionsText: string = fmtInt(conversions);
+
+        readout.textContent = conversionsText + " of " + visitorsText + " converted — " + rateText;
+        setWidth(segDone, cvr);
+        setWidth(segLeft, 100 - clampPct(cvr));
+        doneText.textContent = "Converted " + conversionsText + " (" + rateText + ")";
+
+        if (conversions <= visitors) {
+          leftText.textContent = "Did not convert " + fmtInt(visitors - conversions);
+        } else {
+          leftText.textContent = "Overflow +" + fmtInt(conversions - visitors) + " beyond visitors";
+        }
+
+        if (conversions === 0) {
+          const perOne: number = 100 / visitors;
+          caption.textContent = "Genuine 0% with no conversions entered. Each conversion from this base adds about " + trim4(perOne) + " points.";
+        } else if (cvr > 100) {
+          caption.textContent = "Over 100% because conversions exceed visitors. The result is not capped, so check both counts use the same period and counting rule.";
+        } else {
+          const perVisitor: number = visitors / conversions;
+          caption.textContent = "About " + trim1(cvr) + " in every 100 convert — roughly 1 in " + trim1(perVisitor) + ".";
+        }
+
+        const notes: Array<string> = [];
+        const visitorsTrimmed: string = visitorsEl.value.trim();
+        const conversionsTrimmed: string = conversionsEl.value.trim();
+        if (visitorsTrimmed === "") {
+          notes.push("Blank visitors counts as 0, then floors to 1, which inflates the rate. Enter a total greater than zero.");
+        } else if (rawVisitors < 1) {
+          notes.push("Visitors floors to 1, which inflates the rate. Enter a total greater than zero.");
+        }
+        if (conversionsTrimmed === "") {
+          notes.push("Blank conversions counts as zero.");
+        } else if (rawConversions < 0) {
+          notes.push("Negative conversions floors to 0, the same as zero.");
+        }
+        if (rawVisitors % 1 !== 0 || rawConversions % 1 !== 0) {
+          notes.push("Counts round for display while the rate divides the exact entries.");
+        }
+        warn.hidden = notes.length === 0;
+        warn.textContent = notes.join(" ");
+      };
+
+      visitorsEl.addEventListener("input", update);
+      conversionsEl.addEventListener("input", update);
+      form.addEventListener("submit", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "conversion-rate") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

@@ -1,0 +1,342 @@
+<div class="bmi-frame">
+  <slot />
+</div>
+
+<style>
+  .bmi-frame {
+    display: contents;
+  }
+
+  .bmi-frame :global(.bmi-visual) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    min-inline-size: 0;
+  }
+
+  .bmi-frame :global(.bmi-visual-label) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .bmi-frame :global(.bmi-hint) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    overflow-wrap: anywhere;
+  }
+
+  .bmi-frame :global(.bmi-scale) {
+    position: relative;
+    padding-block: 5px;
+    min-inline-size: 0;
+  }
+
+  .bmi-frame :global(.bmi-track) {
+    display: flex;
+    block-size: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+  }
+
+  .bmi-frame :global(.bmi-seg) {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .bmi-frame :global(.bmi-seg.is-under) {
+    inline-size: 22.5%;
+    background: color-mix(in srgb, var(--primary) 18%, var(--canvas));
+  }
+
+  .bmi-frame :global(.bmi-seg.is-normal) {
+    inline-size: 32.5%;
+    background: color-mix(in srgb, var(--primary) 38%, var(--canvas));
+  }
+
+  .bmi-frame :global(.bmi-seg.is-over) {
+    inline-size: 25%;
+    background: color-mix(in srgb, var(--primary) 58%, var(--canvas));
+  }
+
+  .bmi-frame :global(.bmi-seg.is-obese) {
+    inline-size: 20%;
+    background: color-mix(in srgb, var(--primary) 78%, var(--canvas));
+  }
+
+  .bmi-frame :global(.bmi-marker) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    inline-size: 3px;
+    transform: translateX(-50%);
+    background: var(--ink);
+    border-inline: 1px solid var(--canvas);
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+
+  .bmi-frame :global(.bmi-ticks) {
+    display: flex;
+    justify-content: space-between;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    min-inline-size: 0;
+  }
+
+  .bmi-frame :global(.bmi-bands) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .bmi-frame :global(.bmi-band) {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--canvas-softer);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .bmi-frame :global(.bmi-band strong) {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--ink);
+  }
+
+  .bmi-frame :global(.bmi-band.is-active) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  .bmi-frame :global(.bmi-band.is-active strong) {
+    color: var(--primary-pressed);
+  }
+
+  .bmi-frame :global(.bmi-caption) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+  }
+
+  .bmi-frame :global(.bmi-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+</style>
+
+<script>
+  (() => {
+    const MIN = 14;
+    const MAX = 34;
+    const LOW_EDGE = 18.5;
+    const OVER_EDGE = 25;
+    const OBESE_EDGE = 30;
+    const SPAN_HIGH = 24.9;
+
+    const bandFor = (bmi: number): string => {
+      if (bmi < LOW_EDGE) return "underweight";
+      if (bmi < OVER_EDGE) return "normal";
+      if (bmi < OBESE_EDGE) return "overweight";
+      return "obese";
+    };
+
+    const bandLabel = (band: string): string => {
+      if (band === "underweight") return "Underweight";
+      if (band === "normal") return "Normal range";
+      if (band === "overweight") return "Overweight";
+      return "Obese";
+    };
+
+    const readNumber = (el: HTMLInputElement, fallback: number): number => {
+      const text = el.value.trim();
+      if (text === "") return NaN;
+      const v = Number(text);
+      return Number.isFinite(v) ? v : fallback;
+    };
+
+    const fmt1 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.bmiEnhanced === "true") return;
+      const weight = form.querySelector<HTMLInputElement>('input[name="weight"]');
+      const height = form.querySelector<HTMLInputElement>('input[name="height"]');
+      const fields = form.querySelector(".wb-fields");
+      if (!weight || !height || !fields) return;
+      form.dataset.bmiEnhanced = "true";
+
+      const visual = document.createElement("div");
+      visual.className = "bmi-visual";
+
+      const label = document.createElement("p");
+      label.className = "bmi-visual-label";
+      label.textContent = "Band chart (14\u201334)";
+      visual.append(label);
+
+      const hint = document.createElement("p");
+      hint.className = "bmi-hint";
+      hint.hidden = true;
+      visual.append(hint);
+
+      const scale = document.createElement("div");
+      scale.className = "bmi-scale";
+      scale.setAttribute("aria-hidden", "true");
+      const track = document.createElement("div");
+      track.className = "bmi-track";
+      const segUnder = document.createElement("div");
+      segUnder.className = "bmi-seg is-under";
+      const segNormal = document.createElement("div");
+      segNormal.className = "bmi-seg is-normal";
+      const segOver = document.createElement("div");
+      segOver.className = "bmi-seg is-over";
+      const segObese = document.createElement("div");
+      segObese.className = "bmi-seg is-obese";
+      track.append(segUnder, segNormal, segOver, segObese);
+      const marker = document.createElement("div");
+      marker.className = "bmi-marker";
+      scale.append(track, marker);
+      visual.append(scale);
+
+      const ticks = document.createElement("ul");
+      ticks.className = "bmi-ticks";
+      ticks.setAttribute("aria-hidden", "true");
+      for (const t of ["14", "18.5", "25", "30", "34"]) {
+        const li = document.createElement("li");
+        li.textContent = t;
+        ticks.append(li);
+      }
+      visual.append(ticks);
+
+      const bands = document.createElement("ul");
+      bands.className = "bmi-bands";
+      const defs: Array<[string, string, string]> = [
+        ["underweight", "Underweight", "Below 18.5"],
+        ["normal", "Normal range", "18.5\u201324.9"],
+        ["overweight", "Overweight", "25\u201329.9"],
+        ["obese", "Obese", "30 or more"],
+      ];
+      const bandEls = new Map<string, HTMLElement>();
+      for (const [key, name, range] of defs) {
+        const li = document.createElement("li");
+        li.className = "bmi-band";
+        li.dataset.band = key;
+        const strong = document.createElement("strong");
+        strong.textContent = name;
+        li.append(strong, document.createTextNode(range));
+        bands.append(li);
+        bandEls.set(key, li);
+      }
+      visual.append(bands);
+
+      const caption = document.createElement("p");
+      caption.className = "bmi-caption";
+      caption.setAttribute("aria-live", "polite");
+      visual.append(caption);
+
+      const note = document.createElement("p");
+      note.className = "bmi-note";
+      note.textContent = "BMI is a screening measure only. It does not separate muscle from body fat and does not diagnose health on its own.";
+      visual.append(note);
+
+      fields.after(visual);
+
+      const update = (): void => {
+        const wRaw = readNumber(weight, 70);
+        const hRaw = readNumber(height, 175);
+        const kg = Math.max(1, Number.isFinite(wRaw) ? wRaw : 70);
+        const cm = Math.max(50, Number.isFinite(hRaw) ? hRaw : 175);
+        const m = cm / 100;
+        const bmi = kg / (m * m);
+        const band = bandFor(bmi);
+        const pct = Math.min(100, Math.max(0, ((bmi - MIN) / (MAX - MIN)) * 100));
+        marker.style.left = pct.toFixed(2) + "%";
+        bandEls.forEach((el, key) => {
+          el.classList.toggle("is-active", key === band);
+        });
+
+        const lowKg = LOW_EDGE * m * m;
+        const highKg = SPAN_HIGH * m * m;
+        const offScale = bmi < MIN || bmi > MAX ? " This entry plots off the 14\u201334 chart." : "";
+        caption.textContent =
+          "At " + fmt1(cm) + " cm, the 18.5\u201324.9 span corresponds to about " +
+          fmt1(lowKg) + "\u2013" + fmt1(highKg) + " kg. " +
+          "This entry calculates to BMI " + bmi.toFixed(2) + " (" + bandLabel(band) + ")." + offScale;
+
+        const hText = height.value.trim();
+        if (hText === "") {
+          hint.hidden = false;
+          hint.textContent = "Empty height is calculated as 50 cm. Enter height in centimetres (for example, 175).";
+        } else {
+          const hNum = Number(hText);
+          if (Number.isFinite(hNum) && hNum > 0 && hNum < 10) {
+            hint.hidden = false;
+            hint.textContent = "That looks like metres. Enter centimetres instead (for example, 175 rather than 1.75).";
+          } else if (Number.isFinite(hNum) && hNum >= 10 && hNum < 50) {
+            hint.hidden = false;
+            hint.textContent = "Values below 50 cm are calculated as 50 cm. Enter height in centimetres (for example, 175).";
+          } else {
+            hint.hidden = true;
+            hint.textContent = "";
+          }
+        }
+      };
+
+      weight.addEventListener("input", update);
+      height.addEventListener("input", update);
+      form.addEventListener("submit", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "bmi-calculator") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

@@ -1,11 +1,37 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { slug } = Astro.props;
 const { subtitle, ...marketing } = Astro.props.marketing;
+
+const sizeChoices = [
+  {
+    situation: 'Portal enforces both pixel size and KB limit',
+    advice: 'Keep Allow smaller dimensions unchecked so quality lowers first, or trim extra edges first so fewer pixels need less encoding budget.',
+    next: { label: 'Crop unwanted margins first', href: '/image-tools/crop-image/' },
+  },
+  {
+    situation: 'Large camera photo needs strict byte fit',
+    advice: 'Resize oversized photos near the form’s target width before compressing, or turn on Allow smaller dimensions for 70% shrink steps.',
+    next: { label: 'Resize to exact pixel dimensions', href: '/image-tools/resize-image/' },
+  },
+  {
+    situation: 'Logo or cutout requires transparency',
+    advice: 'Pick WebP under Output format so transparent pixels remain clear rather than turning white as they do in JPG.',
+    next: { label: 'Convert PNG directly to WebP', href: '/image-tools/png-to-webp/' },
+  },
+];
 ---
-<ToolLandingGuide slug={Astro.props.slug} {marketing} singleColumn>
+<ToolLandingGuide {slug} {marketing} singleColumn>
   <section slot="overview" class="formats" aria-labelledby="jpg-or-webp">
     <h2 id="jpg-or-webp" tabindex="-1">JPG or WebP?</h2>
     <p class="sub-lead">{subtitle}</p>
@@ -33,7 +59,7 @@ const { subtitle, ...marketing } = Astro.props.marketing;
         <div class="choice-copy">
           <span class="format jpg">JPG</span>
           <h3>For photos and forms</h3>
-          <p>Choose JPG if the form asks for JPEG. They’re the same format. Transparent areas turn white.</p>
+          <p>Choose JPG if the form asks for JPEG. Transparent areas turn white.</p>
         </div>
       </article>
       <article class="choice-card">
@@ -65,7 +91,7 @@ const { subtitle, ...marketing } = Astro.props.marketing;
         <div class="choice-copy">
           <span class="format webp">WebP</span>
           <h3>For transparent graphics</h3>
-          <p>Choose WebP to keep a logo or cutout transparent. It can also save space on photos for the web.</p>
+          <p>Choose WebP to keep a logo or cutout transparent on smaller web embeds.</p>
         </div>
       </article>
     </div>
@@ -82,27 +108,33 @@ const { subtitle, ...marketing } = Astro.props.marketing;
 
   <section class="checks" aria-labelledby="limit-help">
     <h2 id="limit-help" tabindex="-1">When the file still won’t fit</h2>
-    <p>Quality is lowered first. Turn on <strong>Allow smaller dimensions</strong> only when the form accepts a smaller image. Otherwise the original width and height are kept, and you’ll see a message instead of an oversized download.</p>
+    <p>Quality searches from 94 down to 5 first. Enable <strong>Allow smaller dimensions</strong> only when the destination accepts reduced dimensions; otherwise the tool stops rather than exceeding your ceiling.</p>
     <div data-technical class="technical">
-      <h3>Technical details and limits</h3>
-      <div>
-        <dl>
-          <div>
-            <dt>The form requires exact dimensions</dt>
-            <dd>Leave <strong>Allow smaller dimensions</strong> off. The compressor will lower quality first. If it can’t meet the limit, try the other format if the form accepts it.</dd>
-          </div>
-          <div>
-            <dt>The form only sets a file size limit</dt>
-            <dd>Turn on <strong>Allow smaller dimensions</strong>. If quality changes aren’t enough, the tool reduces width and height to 70% of their current size and tries again until it fits or reaches one pixel.</dd>
-          </div>
-          <div>
-            <dt>The file fits but the form rejects it</dt>
-            <dd>Check the required format, minimum width and height, and aspect ratio. Compression won’t turn a landscape photo into a square or change the framing.</dd>
-          </div>
-        </dl>
-      </div>
+      <dl>
+        <div>
+          <dt>Fixed dimensions required</dt>
+          <dd>Keep <strong>Allow smaller dimensions</strong> unchecked. If quality 5 still exceeds Maximum bytes, switch between JPG and WebP if allowed.</dd>
+        </div>
+        <div>
+          <dt>Only file size is capped</dt>
+          <dd>Check <strong>Allow smaller dimensions</strong> so each failed quality pass scales width and height to 70% until it fits or reaches 1 × 1 px.</dd>
+        </div>
+      </dl>
     </div>
   </section>
+
+  <section class="guide-tip" aria-labelledby="compress-byte-example">
+    <h2 id="compress-byte-example" tabindex="-1">Example: 800 × 600 photo at 100,000 vs. 1,000 bytes</h2>
+    <p>Compressing an 800 × 600 px PNG photo (1,561,924 bytes) to JPG with <strong>Maximum bytes</strong> at <strong>100000</strong> and <strong>Allow smaller dimensions</strong> off succeeds at quality alone: the download lands at <strong>98,863 bytes</strong> and stays 800 × 600 px.</p>
+    <p>Lowering <strong>Maximum bytes</strong> to <strong>1000</strong> with smaller dimensions off stops with an error and no download. Turning <strong>Allow smaller dimensions</strong> on scales through three 70% passes (800 → 560 → 392 → 274 × 206 px) down to <strong>987 bytes</strong>. Note that animated GIF or WebP files save only their first frame.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="compress-upload-choices"
+    title="Match compression settings to upload rules"
+    intro="Pick the sequence that meets your form's dimensions, transparency, and file-size rules."
+    options={sizeChoices}
+  />
 </ToolLandingGuide>
 
 <style>
@@ -139,10 +171,8 @@ const { subtitle, ...marketing } = Astro.props.marketing;
     border-block-start: 1px solid var(--line);
     border-block-end: 1px solid var(--line);
   }
-  .technical > div { padding-block-end: 20px; }
   .technical dl { margin: 0; }
   .technical dl div { padding-block: 16px; }
-  .technical dl div:first-child { padding-block-start: 0; }
   .technical dl div + div { border-block-start: 1px solid var(--line); }
   .technical dt { color: var(--deep-blue); font-weight: 600; font-size: 1.0625rem; }
   .technical dd { margin: 6px 0 0; max-inline-size: 62ch; }

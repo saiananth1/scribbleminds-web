@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'SVG to JPG — Vector Art as a Photo File',
-      description: 'Rasterize a self-contained SVG to JPG at its declared size or a custom size. Transparent areas flatten onto white; linked assets are omitted.',
+      title: 'SVG to JPG Converter — White Backdrop & Size',
+      description: 'Render self-contained SVG vector artwork into baseline JPG on your device. Blend transparency onto white, set JPG quality 1–100, and fit pixel bounds.',
     },
     marketing: {
-      subtitle: 'Turn a self-contained SVG into a JPG image at its declared dimensions or a size you choose.',
-      howToHeading: 'Rasterize an SVG to JPG',
+      subtitle: 'Rasterize a self-contained SVG into a JPG on solid white with adjustable quality and pixel limits.',
+      howToHeading: 'Convert an SVG graphic to JPG',
       howToSteps: [
-        'Choose one self-contained .svg file; linked images, fonts, and scripts are omitted.',
-        'Leave Width (px), Height (px), and JPG quality blank for the declared size at 92, or type values to fit.',
-        'Select Convert SVG to JPG, then confirm white-filled backgrounds and glyph shapes before submitting.',
+        'Click Choose SVG to select a self-contained .svg file up to 16 MB.',
+        'Leave Width (px), Height (px), and JPG quality blank for declared SVG size at 92, or enter custom limits.',
+        'Select Convert SVG to JPG, verify the white-background preview, and click Download image.',
       ],
       features: [
         {
-          icon: 'grid',
-          title: 'Pixels follow the declared size',
-          body: 'Explicit width and height attributes win over the viewBox; percentage or missing sides fall back, capped at 4,096 px.',
-        },
-        {
-          icon: 'pen',
-          title: 'Text becomes picture',
-          body: 'Glyphs render with local device fonts, so lettering can shift between machines; outlines convert exactly while live text may vary.',
-        },
-        {
           icon: 'layers',
-          title: 'Backgrounds flatten onto white',
-          body: 'Transparent regions composite over solid white during export, and DOCTYPE declarations or remote assets are refused safely.',
+          title: 'Composites transparent SVGs onto white',
+          body: 'Fills transparent vector canvases and translucent strokes cleanly against solid white before encoding as baseline JPG.',
+        },
+        {
+          icon: 'sliders',
+          title: 'Quality control and declared sizing',
+          body: 'Uses declared pixel attributes or viewBox dimensions up to 4,096 px, then applies Lanczos scaling and JPG quality 1–100.',
+        },
+        {
+          icon: 'shield',
+          title: 'Self-contained offline SVG rasterization',
+          body: 'Rejects DOCTYPE declarations and excludes remote images, external fonts, and animation elements for safe local rendering.',
         },
       ],
       faqsHeading: 'SVG to JPG questions',
       faqs: [
         {
-          question: 'How are pixel dimensions chosen for my SVG?',
-          answer: 'Explicit width and height attributes win over the viewBox. A file declaring 48 × 24 over a 24 × 12 viewBox exports at 48 × 24, while percentage or missing sizes fall back to the viewBox side.',
+          question: 'Why does my transparent SVG end up with a white background?',
+          answer: 'JPG has no alpha channel, so transparent regions render as white (#FFFFFF) and half-opaque fills blend over white. Choose SVG to PNG if you need transparency kept intact.',
         },
         {
-          question: 'What happens to transparent SVG regions?',
-          answer: 'They composite over solid white because JPEG has no alpha channel. A half-opacity green band exports near 145, 217, 172, and empty areas become pure white. Convert to PNG instead to keep transparency.',
+          question: 'Should I scale a tiny SVG up using Width (px) or inside the SVG file?',
+          answer: 'Resize inside the SVG root width and height attributes whenever possible. The converter draws the SVG at its declared size first, then scales the rasterized pixels up or down using Width (px) and Height (px).',
         },
         {
-          question: 'Why was my SVG refused?',
-          answer: 'Files over 4,096 px per side, malformed XML, non-SVG bytes, and DOCTYPE declarations are rejected before drawing with a clear message. External resources are omitted rather than fetched, never causing a refusal.',
+          question: 'Why was my SVG rejected even though it opens in a browser tab?',
+          answer: 'Files containing DOCTYPE or ENTITY declarations, invalid XML, non-pixel units like em or cm, or declared dimensions above 4,096 px per side (or 12.5 MP) are blocked before drawing.',
         },
       ],
-      relatedSlugs: ['svg-to-png', 'compress-image', 'resize-image'],
+      relatedSlugs: ['svg-to-png', 'svg-to-webp', 'compress-image'],
     },
   },
 };

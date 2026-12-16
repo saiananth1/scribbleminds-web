@@ -1,0 +1,47 @@
+---
+---
+<div class="ascii-table-scope"><slot /></div>
+
+<style>
+  .ascii-table-scope {
+    display: grid;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  /* Keep long code strings on one line inside the existing scroll container. */
+  .ascii-table-scope :global(.wb-table-wrap) {
+    max-inline-size: 100%;
+  }
+  .ascii-table-scope :global(.wb-table) {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Glyph column stays scannable across all 128 rows. */
+  .ascii-table-scope :global(.wb-table :is(th, td):first-child) {
+    text-align: center;
+    white-space: nowrap;
+  }
+  .ascii-table-scope :global(.wb-table td:first-child) {
+    font-weight: 650;
+  }
+  /* Decimal/hex/octal/binary read as fixed-width codes. */
+  .ascii-table-scope :global(.wb-table td:nth-child(n + 2):nth-child(-n + 5)) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: nowrap;
+  }
+  /* Stripe every other data row (header is row 1) for long scans. */
+  .ascii-table-scope :global(.wb-table tr:nth-child(even)) {
+    background: color-mix(in srgb, var(--hover) 38%, transparent);
+  }
+  .ascii-table-scope :global(.wb-table tr:hover td) {
+    background: color-mix(in srgb, var(--primary-tint) 55%, transparent);
+  }
+  .ascii-table-scope :global(.wb-table th) {
+    z-index: 1;
+  }
+  @media (max-width: 47.99rem) {
+    .ascii-table-scope :global(.wb-table th),
+    .ascii-table-scope :global(.wb-table td) {
+      padding: 6px 8px;
+    }
+  }
+</style>

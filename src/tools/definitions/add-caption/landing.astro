@@ -2,43 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose an image to open it in the caption workspace.",
-  "Type the words under Caption text and pick Position top or bottom.",
-  "Select Add Caption and download the captioned PNG.",
-];
+const { marketing, slug } = Astro.props;
+
 const captionChoices = [
   {
-    situation: 'Simple readable label',
-    advice: 'Keep the caption under a dozen words and use the default bottom bar. White type on the dark #111827 bar stays legible over busy photos.',
+    situation: 'Label screenshots or photos without covering any pixels',
+    advice: 'Stay with Add Caption. Use Position: bottom for photo credits and explanations, or switch to Position: top when you want a title header above a chart or diagram.',
   },
   {
-    situation: 'Styled words inside the picture',
-    advice: 'When you need custom color, size, or placement over the image itself, stamp the text directly instead of adding a bar.',
-    next: { label: 'Stamp text with custom style', href: '/image-tools/add-text-to-image/' },
+    situation: 'Need custom colours, size %, or text directly over the image',
+    advice: 'Add Caption locks text to white on a dark #111827 strip. Switch tools if you want custom hex colours, adjustable font percentage, or an outlined overlay on top of the picture.',
+    next: { label: 'Place custom text over a photo in Add Text To Image', href: '/image-tools/add-text-to-image/' },
   },
   {
-    situation: 'Ownership or credit mark',
-    advice: 'A caption bar labels content but is easy to crop away. For a mark that resists cropping, center a translucent overlay on the photo itself.',
-    next: { label: 'Stamp a permanent watermark', href: '/image-tools/watermark-image/' },
+    situation: 'Need a corner logo or semi-transparent copyright stamp',
+    advice: 'Caption strips extend canvas height. When you need a transparent mark blended inside the image frame, use the watermarking workspace instead.',
+    next: { label: 'Stamp a logo or faded text in Watermark Image', href: '/image-tools/watermark-image/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="caption-harbour-bar">
-    <h2 id="caption-harbour-bar" tabindex="-1">Example: “Harbour” on a 120 × 80 scene</h2>
-    <p>Typing <strong>Harbour</strong> with <strong>Position</strong> at the default bottom adds a 35 px dark bar — round(80 × 0.14) + 24 — and downloads <strong>scene-captioned.png</strong> at 120 × 115. The bar is #111827 with white centered type, and a red picture pixel at (50, 35) survives untouched.</p>
-    <p>Switching Position to top puts the same 35 px bar first and shifts the photo down by that height. Running with empty Caption text is refused with “Enter a caption.”, drawing stops at 90 characters, and a captioned canvas past 40 megapixels is refused outright.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="caption-bar-example">
+    <h2 id="caption-bar-example" tabindex="-1">Example: Adding a 35 px caption bar to a 120 × 80 px image</h2>
+    <p>With a 120 × 80 px photo and Caption text set to “Harbour”, the bar height computes as <code>round(80 × 0.14) + 24 = 35 px</code>, exporting a <strong>120 × 115 px</strong> PNG. Under <strong>Position: bottom</strong>, your original image stays at rows 0–79 and the #111827 bar sits at rows 80–114; under <strong>top</strong>, the bar sits first and shifts the picture down by 35 px.</p>
+    <p>Captions trim leading spaces, cap at 90 characters, and scale automatically onto one centred line so text never touches the left or right edge. Blank input stops with “Enter a caption.”, and total output height stays within the 40-megapixel browser canvas cap.</p>
   </section>
+
   <ToolGuideOptions
-    id="bar-or-overlay"
-    title="Caption bar or text on the photo?"
-    intro="Bars label cleanly outside the picture; overlaid text styles words inside it."
+    id="caption-bar-vs-overlay"
+    title="When to use a caption strip vs. an overlay"
+    intro="Choose between adding space outside the frame or placing text directly on the pixels."
     options={captionChoices}
   />
 </ToolLandingGuide>

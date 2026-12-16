@@ -1,0 +1,370 @@
+<div class="billgen" data-billgen>
+  <slot />
+</div>
+<style>
+  .billgen {
+    display: contents;
+  }
+  .billgen :global([data-bill-live]) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--canvas-softer);
+    border: 1px dashed var(--line-strong);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .billgen :global([data-bill-live][data-tone='warn']) {
+    color: var(--deep-blue);
+    background: var(--primary-tint);
+    border-color: var(--primary);
+    border-style: solid;
+  }
+  .billgen :global([data-bill-live][hidden]) {
+    display: none;
+  }
+  .billgen :global([data-wb-output] .wb-pre) {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .billgen :global([data-bill-receipt]) {
+    display: grid;
+    gap: 10px;
+    margin-block-start: 12px;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    min-inline-size: 0;
+  }
+  .billgen :global([data-bill-receipt][hidden]) {
+    display: none;
+  }
+  .billgen :global([data-bill-receipt-title]) {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .billgen :global([data-bill-table-wrap]) {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .billgen :global([data-bill-table]) {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .billgen :global([data-bill-table] th),
+  .billgen :global([data-bill-table] td) {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .billgen :global([data-bill-table] thead th) {
+    background: var(--canvas-soft);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .billgen :global([data-bill-table] thead th:nth-child(2)),
+  .billgen :global([data-bill-table] thead th:nth-child(3)),
+  .billgen :global([data-bill-table] tbody td:nth-child(2)),
+  .billgen :global([data-bill-table] tbody td:nth-child(3)),
+  .billgen :global([data-bill-table] tfoot td) {
+    text-align: end;
+  }
+  .billgen :global([data-bill-table] tbody td:nth-child(2)),
+  .billgen :global([data-bill-table] tbody td:nth-child(3)) {
+    white-space: nowrap;
+  }
+  .billgen :global([data-bill-table] tbody td:first-child) {
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .billgen :global([data-bill-table] tfoot th),
+  .billgen :global([data-bill-table] tfoot td) {
+    font-weight: 700;
+    background: var(--canvas-softer);
+    border-block-end: 0;
+  }
+  .billgen :global([data-bill-table] tr[data-total] th),
+  .billgen :global([data-bill-table] tr[data-total] td) {
+    background: var(--primary-tint);
+  }
+  .billgen :global([data-bill-note]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .billgen :global([data-bill-print]) {
+    justify-self: start;
+    min-block-size: var(--touch);
+    padding: 8px 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+  }
+  .billgen :global([data-bill-print]:hover) {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary-pressed);
+  }
+  .billgen :global([data-bill-print]:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  @media (max-width: 47.99rem) {
+    .billgen :global([data-wb-output] .wb-pre) {
+      font-size: 0.8125rem;
+    }
+    .billgen :global([data-bill-receipt]) {
+      padding: 12px;
+    }
+    .billgen :global([data-bill-print]) {
+      inline-size: 100%;
+      text-align: center;
+    }
+  }
+</style>
+<style is:global>
+  @media print {
+    /* Keep only the path to the completed receipt and its contents. */
+    body:has([data-bill-ready] [data-bill-receipt]) :has([data-bill-receipt]) > :not([data-bill-receipt]):not(:has([data-bill-receipt])),
+    body:has([data-bill-ready]) > :not(:has([data-bill-receipt])),
+    .billgen [data-bill-note],
+    .billgen [data-bill-print] {
+      display: none !important;
+    }
+    html:has([data-bill-ready]),
+    body:has([data-bill-ready]),
+    body:has([data-bill-ready]) :has([data-bill-receipt]),
+    .billgen [data-bill-receipt],
+    .billgen [data-bill-table-wrap] {
+      display: block !important;
+      position: static !important;
+      overflow: visible !important;
+      block-size: auto !important;
+      max-block-size: none !important;
+      inline-size: auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      background: white !important;
+      color: black !important;
+    }
+    .billgen [data-bill-table] { table-layout: fixed; }
+    .billgen [data-bill-table] tr { break-inside: avoid; }
+    .billgen [data-bill-table] tfoot { display: table-row-group; break-inside: avoid; }
+    .billgen [data-bill-table] :is(th, td) {
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+      color: black !important;
+      background: white !important;
+    }
+  }
+</style>
+<script>
+  (() => {
+    const roots = document.querySelectorAll<HTMLElement>('[data-billgen]');
+    for (const root of roots) {
+      const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+      if (!form) continue;
+      let slug = '';
+      try {
+        slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug || '';
+      } catch {
+        slug = '';
+      }
+      if (slug !== 'bill-generator') continue;
+      if (form.dataset.billEnhanced === 'true') continue;
+      form.dataset.billEnhanced = 'true';
+      const itemsEl = form.querySelector<HTMLTextAreaElement>('textarea[name="items"]');
+      const taxEl = form.querySelector<HTMLInputElement>('input[name="taxRate"]');
+      const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
+      const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+      const outputStage = form.querySelector<HTMLElement>('[data-wb-output]');
+      const metaEl = form.querySelector<HTMLElement>('[data-wb-meta]');
+      const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+      if (!itemsEl || !taxEl || !inputPanel || !submitRow || !outputStage) continue;
+      const live = document.createElement('p');
+      live.setAttribute('data-bill-live', '');
+      live.setAttribute('aria-live', 'polite');
+      live.hidden = true;
+      inputPanel.insertBefore(live, submitRow);
+      const receipt = document.createElement('section');
+      receipt.setAttribute('data-bill-receipt', '');
+      receipt.setAttribute('aria-label', 'Formatted bill preview');
+      receipt.hidden = true;
+      const receiptTitle = document.createElement('h3');
+      receiptTitle.setAttribute('data-bill-receipt-title', '');
+      receiptTitle.textContent = 'Bill';
+      const tableWrap = document.createElement('div');
+      tableWrap.setAttribute('data-bill-table-wrap', '');
+      const table = document.createElement('table');
+      table.setAttribute('data-bill-table', '');
+      const note = document.createElement('p');
+      note.setAttribute('data-bill-note', '');
+      const printBtn = document.createElement('button');
+      printBtn.type = 'button';
+      printBtn.setAttribute('data-bill-print', '');
+      printBtn.textContent = 'Print bill';
+      printBtn.addEventListener('click', () => window.print());
+      tableWrap.append(table);
+      receipt.append(receiptTitle, tableWrap, note, printBtn);
+      outputStage.after(receipt);
+      const money = (n: number): string => {
+        return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      };
+      type BillRow = { name: string; qty: number; price: number; total: number };
+      const parseRows = (): { rows: BillRow[]; blank: number; longNames: number; zeroPriced: number } => {
+        const rawLines: string[] = itemsEl.value.split(/\r?\n/);
+        const rows: BillRow[] = [];
+        let blank = 0;
+        let longNames = 0;
+        let zeroPriced = 0;
+        for (const raw of rawLines) {
+          const line: string = raw.trim();
+          if (!line) {
+            blank += 1;
+            continue;
+          }
+          const parts: string[] = line.split('|').map((s: string) => s.trim());
+          const name: string = parts[0] || 'Item';
+          const qty: number = Math.max(0, Number(parts[1] ?? 1) || 1);
+          const price: number = Math.max(0, Number(parts[2] ?? 0) || 0);
+          if ([...name].length > 28) longNames += 1;
+          if (price === 0) zeroPriced += 1;
+          rows.push({ name, qty, price, total: qty * price });
+        }
+        return { rows, blank, longNames, zeroPriced };
+      };
+      const taxFraction = (): { rate: number; label: string } => {
+        const raw: number = taxEl.value === '' ? 0 : Number(taxEl.value);
+        const safe: number = Number.isFinite(raw) ? raw : 8;
+        const clamped: number = Math.max(0, safe);
+        return { rate: clamped / 100, label: clamped.toFixed(1) };
+      };
+      const updateLive = (): void => {
+        const parsed = parseRows();
+        const tax = taxFraction();
+        if (!parsed.rows.length) {
+          live.hidden = false;
+          live.removeAttribute('data-tone');
+          live.textContent = 'Add one line as Name | Qty | Price — blank lines are skipped and an empty bill still totals $0.00.';
+          return;
+        }
+        const subtotal: number = parsed.rows.reduce((sum: number, r: BillRow) => sum + r.total, 0);
+        const taxAmount: number = subtotal * tax.rate;
+        const total: number = subtotal + taxAmount;
+        const bits: string[] = [];
+        bits.push(`${parsed.rows.length} line${parsed.rows.length === 1 ? '' : 's'} · subtotal ${money(subtotal)} · tax ${tax.label}% ${money(taxAmount)} · total ${money(total)}`);
+        if (parsed.longNames > 0) bits.push(`${parsed.longNames} long name${parsed.longNames === 1 ? '' : 's'} wrap in bill.txt but stay on one table row below`);
+        if (parsed.zeroPriced === parsed.rows.length) bits.push('every line is priced at $0.00');
+        live.hidden = false;
+        if (parsed.longNames > 0) live.setAttribute('data-tone', 'warn');
+        else live.removeAttribute('data-tone');
+        live.textContent = bits.join(' · ') + '.';
+      };
+      const updateReceipt = (): void => {
+        const hasOutput: boolean = (outputStage.querySelector('pre')?.textContent ?? '').includes('BILL');
+        const parsed = parseRows();
+        const tax = taxFraction();
+        if (!hasOutput || !parsed.rows.length) {
+          receipt.hidden = true;
+          note.textContent = '';
+          table.replaceChildren();
+          delete root.dataset.billReady;
+          return;
+        }
+        const subtotal: number = parsed.rows.reduce((sum: number, r: BillRow) => sum + r.total, 0);
+        const taxAmount: number = subtotal * tax.rate;
+        const total: number = subtotal + taxAmount;
+        const thead = document.createElement('thead');
+        const headRow = document.createElement('tr');
+        const headCells: string[] = ['Item', 'Qty', 'Amount'];
+        for (const label of headCells) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.textContent = label;
+          headRow.append(th);
+        }
+        thead.append(headRow);
+        const tbody = document.createElement('tbody');
+        for (const row of parsed.rows) {
+          const tr = document.createElement('tr');
+          const nameCell = document.createElement('td');
+          nameCell.textContent = row.name;
+          const qtyCell = document.createElement('td');
+          qtyCell.textContent = String(row.qty);
+          const amountCell = document.createElement('td');
+          amountCell.textContent = money(row.total);
+          tr.append(nameCell, qtyCell, amountCell);
+          tbody.append(tr);
+        }
+        const tfoot = document.createElement('tfoot');
+        const footRows: Array<{ label: string; value: string; total: boolean }> = [
+          { label: 'Subtotal', value: money(subtotal), total: false },
+          { label: `Tax (${tax.label}%)`, value: money(taxAmount), total: false },
+          { label: 'TOTAL', value: money(total), total: true }
+        ];
+        for (const item of footRows) {
+          const tr = document.createElement('tr');
+          if (item.total) tr.setAttribute('data-total', '');
+          const th = document.createElement('th');
+          th.scope = 'row';
+          th.textContent = item.label;
+          const td = document.createElement('td');
+          td.colSpan = 2;
+          td.textContent = item.value;
+          tr.append(th, td);
+          tfoot.append(tr);
+        }
+        table.replaceChildren(thead, tbody, tfoot);
+        const extras: string[] = [];
+        extras.push('Matches bill.txt totals — the padded text stays the download original.');
+        if (parsed.longNames > 0) extras.push('Long names wrap here without moving amounts.');
+        extras.push('Calculated locally in this tab. Use Print bill for a clean paper copy.');
+        note.textContent = extras.join(' ');
+        receipt.hidden = false;
+        root.dataset.billReady = 'true';
+      };
+      form.addEventListener('input', () => {
+        updateLive();
+      });
+      form.addEventListener('submit', () => {
+        window.setTimeout(() => {
+          updateLive();
+          updateReceipt();
+        }, 120);
+      });
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          window.setTimeout(() => {
+            updateLive();
+            updateReceipt();
+          }, 0);
+        });
+      }
+      new MutationObserver(updateReceipt).observe(outputStage, { childList: true, characterData: true, subtree: true });
+      if (metaEl) new MutationObserver(updateReceipt).observe(metaEl, { childList: true, characterData: true, subtree: true });
+      updateLive();
+      updateReceipt();
+    }
+  })();
+</script>

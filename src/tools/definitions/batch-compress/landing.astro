@@ -2,42 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose the image files to compress in one run.",
-  "Set Format to JPG, WebP, or PNG and Quality, 70 by default.",
-  "Select Batch Compress and download the ZIP or the single file.",
-];
-const formatChoices = [
+const { marketing, slug } = Astro.props;
+
+const compressChoices = [
   {
-    situation: 'Photographs for upload forms',
-    advice: 'Keep the default JPG at Quality 70. A noisy 240 × 160 PNG keeps its pixels while shrinking to less than half its bytes, which clears most portal limits.',
+    situation: 'Camera photos vs. transparent icons',
+    advice: 'Leave Format on jpg at Quality 70–82 for opaque photos. Switch to webp for screenshots or logos with transparent backgrounds—canvas JPG encoding lacks alpha and renders transparent pixels dark.',
   },
   {
-    situation: 'Graphics with transparency',
-    advice: 'Switch Format to PNG or WebP before running. JPG has no alpha channel, so transparent corners in icons would fill with a solid color.',
+    situation: 'Must stay under an exact byte cap like 250 KB',
+    advice: 'Batch Compress applies one Quality percentage and reports the resulting bytes afterward. When an upload portal sets a hard KB limit on one image, target that exact byte ceiling directly.',
+    next: { label: 'Hit an exact byte limit in Compress Image', href: '/image-tools/compress-image/' },
   },
   {
-    situation: 'One file needs its own ceiling',
-    advice: 'When a single photo must fit an exact byte limit rather than a shared quality, compress it against that number directly.',
-    next: { label: 'Fit one image under a byte limit', href: '/image-tools/compress-image/' },
+    situation: 'Images are still heavy because pixel size is huge',
+    advice: 'Compression preserves original pixel width and height up to 40 megapixels. Lowering pixel dimensions on up to 10 large photos first often saves more space than dropping Quality alone.',
+    next: { label: 'Downscale up to 10 images in Bulk Resize Images', href: '/image-tools/bulk-resize-images/' },
   },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="compress-three-to-jpg">
-    <h2 id="compress-three-to-jpg" tabindex="-1">Example: three PNGs to JPG at Quality 70</h2>
-    <p>Selecting a noisy 240 × 160 photo, a 240 × 120 gradient scene, and a tiny 48 × 32 solid at <strong>Format</strong> JPG and <strong>Quality</strong> 70 downloads <strong>converted-images.zip</strong> with three renamed .jpg entries. The confirmation reads “Converted 3 image(s) to JPG. Delivered as ZIP.” beside a per-file savings table.</p>
-    <p>A single file downloads alone with no ZIP step. One undecodable file stops the whole batch with the decoder message, a 21-file selection fails instead of trimming to 20, and Quality rounds and clamps to 1–100.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="batch-compress-example">
+    <h2 id="batch-compress-example" tabindex="-1">Example: Three PNGs compressed to JPG at Quality 70</h2>
+    <p>Compressing three PNGs—a 240 × 160 noisy photo (115 KB), a 240 × 120 gradient, and a 48 × 32 solid swatch—at default <strong>Format: jpg</strong> and <strong>Quality: 70</strong> keeps every file at its exact pixel width and height, shrinks the noisy photo by over half, and downloads one <code>converted-images.zip</code> containing <code>noisy-photo.jpg</code>, <code>gradient-scene.jpg</code>, and <code>tiny-solid.jpg</code> alongside a per-file <strong>Original / Compressed / Saved</strong> table.</p>
+    <p>Selecting just 1 file skips the ZIP and downloads the single image directly. Because all selected images decode up front with a hard 20-file cap, one unreadable file or picking 21+ images cancels the entire run; Safari/WebKit browsers may also fall back to PNG bytes when asked for WebP.</p>
   </section>
+
   <ToolGuideOptions
-    id="jpg-webp-or-png"
-    title="JPG, WebP, or PNG output?"
-    intro="Match the format to the content: photos shrink best as JPG, artwork needs alpha."
-    options={formatChoices}
+    id="batch-compress-decisions"
+    title="Choosing Format, Quality, or a byte-targeted tool"
+    intro="Match the output format to whether your images contain transparency or need strict byte limits."
+    options={compressChoices}
   />
 </ToolLandingGuide>

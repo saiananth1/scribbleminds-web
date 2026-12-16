@@ -29,6 +29,20 @@ function fieldLabels(tool: ToolDefinition) {
 // Offer a question only when there is a specific answer beyond the steps.
 export function landingFaqs(tool: ToolDefinition, marketing: ToolMarketingContent) {
   if (marketing.faqs.length) return marketing.faqs;
+  if (tool.slug === 'audio-pitch') return [
+    {
+      question: "Why does the end go silent when I raise the pitch?",
+      answer: "Higher shifts consume the source faster while the render keeps the input length. At +2 semitones (about 1.12×), a 4.00-second clip ends its audio near 3.56 seconds and the rest renders silent. The file duration does not change.",
+    },
+    {
+      question: "Why is the ending missing when I lower the pitch?",
+      answer: "Lower shifts play the source slower, but the render still keeps the input length, so only the opening fits. At −12 semitones (half speed), a 4.00-second clip keeps about the first 2.00 seconds of audio. The file duration does not change.",
+    },
+    {
+      question: "Which files and values work?",
+      answer: "Choose MP3, WAV, OGG, M4A, FLAC, or WebM up to 50 MB that this browser can decode. Unsupported audio reports “Could not decode audio in this browser.” Semitones clamp to −24…+24 at 100 cents each, and everything runs locally in your browser.",
+    },
+  ];
   if (tool.slug === 'csv-formatter') return [{
     question: 'Why did my CSV come out as a single column?',
     answer: 'Check the first line. Remove any blank line above the header and make sure the header uses the same separator as the data. The Delimiter setting only changes the output.',

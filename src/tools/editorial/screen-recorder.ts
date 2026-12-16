@@ -4,47 +4,47 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Screen Recorder — Capture Tab, Window, Screen',
-      description: 'Record a browser tab, application window, or full screen with optional system audio, then review the capture and download the video file.',
+      title: 'Screen Recorder — Capture Screen, Window & Tab',
+      description: 'Record a browser tab, app window, or entire screen with optional system audio on your device, preview the clip, and download WebM or MP4.',
     },
     marketing: {
-      subtitle: 'Start a recording, choose a tab, window, or screen in the browser prompt, then stop and download the captured video.',
-      howToHeading: 'Record your screen in this browser',
+      subtitle: 'Capture a single browser tab, an application window, or your full screen and download the finished recording.',
+      howToHeading: 'Record your screen, window, or browser tab',
       howToSteps: [
-        'Select Start Recording and choose a tab, window, or entire screen in the browser prompt.',
-        'Include audio if the prompt offers it for your selected source, then perform the steps to capture.',
-        'Select Stop, review the preview and status, then download the recorded video file.',
+        'Select Open Screen Recorder to launch the recording studio.',
+        'Click Start Recording, pick a tab, window, or screen in the browser prompt, and toggle audio if offered.',
+        'Select Stop when done, review the video preview, and click Download recording.',
       ],
       features: [
         {
-          icon: 'zap',
-          title: 'Tab, window, or full screen',
-          body: 'The browser prompt lists every shareable surface, and only the source you pick is captured — nothing else is recorded.',
+          icon: 'eye',
+          title: 'Live capture preview and timer',
+          body: 'Displays a muted live feed of your selected screen area alongside a running timer while recording.',
         },
         {
-          icon: 'info',
-          title: 'Audio depends on the source',
-          body: 'System or tab audio is requested with the capture, but whether sound is offered or shared depends on your browser and source.',
+          icon: 'shield',
+          title: 'Browser-prompted source isolation',
+          body: 'Captures only the tab, window, or display you explicitly authorize in your browser’s sharing dialog.',
         },
         {
           icon: 'download',
-          title: 'Review before downloading',
-          body: 'Stopping fills an inline preview with the recorded clip and a download link, so confirm the capture before saving.',
+          title: 'Instant playback before saving',
+          body: 'Renders the finished WebM or MP4 recording directly in a playable video player beside Download recording.',
         },
       ],
       faqsHeading: 'Screen Recorder questions',
       faqs: [
         {
-          question: 'Why did no audio record with my screen?',
-          answer: 'Audio is requested as video plus audio, but the browser prompt decides per source — some windows and screens share no sound. Re-record and tick the audio or tab-audio option if the prompt shows one.',
+          question: 'Why is audio missing when I record a window or entire screen?',
+          answer: 'The studio requests both video and audio from your browser, but operating systems and browsers often offer audio capture only when you share a single browser tab (or check the share-audio toggle in the prompt).',
         },
         {
-          question: 'Why did recording stop when I left the page?',
-          answer: 'Capture follows the shared surface and the recorder page must stay alive; closing or navigating away ends the stream. Keep the recorder page open until you press Stop.',
+          question: 'How do I stop the recording and get the download button?',
+          answer: 'Click the Stop button inside the Screen Recorder studio. Stopping ends the display stream and builds the playable video preview and Download recording button.',
         },
         {
-          question: 'Will my recording download as MP4 or WebM?',
-          answer: 'The studio picks the first supported format — usually WebM with VP9 or VP8 — and saves MP4 only where your browser encodes it. The file downloads as recording plus a timestamp.',
+          question: 'Can I record my microphone or webcam picture-in-picture at the same time?',
+          answer: 'No. Screen Recorder captures only the display or tab stream and optional share-prompt audio. Use Webcam Recorder for camera plus mic, or Voice Recorder for audio-only narration.',
         },
       ],
       relatedSlugs: ['webcam-recorder', 'voice-recorder', 'video-trim'],

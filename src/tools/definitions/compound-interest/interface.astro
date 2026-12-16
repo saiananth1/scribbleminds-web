@@ -1,0 +1,478 @@
+<div class="compound-frame">
+  <slot />
+</div>
+
+<style>
+  .compound-frame {
+    display: contents;
+  }
+
+  .compound-frame :global(.compound-preview) {
+    display: grid;
+    gap: 10px;
+    margin-block: 4px 0;
+    padding: 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .compound-frame :global(.compound-eyebrow) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+
+  .compound-frame :global(.compound-readout) {
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    font-weight: 650;
+    line-height: 1.4;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .compound-frame :global(.compound-bar-title) {
+    margin: 2px 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .compound-frame :global(.compound-track) {
+    display: flex;
+    block-size: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--canvas);
+    min-inline-size: 0;
+  }
+
+  .compound-frame :global(.compound-seg) {
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .compound-frame :global(.compound-seg.is-deposits) {
+    background: color-mix(in srgb, var(--primary) 30%, var(--canvas));
+  }
+
+  .compound-frame :global(.compound-seg.is-interest) {
+    background: var(--primary);
+  }
+
+  .compound-frame :global(.compound-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+
+  .compound-frame :global(.compound-legend li) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .compound-frame :global(.compound-swatch) {
+    inline-size: 10px;
+    block-size: 10px;
+    flex: none;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+  }
+
+  .compound-frame :global(.compound-swatch.is-deposits) {
+    background: color-mix(in srgb, var(--primary) 30%, var(--canvas));
+  }
+
+  .compound-frame :global(.compound-swatch.is-interest) {
+    background: var(--primary);
+  }
+
+  .compound-frame :global(.compound-swatch.is-balance) {
+    background: var(--primary);
+    border-color: var(--primary);
+    border-radius: 999px;
+  }
+
+  .compound-frame :global(.compound-swatch.is-paidin) {
+    background: transparent;
+    border-top: 2px dashed var(--muted);
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    block-size: 0;
+    inline-size: 22px;
+  }
+
+  .compound-frame :global(.compound-curve) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--canvas);
+  }
+
+  .compound-frame :global(.compound-curve .is-balance) {
+    fill: none;
+    stroke: var(--primary);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .compound-frame :global(.compound-curve .is-paidin) {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+  }
+
+  .compound-frame :global(.compound-curve .is-dot) {
+    fill: var(--primary-pressed);
+    stroke: var(--canvas);
+    stroke-width: 1.5;
+  }
+
+  .compound-frame :global(.compound-curve .is-dot-end) {
+    fill: var(--ink);
+  }
+
+  .compound-frame :global(.compound-caption) {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+  }
+
+  .compound-frame :global(.compound-hint) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--primary-tint);
+    border-inline-start: 3px solid var(--primary);
+    overflow-wrap: anywhere;
+  }
+
+  .compound-frame :global(.compound-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    max-inline-size: 70ch;
+  }
+
+  @media (max-width: 479px) {
+    .compound-frame :global(.compound-preview) {
+      padding: 10px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const SVG_NS: string = "http://www.w3.org/2000/svg";
+    const WIDTH: number = 320;
+    const HEIGHT: number = 120;
+    const PAD: number = 14;
+    const SAMPLES: number = 48;
+
+    const fmt2 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    const pct1 = (n: number): string => {
+      return n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    };
+
+    const clampPct = (n: number): number => {
+      if (!Number.isFinite(n)) return 0;
+      if (n < 0) return 0;
+      if (n > 100) return 100;
+      return n;
+    };
+
+    const parseWithFallback = (el: HTMLInputElement | null, fallback: number): number => {
+      if (!el) return fallback;
+      const text: string = el.value.trim();
+      if (text === "") return 0;
+      const v: number = Number(text);
+      return Number.isFinite(v) ? v : fallback;
+    };
+
+    const setWidth = (el: HTMLElement, pct: number): void => {
+      el.style.width = clampPct(pct).toFixed(2) + "%";
+    };
+
+    const init = (form: HTMLFormElement): void => {
+      if (form.dataset.compoundEnhanced === "true") return;
+      const principalEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="principal"]');
+      const rateEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="rate"]');
+      const yearsEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="years"]');
+      const monthlyEl: HTMLInputElement | null = form.querySelector<HTMLInputElement>('input[name="monthly"]');
+      const freqEl: HTMLSelectElement | null = form.querySelector<HTMLSelectElement>('select[name="frequency"]');
+      const fields: Element | null = form.querySelector(".wb-fields");
+      if (!principalEl || !rateEl || !yearsEl || !monthlyEl || !freqEl || !fields) return;
+      form.dataset.compoundEnhanced = "true";
+
+      const preview: HTMLDivElement = document.createElement("div");
+      preview.className = "compound-preview";
+
+      const eyebrow: HTMLParagraphElement = document.createElement("p");
+      eyebrow.className = "compound-eyebrow";
+      eyebrow.textContent = "Growth preview";
+      preview.append(eyebrow);
+
+      const readout: HTMLParagraphElement = document.createElement("p");
+      readout.className = "compound-readout";
+      readout.setAttribute("aria-live", "polite");
+      preview.append(readout);
+
+      const barTitle: HTMLParagraphElement = document.createElement("p");
+      barTitle.className = "compound-bar-title";
+      barTitle.textContent = "What the ending balance is made of";
+      preview.append(barTitle);
+
+      const track: HTMLDivElement = document.createElement("div");
+      track.className = "compound-track";
+      track.setAttribute("aria-hidden", "true");
+      const segDeposits: HTMLDivElement = document.createElement("div");
+      segDeposits.className = "compound-seg is-deposits";
+      const segInterest: HTMLDivElement = document.createElement("div");
+      segInterest.className = "compound-seg is-interest";
+      track.append(segDeposits, segInterest);
+      preview.append(track);
+
+      const legend: HTMLUListElement = document.createElement("ul");
+      legend.className = "compound-legend";
+      const depItem: HTMLLIElement = document.createElement("li");
+      const depSwatch: HTMLSpanElement = document.createElement("span");
+      depSwatch.className = "compound-swatch is-deposits";
+      depSwatch.setAttribute("aria-hidden", "true");
+      const depText: HTMLSpanElement = document.createElement("span");
+      depItem.append(depSwatch, depText);
+      const intItem: HTMLLIElement = document.createElement("li");
+      const intSwatch: HTMLSpanElement = document.createElement("span");
+      intSwatch.className = "compound-swatch is-interest";
+      intSwatch.setAttribute("aria-hidden", "true");
+      const intText: HTMLSpanElement = document.createElement("span");
+      intItem.append(intSwatch, intText);
+      legend.append(depItem, intItem);
+      preview.append(legend);
+
+      const svg: Element = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("viewBox", "0 0 " + WIDTH + " " + HEIGHT);
+      svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("compound-curve");
+      const paidPath: Element = document.createElementNS(SVG_NS, "path");
+      paidPath.classList.add("is-paidin");
+      const balancePath: Element = document.createElementNS(SVG_NS, "path");
+      balancePath.classList.add("is-balance");
+      const dotStart: Element = document.createElementNS(SVG_NS, "circle");
+      dotStart.setAttribute("r", "4");
+      dotStart.classList.add("is-dot");
+      const dotEnd: Element = document.createElementNS(SVG_NS, "circle");
+      dotEnd.setAttribute("r", "4");
+      dotEnd.classList.add("is-dot", "is-dot-end");
+      svg.append(paidPath, balancePath, dotStart, dotEnd);
+      preview.append(svg);
+
+      const curveLegend: HTMLUListElement = document.createElement("ul");
+      curveLegend.className = "compound-legend";
+      const balItem: HTMLLIElement = document.createElement("li");
+      const balSwatch: HTMLSpanElement = document.createElement("span");
+      balSwatch.className = "compound-swatch is-balance";
+      balSwatch.setAttribute("aria-hidden", "true");
+      const balText: HTMLSpanElement = document.createElement("span");
+      balText.textContent = "Balance with compounding";
+      balItem.append(balSwatch, balText);
+      const paidItem: HTMLLIElement = document.createElement("li");
+      const paidSwatch: HTMLSpanElement = document.createElement("span");
+      paidSwatch.className = "compound-swatch is-paidin";
+      paidSwatch.setAttribute("aria-hidden", "true");
+      const paidText: HTMLSpanElement = document.createElement("span");
+      paidText.textContent = "Paid in without growth";
+      paidItem.append(paidSwatch, paidText);
+      curveLegend.append(balItem, paidItem);
+      preview.append(curveLegend);
+
+      const caption: HTMLParagraphElement = document.createElement("p");
+      caption.className = "compound-caption";
+      caption.setAttribute("aria-live", "polite");
+      preview.append(caption);
+
+      const hint: HTMLParagraphElement = document.createElement("p");
+      hint.className = "compound-hint";
+      hint.hidden = true;
+      preview.append(hint);
+
+      const note: HTMLParagraphElement = document.createElement("p");
+      note.className = "compound-note";
+      note.textContent = "Preview uses the same month-by-month arithmetic as the result table. Taxes, fees, and inflation are not subtracted. Plain numbers, no currency symbol.";
+      preview.append(note);
+
+      fields.after(preview);
+
+      const update = (): void => {
+        const p: number = Math.max(0, parseWithFallback(principalEl, 10000));
+        const rPct: number = Math.max(0, parseWithFallback(rateEl, 7));
+        const yRaw: number = parseWithFallback(yearsEl, 10);
+        const years: number = Math.max(1, Math.min(100, yRaw));
+        const monthly: number = Math.max(0, parseWithFallback(monthlyEl, 500));
+        const freqRaw: number = Number.isFinite(Number(freqEl.value)) ? Number(freqEl.value) : 12;
+        const perYear: number = Math.min(12, Math.max(1, freqRaw));
+        const totalMonths: number = years * 12;
+        let balance: number = p;
+        const balances: Array<number> = [p];
+        for (let m: number = 1; m <= totalMonths; m += 1) {
+          balance += monthly;
+          if (m % (12 / perYear) === 0) {
+            balance *= 1 + rPct / 100 / perYear;
+          }
+          balances.push(balance);
+        }
+        const months: number = balances.length - 1;
+        const contributed: number = p + monthly * totalMonths;
+        const interest: number = balance - contributed;
+        const share: number = balance > 0 ? (interest / balance) * 100 : 0;
+
+        if (!(balance > 0)) {
+          readout.textContent = "No ending balance yet at these entries (0.00).";
+        } else if (Math.abs(interest) < 0.005) {
+          readout.textContent = "Future " + fmt2(balance) + " equals deposits of " + fmt2(contributed) + " with no growth at 0%.";
+        } else {
+          readout.textContent =
+            "Future " + fmt2(balance) + " from " + fmt2(contributed) + " paid in plus " + fmt2(interest) +
+            " growth (" + pct1(share) + "% of the ending balance).";
+        }
+
+        setWidth(segDeposits, balance > 0 ? (contributed / balance) * 100 : 0);
+        setWidth(segInterest, balance > 0 ? (interest / balance) * 100 : 0);
+        depText.textContent = "Paid in " + fmt2(Math.max(0, contributed));
+        intText.textContent = "Growth " + fmt2(Math.max(0, interest));
+
+        const hi: number = Math.max(p, balance);
+        const lo: number = Math.min(p, balance);
+        const span: number = hi - lo;
+        const idxAt = (i: number): number => {
+          if (SAMPLES === 0) return 0;
+          return Math.min(balances.length - 1, Math.round((i / SAMPLES) * (balances.length - 1)));
+        };
+        const xAt = (i: number): string => (PAD + (i / SAMPLES) * (WIDTH - PAD * 2)).toFixed(1);
+        const yAt = (v: number): string => {
+          const clamped: number = span === 0 ? 0.5 : (Math.min(hi, Math.max(lo, v)) - lo) / span;
+          return (HEIGHT - PAD - clamped * (HEIGHT - PAD * 2)).toFixed(1);
+        };
+        let balD: string = "";
+        let paidD: string = "";
+        for (let i: number = 0; i <= SAMPLES; i += 1) {
+          const idx: number = idxAt(i);
+          const bv: number = balances[idx] ?? p;
+          const pv: number = p + monthly * idx;
+          balD += (i === 0 ? "M" : "L") + xAt(i) + " " + yAt(bv);
+          paidD += (i === 0 ? "M" : "L") + xAt(i) + " " + yAt(pv);
+        }
+        balancePath.setAttribute("d", balD);
+        paidPath.setAttribute("d", paidD);
+        dotStart.setAttribute("cx", xAt(0));
+        dotStart.setAttribute("cy", yAt(p));
+        dotEnd.setAttribute("cx", xAt(SAMPLES));
+        dotEnd.setAttribute("cy", yAt(balance));
+
+        const prevIdx: number = Math.max(0, balances.length - 1 - 12);
+        const prevBalance: number = balances[prevIdx] ?? p;
+        const finalMonths: number = balances.length - 1 - prevIdx;
+        const finalDeposits: number = monthly * finalMonths;
+        const finalGrowth: number = balance - prevBalance - finalDeposits;
+        const yearsLabel: string = months === 1 ? "1 month" : months + " months";
+        if (!(balance > 0)) {
+          caption.textContent = "Enter a starting balance or a monthly contribution to trace the curve.";
+        } else if (Math.abs(interest) < 0.005) {
+          caption.textContent = "Over " + yearsLabel + ", every unit of the ending balance was paid in. Add a rate above 0% to see compounding lift the solid line above the dashed paid-in line.";
+        } else {
+          caption.textContent =
+            "Over " + yearsLabel + ", growth supplies " + fmt2(interest) + " of the " + fmt2(balance) +
+            " ending balance. The final 12 months add " + fmt2(finalDeposits) + " in deposits and " + fmt2(Math.max(0, finalGrowth)) + " in growth.";
+        }
+
+        const notes: Array<string> = [];
+        const blanks: boolean =
+          principalEl.value.trim() === "" || rateEl.value.trim() === "" || yearsEl.value.trim() === "" || monthlyEl.value.trim() === "";
+        if (blanks) notes.push("Blank entries count as 0, except blank Years counts as 1 year.");
+        const rawTexts: Array<string> = [principalEl.value, rateEl.value, yearsEl.value, monthlyEl.value];
+        let hasNegative: boolean = false;
+        let hasFallback: boolean = false;
+        for (const t of rawTexts) {
+          const s: string = t.trim();
+          if (s === "") continue;
+          const v: number = Number(s);
+          if (!Number.isFinite(v)) {
+            hasFallback = true;
+          } else if (v < 0) {
+            hasNegative = true;
+          }
+        }
+        if (hasNegative) notes.push("Negative entries are floored to 0.");
+        if (hasFallback) notes.push("Non-numeric entries use the tool defaults.");
+        if (yRaw < 1 || yRaw > 100) notes.push("Years is clamped to 1\u2013100; this preview uses " + String(years) + ".");
+        if (monthly > 0 && perYear !== 12) {
+          notes.push("Deposits are added each month before each compounding boundary, so Quarterly or Annually can read higher than Monthly while Monthly contribution is above 0.");
+        }
+        hint.hidden = notes.length === 0;
+        hint.textContent = notes.join(" ");
+      };
+
+      principalEl.addEventListener("input", update);
+      rateEl.addEventListener("input", update);
+      yearsEl.addEventListener("input", update);
+      monthlyEl.addEventListener("input", update);
+      freqEl.addEventListener("change", update);
+      form.addEventListener("submit", () => window.setTimeout(update, 0));
+      form.addEventListener("reset", () => window.setTimeout(update, 0));
+      const clearBtn: HTMLElement | null = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) clearBtn.addEventListener("click", () => window.setTimeout(update, 0));
+      update();
+    };
+
+    const boot = (): void => {
+      document.querySelectorAll<HTMLFormElement>("form[data-workbench-tool]").forEach((form) => {
+        try {
+          const cfg = JSON.parse(form.getAttribute("data-workbench-tool") || "{}") as { slug?: string };
+          if (cfg.slug === "compound-interest") init(form);
+        } catch {
+          return;
+        }
+      });
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>

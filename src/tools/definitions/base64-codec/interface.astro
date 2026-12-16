@@ -1,0 +1,442 @@
+---
+/*
+Live format inspector for Base64 Codec.
+Decision: the tool's real choice is encode-vs-decode plus standard-vs-URL-safe,
+and failures come from padding, alphabet mix-ups and invalid characters. The
+stock workbench only shows the converted result after a run, so this panel adds
+a read-only preview bound to the same textarea and both selects: live size and
+padding math, alphabet detection, a standard/URL-safe comparison when encoding,
+and a decoded preview with verbatim error wording when decoding. It never
+duplicates the Convert action and only reads the real controls.
+*/
+---
+<div class="b64i-live">
+  <slot />
+  <section class="b64i-panel" aria-labelledby="b64i-title" data-b64i-panel>
+    <div class="b64i-head">
+      <h2 id="b64i-title">Live format inspector</h2>
+      <p class="b64i-summary" data-b64i-summary aria-live="polite">Type or paste into Text or Base64 string above to inspect size, alphabet and padding before selecting Convert Base64.</p>
+    </div>
+    <p class="b64i-note">This preview reads the same <strong>Text or Base64 string</strong> box, <strong>Operation</strong> and <strong>Variant</strong> settings as Convert Base64. Nothing here converts or copies; the result still comes from the Output panel.</p>
+    <dl class="b64i-stats">
+      <div class="b64i-stat">
+        <dt data-b64i-k1>Input</dt>
+        <dd data-b64i-v1>Waiting for input.</dd>
+      </div>
+      <div class="b64i-stat">
+        <dt data-b64i-k2>Output</dt>
+        <dd data-b64i-v2>Waiting for input.</dd>
+      </div>
+      <div class="b64i-stat">
+        <dt data-b64i-k3>Padding</dt>
+        <dd data-b64i-v3>Waiting for input.</dd>
+      </div>
+      <div class="b64i-stat">
+        <dt data-b64i-k4>Alphabet</dt>
+        <dd data-b64i-v4>Waiting for input.</dd>
+      </div>
+    </dl>
+    <div class="b64i-compare" data-b64i-compare>
+      <p class="b64i-badge" data-b64i-diff>Variant comparison appears here.</p>
+      <div class="b64i-cols">
+        <figure class="b64i-out">
+          <figcaption>Standard</figcaption>
+          <code data-b64i-std>Waiting for input.</code>
+        </figure>
+        <figure class="b64i-out">
+          <figcaption>URL-safe</figcaption>
+          <code data-b64i-url>Waiting for input.</code>
+        </figure>
+      </div>
+    </div>
+    <div class="b64i-decoded" data-b64i-decoded-wrap hidden>
+      <p class="b64i-decoded-label">Decoded preview</p>
+      <code class="b64i-decoded-text" data-b64i-decoded></code>
+    </div>
+    <p class="b64i-foot" data-b64i-encode-note>Variant matters only when encoding: URL-safe swaps plus to hyphen and slash to underscore, then strips trailing equals signs. Decoding accepts both alphabets under either setting.</p>
+    <p class="b64i-foot" data-b64i-decode-note hidden>Decoding trims outer whitespace and restores missing padding automatically. Only a length that cannot be repaired, or characters outside both alphabets, reports Input is not valid Base64.</p>
+  </section>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-b64i-panel]');
+    if (root === null) return;
+    const scope = root.closest('.b64i-live');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const action = form.querySelector<HTMLSelectElement>('select[name="action"]');
+    const variant = form.querySelector<HTMLSelectElement>('select[name="urlSafe"]');
+    if (input === null || action === null || variant === null) return;
+    const summary = root.querySelector<HTMLElement>('[data-b64i-summary]');
+    const k1 = root.querySelector<HTMLElement>('[data-b64i-k1]');
+    const v1 = root.querySelector<HTMLElement>('[data-b64i-v1]');
+    const k2 = root.querySelector<HTMLElement>('[data-b64i-k2]');
+    const v2 = root.querySelector<HTMLElement>('[data-b64i-v2]');
+    const k3 = root.querySelector<HTMLElement>('[data-b64i-k3]');
+    const v3 = root.querySelector<HTMLElement>('[data-b64i-v3]');
+    const k4 = root.querySelector<HTMLElement>('[data-b64i-k4]');
+    const v4 = root.querySelector<HTMLElement>('[data-b64i-v4]');
+    const compare = root.querySelector<HTMLElement>('[data-b64i-compare]');
+    const stdCode = root.querySelector<HTMLElement>('[data-b64i-std]');
+    const urlCode = root.querySelector<HTMLElement>('[data-b64i-url]');
+    const diffBadge = root.querySelector<HTMLElement>('[data-b64i-diff]');
+    const decodedWrap = root.querySelector<HTMLElement>('[data-b64i-decoded-wrap]');
+    const decodedCode = root.querySelector<HTMLElement>('[data-b64i-decoded]');
+    const encodeNote = root.querySelector<HTMLElement>('[data-b64i-encode-note]');
+    const decodeNote = root.querySelector<HTMLElement>('[data-b64i-decode-note]');
+    if (
+      summary === null || k1 === null || v1 === null || k2 === null || v2 === null ||
+      k3 === null || v3 === null || k4 === null || v4 === null || compare === null ||
+      stdCode === null || urlCode === null || diffBadge === null ||
+      decodedWrap === null || decodedCode === null || encodeNote === null || decodeNote === null
+    ) return;
+
+    const MAX_LIVE = 20000;
+    const PREVIEW_CHARS = 96;
+
+    function utf8Bytes(value: string): number {
+      return new TextEncoder().encode(value).length;
+    }
+
+    function encodeStandard(value: string): string {
+      const bytes = new TextEncoder().encode(value);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i] as number);
+      return btoa(bin);
+    }
+
+    function toUrlSafe(b64: string): string {
+      return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function truncate(value: string, max: number): string {
+      return value.length > max ? value.slice(0, max) + '…' : value;
+    }
+
+    function plural(n: number, one: string, many: string): string {
+      return n + ' ' + (n === 1 ? one : many);
+    }
+
+    function countDiff(a: string, b: string): number {
+      const n = Math.max(a.length, b.length);
+      let d = 0;
+      for (let i = 0; i < n; i += 1) {
+        if (a.charAt(i) !== b.charAt(i)) d += 1;
+      }
+      return d;
+    }
+
+    function setStat(k: HTMLElement, v: HTMLElement, key: string, value: string): void {
+      k.textContent = key;
+      v.textContent = value;
+    }
+
+    const showMode = (isDecode: boolean): void => {
+      compare.hidden = isDecode;
+      decodedWrap.hidden = !isDecode;
+      encodeNote.hidden = isDecode;
+      decodeNote.hidden = !isDecode;
+    }
+
+    const renderEmpty = (): void => {
+      showMode(action.value === 'decode');
+      summary.textContent = 'Type or paste into Text or Base64 string above to inspect size, alphabet and padding before selecting Convert Base64.';
+      setStat(k1, v1, 'Input', 'Waiting for input.');
+      setStat(k2, v2, 'Output', 'Waiting for input.');
+      setStat(k3, v3, 'Padding', 'Waiting for input.');
+      setStat(k4, v4, 'Alphabet', 'Waiting for input.');
+      diffBadge.textContent = 'Variant comparison appears here.';
+      stdCode.textContent = 'Waiting for input.';
+      urlCode.textContent = 'Waiting for input.';
+      decodedCode.textContent = '';
+    }
+
+    const renderEncode = (raw: string): void => {
+      showMode(false);
+      const chars = Array.from(raw).length;
+      const bytes = utf8Bytes(raw);
+      const variantLabel = variant.value === 'url' ? 'URL-safe' : 'standard';
+      if (raw.length > MAX_LIVE) {
+        summary.textContent = 'Long input: ' + plural(chars, 'character', 'characters') + ' (' + plural(bytes, 'UTF-8 byte', 'UTF-8 bytes') + '). Live encoding is paused; select Convert Base64 for the full result.';
+        setStat(k1, v1, 'Input', plural(chars, 'character', 'characters') + ' · ' + plural(bytes, 'UTF-8 byte', 'UTF-8 bytes'));
+        setStat(k2, v2, 'Output (' + variantLabel + ')', 'Too long for a live preview.');
+        setStat(k3, v3, 'Padding', 'Computed when you convert.');
+        setStat(k4, v4, 'Alphabet', variantLabel + ' selected.');
+        diffBadge.textContent = 'Variant comparison paused for long input.';
+        stdCode.textContent = 'Too long for a live preview.';
+        urlCode.textContent = 'Too long for a live preview.';
+        return;
+      }
+      let std: string;
+      try {
+        std = encodeStandard(raw);
+      } catch (err) {
+        void err;
+        summary.textContent = 'This text cannot be previewed live; select Convert Base64 to see the reported error.';
+        setStat(k1, v1, 'Input', plural(chars, 'character', 'characters'));
+        setStat(k2, v2, 'Output (' + variantLabel + ')', 'Preview unavailable.');
+        setStat(k3, v3, 'Padding', 'Preview unavailable.');
+        setStat(k4, v4, 'Alphabet', variantLabel + ' selected.');
+        return;
+      }
+      const url = toUrlSafe(std);
+      const selected = variant.value === 'url' ? url : std;
+      const padCount = (3 - (bytes % 3)) % 3;
+      const padText = variant.value === 'url'
+        ? (padCount === 0 ? 'No padding: length is already a multiple of 4, so both variants agree here.' : 'No trailing equals signs: URL-safe strips the ' + plural(padCount, 'pad character', 'pad characters') + ' standard output keeps.')
+        : (padCount === 0 ? 'None needed: output length is already a multiple of 4.' : plural(padCount, 'trailing equals sign', 'trailing equals signs') + ' pad the output to a multiple of 4.');
+      summary.textContent = 'Ready to encode ' + plural(chars, 'character', 'characters') + ' (' + plural(bytes, 'UTF-8 byte', 'UTF-8 bytes') + ') as ' + variantLabel + ': ' + plural(selected.length, 'Base64 character', 'Base64 characters') + '.';
+      setStat(k1, v1, 'Input', plural(chars, 'character', 'characters') + ' · ' + plural(bytes, 'UTF-8 byte', 'UTF-8 bytes'));
+      setStat(k2, v2, 'Output (' + variantLabel + ')', plural(selected.length, 'character', 'characters'));
+      setStat(k3, v3, 'Padding', padText);
+      const diff = countDiff(std, url);
+      if (diff === 0) {
+        setStat(k4, v4, 'Alphabet', 'Identical: either variant produces the same text for this input.');
+        diffBadge.textContent = 'Identical for this input: either variant decodes to the same text.';
+      } else {
+        setStat(k4, v4, 'Alphabet', variantLabel + ' selected; ' + plural(diff, 'character differs', 'characters differ') + ' from the other variant.');
+        diffBadge.textContent = 'Differs in ' + plural(diff, 'character', 'characters') + ': pick the alphabet your destination accepts.';
+      }
+      stdCode.textContent = truncate(std, PREVIEW_CHARS);
+      urlCode.textContent = truncate(url, PREVIEW_CHARS);
+    }
+
+    const renderDecode = (raw: string): void => {
+      showMode(true);
+      const trimmed = raw.trim();
+      if (trimmed === '') {
+        summary.textContent = 'Only whitespace: decoding trims the ends, so this converts to an empty result.';
+        setStat(k1, v1, 'Base64 length (trimmed)', '0 characters after trimming.');
+        setStat(k2, v2, 'Padding', 'None present; none needed.');
+        setStat(k3, v3, 'Alphabet detected', 'No alphabet characters.');
+        setStat(k4, v4, 'Decoded size', 'Empty result.');
+        decodedCode.textContent = '';
+        return;
+      }
+      const hasStd = /[+/]/.test(trimmed);
+      const hasUrl = /[-_]/.test(trimmed);
+      const hasBad = /[^A-Za-z0-9+/=_\-\s]/.test(trimmed);
+      const alphabet = hasBad
+        ? 'Contains characters outside both alphabets.'
+        : (hasStd && hasUrl)
+          ? 'Mixed standard and URL-safe characters; both decode here.'
+          : hasStd
+            ? 'Standard characters (+, /) present.'
+            : hasUrl
+              ? 'URL-safe characters (-, _) present.'
+              : 'Shared letters and digits only; either alphabet fits.';
+      const presentMatch = trimmed.match(/=+$/);
+      const present = presentMatch !== null ? presentMatch[0].length : 0;
+      const added = (4 - (trimmed.length % 4)) % 4;
+      const padText = (trimmed.length % 4 === 1)
+        ? 'Length cannot be repaired to a multiple of 4.'
+        : (added > 0
+          ? plural(added, 'equals sign restored', 'equals signs restored') + ' automatically' + (present > 0 ? '; ' + plural(present, 'present', 'present') + ' kept.' : '.')
+          : (present > 0 ? plural(present, 'equals sign present', 'equals signs present') + '; none added.' : 'None needed: length is already a multiple of 4.'));
+      const norm = trimmed.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = norm + '='.repeat(added);
+      let text = '';
+      let ok = true;
+      try {
+        const bin = atob(padded);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        text = new TextDecoder().decode(bytes);
+      } catch (err) {
+        void err;
+        ok = false;
+      }
+      if (!ok) {
+        summary.textContent = 'This input is not valid Base64 under either alphabet, so Convert Base64 reports Input is not valid Base64.';
+        setStat(k1, v1, 'Base64 length (trimmed)', plural(trimmed.length, 'character', 'characters') + '.');
+        setStat(k2, v2, 'Padding', padText);
+        setStat(k3, v3, 'Alphabet detected', alphabet);
+        setStat(k4, v4, 'Decoded size', 'No decoded output.');
+        decodedCode.textContent = '';
+        return;
+      }
+      const decChars = Array.from(text).length;
+      const decBytes = utf8Bytes(text);
+      const preview = text === '' ? '(empty string)' : truncate(text, 160);
+      summary.textContent = 'Valid Base64: ' + plural(trimmed.length, 'Base64 character', 'Base64 characters') + ' decode to ' + plural(decChars, 'character', 'characters') + ' (' + plural(decBytes, 'UTF-8 byte', 'UTF-8 bytes') + '). Variant is ignored when decoding.';
+      setStat(k1, v1, 'Base64 length (trimmed)', plural(trimmed.length, 'character', 'characters') + '.');
+      setStat(k2, v2, 'Padding', padText);
+      setStat(k3, v3, 'Alphabet detected', alphabet);
+      setStat(k4, v4, 'Decoded size', plural(decChars, 'character', 'characters') + ' · ' + plural(decBytes, 'UTF-8 byte', 'UTF-8 bytes'));
+      decodedCode.textContent = text.length > 160
+        ? preview + ' (showing first 160 of ' + plural(decChars, 'character', 'characters') + '; Convert Base64 gives the full text.)'
+        : preview;
+    }
+
+    const render = (): void => {
+      const raw = input.value;
+      if (raw === '') {
+        renderEmpty();
+        return;
+      }
+      if (action.value === 'decode') renderDecode(raw);
+      else renderEncode(raw);
+    }
+
+    let timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 80);
+    }
+
+    input.addEventListener('input', schedule);
+    action.addEventListener('change', render);
+    variant.addEventListener('change', render);
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', function (): void { window.setTimeout(render, 0); });
+    render();
+  })();
+</script>
+
+<style>
+  .b64i-live {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .b64i-panel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  .b64i-panel [hidden] {
+    display: none !important;
+  }
+  body.tool-workspace-active .b64i-panel {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .b64i-head {
+    display: grid;
+    gap: 6px;
+    margin-block-end: 8px;
+  }
+  .b64i-panel h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .b64i-summary {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--ink);
+  }
+  .b64i-note,
+  .b64i-foot {
+    margin: 8px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .b64i-stats {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .b64i-stat {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: var(--canvas-soft);
+    padding: 10px 12px;
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .b64i-stat dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .b64i-stat dd {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .b64i-compare {
+    margin-block-start: 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .b64i-badge {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--hover);
+    border-inline-start: 3px solid var(--primary);
+    font-size: 0.875rem;
+    color: var(--ink);
+  }
+  .b64i-cols {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 48rem) {
+    .b64i-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .b64i-out {
+    margin: 0;
+    border: 1px solid var(--line);
+    display: grid;
+    gap: 0;
+    min-inline-size: 0;
+  }
+  .b64i-out figcaption {
+    padding: 6px 12px;
+    background: var(--canvas-softer);
+    border-block-end: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .b64i-out code,
+  .b64i-decoded-text {
+    display: block;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--ink);
+  }
+  .b64i-decoded {
+    margin-block-start: 12px;
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .b64i-decoded-label {
+    margin: 0;
+    padding: 6px 12px;
+    background: var(--canvas-softer);
+    border-block-end: 1px solid var(--line);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  @media (max-width: 479px) {
+    .b64i-panel { padding: 16px 14px; }
+  }
+</style>

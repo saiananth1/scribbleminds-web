@@ -1,0 +1,115 @@
+---
+// Still-only, palette-limited conversion aid for AVIF to GIF. Wraps the generic
+// browser workflow on both routes while leaving the working form untouched.
+// The panel below is read-only: bullets state the real engine behavior
+// (AVIS sequences refused, 256-color 1-bit GIF output, blank size keeps
+// dimensions) and the live line mirrors the real Width/Height inputs.
+---
+<div class="avif-gif-scope">
+  
+  <slot />
+<section class="tool-interface-prehero avif-gif-helper" aria-labelledby="avif-gif-helper-title">
+    <h2 class="avif-gif-title" id="avif-gif-helper-title">Still image in, still GIF out</h2>
+    <ul class="avif-gif-list">
+      <li><strong>Still AVIF only.</strong> Animated AVIF sequences are refused here — save one still frame first. Motion never carries over, unlike WebP to GIF.</li>
+      <li><strong>256 colors, hard transparency.</strong> Fully clear pixels stay clear; semi-transparent edges snap fully opaque and smooth gradients band. When soft edges matter more than GIF support, keep full transparency with AVIF to PNG instead.</li>
+      <li><strong>Size fields are optional.</strong> Blank keeps the original dimensions; one value scales proportionally. HDR highlights can shift slightly when mapping to 8-bit sRGB.</li>
+    </ul>
+    <p class="avif-gif-live" data-avif-gif-size-note aria-live="polite">Both size fields blank — the GIF keeps the AVIF's original dimensions.</p>
+  </section>
+</div>
+<script>
+  (function () {
+    var scope = document.querySelector('.avif-gif-scope');
+    if (!scope) return;
+    var form = scope.querySelector('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-browser-tool') || '{}');
+      if (config.slug && config.slug !== 'avif-to-gif') return;
+    } catch (e) { /* fall through: bind by field names */ }
+
+    const note = scope.querySelector('[data-avif-gif-size-note]');
+    if (!note) return;
+    var widthInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+    var heightInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+    if (!widthInput && !heightInput) return;
+
+    function parse(raw: string) {
+      var text = String(raw == null ? '' : raw).trim();
+      if (!text) return { blank: true };
+      var n = Number(text);
+      if (!Number.isInteger(n) || n < 1 || n > 4096) return { invalid: true };
+      return { value: n };
+    }
+
+    const refresh = () => {
+      var w = parse(widthInput ? widthInput.value : '');
+      var h = parse(heightInput ? heightInput.value : '');
+      if (w.invalid || h.invalid) {
+        note.textContent = 'Size fields accept whole pixels from 1 to 4096, or blank for the original size.';
+        return;
+      }
+      if (w.blank && h.blank) {
+        note.textContent = 'Both size fields blank — the GIF keeps the AVIF\u2019s original dimensions.';
+      } else if (!w.blank && h.blank) {
+        note.textContent = 'Width ' + w.value + ' px — height scales proportionally from the AVIF.';
+      } else if (w.blank && !h.blank) {
+        note.textContent = 'Height ' + h.value + ' px — width scales proportionally from the AVIF.';
+      } else {
+        note.textContent = 'Fits within ' + w.value + ' × ' + h.value + ' px — the GIF scales down proportionally without cropping.';
+      }
+    }
+
+    if (widthInput) {
+      widthInput.addEventListener('input', refresh);
+      widthInput.addEventListener('change', refresh);
+    }
+    if (heightInput) {
+      heightInput.addEventListener('input', refresh);
+      heightInput.addEventListener('change', refresh);
+    }
+    form.addEventListener('reset', function () { window.setTimeout(refresh, 0); });
+    refresh();
+  })();
+</script>
+<style>
+  .avif-gif-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .avif-gif-helper {
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .avif-gif-title {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .avif-gif-list {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    display: grid;
+    gap: 8px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .avif-gif-live {
+    margin: 12px 0 0;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

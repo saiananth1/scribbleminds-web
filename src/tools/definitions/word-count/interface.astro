@@ -1,0 +1,176 @@
+---
+---
+<div class="wc-frame">
+  <slot />
+  <aside class="wc-live" aria-labelledby="wc-live-title" data-wc-panel>
+    <h2 id="wc-live-title">Live counts as you type</h2>
+    <p class="wc-summary" data-wc-summary aria-live="polite">Type or import text above to see live counts before selecting Count Text.</p>
+    <dl class="wc-grid">
+      <div><dt>Words</dt><dd data-wc-words>0</dd></div>
+      <div><dt>Characters</dt><dd data-wc-chars>0</dd></div>
+      <div><dt>No spaces</dt><dd data-wc-nospaces>0</dd></div>
+      <div><dt>Lines</dt><dd data-wc-lines>0</dd></div>
+      <div><dt>Sentences</dt><dd data-wc-sentences>0</dd></div>
+      <div><dt>Paragraphs</dt><dd data-wc-paragraphs>0</dd></div>
+      <div><dt>Reading time</dt><dd data-wc-reading>0 min</dd></div>
+    </dl>
+    <p class="wc-note">Mirrors the Output table rules: words split at whitespace, characters include line breaks, reading time is words ÷ 220 rounded up. The Output table stays authoritative after Count Text.</p>
+  </aside>
+</div>
+
+<script>
+  (function (): void {
+    const root = document.querySelector<HTMLElement>('[data-wc-panel]');
+    if (root === null) return;
+    const scope = root.closest('.wc-frame');
+    const form = (scope !== null ? scope.querySelector<HTMLFormElement>('form[data-workbench-tool]') : null)
+      ?? document.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (form === null) return;
+    let slug = '';
+    try {
+      const parsed = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: string };
+      slug = parsed.slug ?? '';
+    } catch (err) {
+      void err;
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'word-count') return;
+    const input = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+    const summary = root.querySelector<HTMLElement>('[data-wc-summary]');
+    const wordsEl = root.querySelector<HTMLElement>('[data-wc-words]');
+    const charsEl = root.querySelector<HTMLElement>('[data-wc-chars]');
+    const noSpacesEl = root.querySelector<HTMLElement>('[data-wc-nospaces]');
+    const linesEl = root.querySelector<HTMLElement>('[data-wc-lines]');
+    const sentencesEl = root.querySelector<HTMLElement>('[data-wc-sentences]');
+    const paragraphsEl = root.querySelector<HTMLElement>('[data-wc-paragraphs]');
+    const readingEl = root.querySelector<HTMLElement>('[data-wc-reading]');
+    if (input === null || summary === null || wordsEl === null || charsEl === null || noSpacesEl === null || linesEl === null || sentencesEl === null || paragraphsEl === null || readingEl === null) return;
+    const textInput: HTMLTextAreaElement = input;
+    const summaryEl: HTMLElement = summary;
+    const wordsNode: HTMLElement = wordsEl;
+    const charsNode: HTMLElement = charsEl;
+    const noSpacesNode: HTMLElement = noSpacesEl;
+    const linesNode: HTMLElement = linesEl;
+    const sentencesNode: HTMLElement = sentencesEl;
+    const paragraphsNode: HTMLElement = paragraphsEl;
+    const readingNode: HTMLElement = readingEl;
+    const outputEl = form.querySelector<HTMLElement>('[data-wb-output]');
+
+    const formatCount = (value: number): string => {
+      return value.toLocaleString('en-US');
+    };
+
+    const render = (): void => {
+      const value: string = textInput.value;
+      const trimmed: string = value.trim();
+      const words: number = trimmed === '' ? 0 : trimmed.split(/\s+/).length;
+      const chars: number = value.length;
+      const noSpaces: number = value.replace(/\s/g, '').length;
+      const lines: number = value === '' ? 0 : value.split(/\r?\n/).length;
+      const paragraphs: number = trimmed === '' ? 0 : trimmed.split(/\n\s*\n/).filter((part: string): boolean => part.trim() !== '').length;
+      const sentences: number = trimmed === '' ? 0 : trimmed.split(/[.!?]+/).filter((part: string): boolean => part.trim() !== '').length;
+      const minutes: number = words === 0 ? 0 : Math.ceil(words / 220);
+      wordsNode.textContent = formatCount(words);
+      charsNode.textContent = formatCount(chars);
+      noSpacesNode.textContent = formatCount(noSpaces);
+      linesNode.textContent = formatCount(lines);
+      sentencesNode.textContent = formatCount(sentences);
+      paragraphsNode.textContent = formatCount(paragraphs);
+      readingNode.textContent = words === 0 ? '0 min' : '~' + String(minutes) + ' min';
+      summaryEl.textContent = words === 0
+        ? 'Empty text reports zeros. Type or import text above to see live counts before selecting Count Text.'
+        : formatCount(words) + (words === 1 ? ' word' : ' words') + ' · ' + formatCount(chars) + ' characters · ~' + String(minutes) + (minutes === 1 ? ' min' : ' mins') + ' read.';
+    };
+
+    let timer = 0;
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(render, 60);
+    };
+
+    textInput.addEventListener('input', schedule);
+    form.addEventListener('submit', function (): void { window.setTimeout(render, 0); });
+    form.addEventListener('tool-files', function (): void { window.setTimeout(render, 0); });
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (clearBtn !== null) clearBtn.addEventListener('click', function (): void { window.setTimeout(render, 0); });
+    if (outputEl !== null && typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(render);
+      observer.observe(outputEl, { childList: true, subtree: true });
+    }
+    render();
+  })();
+</script>
+
+<style>
+  .wc-frame {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .wc-live {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    padding: clamp(16px, 2vw, 24px);
+    margin-block: 0 8px;
+  }
+  body.tool-workspace-active .wc-live {
+    margin-inline: var(--gutter);
+    margin-block-end: 40px;
+  }
+  .wc-live h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .wc-summary {
+    margin: 8px 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .wc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+  }
+  .wc-grid > div {
+    background: var(--canvas-soft);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    min-inline-size: 0;
+  }
+  .wc-grid dt {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .wc-grid dd {
+    margin: 2px 0 0;
+    font-size: 1.25rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .wc-note {
+    margin: 12px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--text);
+    max-inline-size: 70ch;
+  }
+  @media (max-width: 479px) {
+    .wc-live {
+      padding: 16px 14px;
+    }
+    .wc-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

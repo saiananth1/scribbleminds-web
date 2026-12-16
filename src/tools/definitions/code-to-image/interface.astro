@@ -1,0 +1,116 @@
+<div class="cti" data-cti>
+  <slot />
+</div>
+<script>
+  (() => {
+    const roots = document.querySelectorAll<HTMLElement>('[data-cti]');
+    roots.forEach((root) => {
+      if (root.dataset.ctiReady === 'true') return;
+      const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+      if (!(form instanceof HTMLFormElement)) return;
+      let slug = '';
+      try {
+        const config = JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: unknown };
+        if (typeof config.slug === 'string') slug = config.slug;
+      } catch {
+        slug = '';
+      }
+      if (slug !== '' && slug !== 'code-to-image') return;
+      root.dataset.ctiReady = 'true';
+
+      const field = form.querySelector<HTMLTextAreaElement>('textarea[name="input"]');
+      const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
+      const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+      const clearBtn = form.querySelector<HTMLElement>('[data-wb-clear]');
+      if (!(field instanceof HTMLTextAreaElement) || !(inputPanel instanceof HTMLElement)) return;
+
+      const meter = document.createElement('div');
+      meter.setAttribute('data-cti-meter', '');
+      meter.setAttribute('aria-live', 'polite');
+      const count = document.createElement('p');
+      count.setAttribute('data-cti-count', '');
+      const hint = document.createElement('p');
+      hint.setAttribute('data-cti-hint', '');
+      meter.append(count, hint);
+      if (submitRow instanceof HTMLElement) {
+        inputPanel.insertBefore(meter, submitRow);
+      } else {
+        inputPanel.append(meter);
+      }
+
+      const FALLBACK = '// Paste code to render';
+      const update = (): void => {
+        const raw = field.value || '';
+        const code = raw || FALLBACK;
+        const all = code.split('\n');
+        const total = all.length;
+        const drawn = all.slice(0, 60);
+        const height = Math.max(160, drawn.length * 28 + 72);
+        const clipped = drawn.filter((line) => line.length > 95).length;
+        const over = total > 60 ? total - 60 : 0;
+        if (raw === '') {
+          count.textContent = `Estimated output: 1200×${height} PNG · empty input renders 1 fallback line · code.png`;
+        } else {
+          count.textContent = `Estimated output: 1200×${height} PNG · ${drawn.length} of ${total} line${total === 1 ? '' : 's'} drawn · code.png`;
+        }
+        if (raw === '') {
+          hint.textContent = 'Empty input renders the one-line fallback at the 160 px height floor. Paste code to preview its true size.';
+          meter.removeAttribute('data-over');
+          return;
+        }
+        if (over > 0 && clipped > 0) {
+          hint.textContent = `Only the first 60 of ${total} lines are drawn, and ${clipped} drawn line${clipped === 1 ? '' : 's'} clip past 95 characters instead of wrapping — split the snippet or break long lines.`;
+          meter.setAttribute('data-over', '');
+        } else if (over > 0) {
+          hint.textContent = `Only the first 60 of ${total} lines are drawn — split the snippet to render the rest.`;
+          meter.setAttribute('data-over', '');
+        } else if (clipped > 0) {
+          hint.textContent = `${clipped} line${clipped === 1 ? '' : 's'} clip past 95 characters instead of wrapping — break them to keep code visible.`;
+          meter.setAttribute('data-over', '');
+        } else {
+          hint.textContent = 'Line breaks set line count; height is lines × 28 + 72 with a 160 px floor. Fixed dark canvas with header and line numbers.';
+          meter.removeAttribute('data-over');
+        }
+      };
+
+      field.addEventListener('input', update);
+      if (clearBtn instanceof HTMLElement) {
+        clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+      }
+      form.addEventListener('reset', () => window.setTimeout(update, 0));
+      update();
+    });
+  })();
+</script>
+<style>
+  .cti {
+    display: contents;
+  }
+  .cti :global([data-cti-meter]) {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .cti :global([data-cti-meter] p) {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .cti :global([data-cti-count]) {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .cti :global([data-cti-hint]) {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .cti :global([data-cti-meter][data-over] [data-cti-count]) {
+    color: var(--error);
+    font-weight: 650;
+  }
+</style>

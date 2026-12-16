@@ -4,50 +4,55 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Watermark Image — Text or Logo at Any Opacity',
-      description: 'Stamp white or black text up to 100 characters, or a logo in any corner, with 10–100% opacity. Exports a flat PNG.',
+      title: 'Watermark Image — Stamp Text or PNG Logo',
+      description: 'Stamp text or a logo image onto JPG, PNG, WebP, AVIF, or HEIC photos with custom placement, size, and 10%–100% opacity, then export a lossless PNG.',
     },
     marketing: {
-      subtitle: 'Choose Text or Logo mode, set placement, size, and opacity, then stamp a permanent mark onto the PNG.',
+      subtitle: 'Stamp a custom text label or corner logo onto an image with adjustable size and 10% to 100% opacity.',
       howToHeading: 'Stamp a text or logo watermark',
       howToSteps: [
-        'Choose a picture up to 16 MB and 4,096 pixels per side.',
-        'Pick Text mode with up to 100 characters or Logo image mode with a second file.',
-        'Set Text placement, Text size (%), and Watermark opacity (%), then select Watermark image.',
+        'Choose a Source image up to 16 MiB, plus a Logo image if stamping a graphic.',
+        'Pick Text or Logo image under Watermark type and set placement, size, and Watermark opacity (%).',
+        'Select Watermark image, check the preview, and download the flattened PNG.',
       ],
       features: [
         {
           icon: 'pen',
-          title: 'Text marks up to 100 characters',
-          body: 'White or black bold lettering with a contrasting border anchors top, center, or bottom with a 4% margin.',
-        },
-        {
-          icon: 'sliders',
-          title: 'Opacity and size dials',
-          body: 'Text scales 3% to 40% of the shorter edge and logos 5% to 50% of image width, both at 10% to 100% opacity.',
+          title: 'Contrasting text strokes',
+          body: 'Stamps up to 100 characters in bold white or black ink with a contrasting border and 4% edge margins.',
         },
         {
           icon: 'layers',
-          title: 'First-frame flat PNG export',
-          body: 'Animated sources stamp only their first frame, and the mark merges permanently with transparency intact.',
+          title: 'Corner logos with alpha blending',
+          body: 'Scales a second image between 5% and 50% of image width and multiplies its alpha by your opacity setting.',
+        },
+        {
+          icon: 'shield',
+          title: 'Auto-oriented and metadata-free',
+          body: 'Applies EXIF orientation before stamping, keeps transparent backgrounds, and strips camera and GPS tags from the PNG.',
         },
       ],
+      artworkVariant: 'image-edit',
       faqsHeading: 'Watermark Image questions',
       faqs: [
         {
-          question: 'Can someone remove the watermark afterward?',
-          answer: 'The mark is composited directly into the pixels and saved as a flat PNG with no separate layer, so recipients cannot toggle it off. Keep the unmarked original for clean reuse.',
+          question: 'How are Text size (%) and Logo size (%) calculated?',
+          answer: 'Text size (%) sets font height as 3%–40% of the shorter image edge, while Logo size (%) scales your logo relative to 5%–50% of total image width.',
         },
         {
-          question: 'What are the upload and size limits?',
-          answer: 'Files up to 16 MB and 4,096 pixels per side qualify. Animated GIF or WebP files use only their first frame, and multipage TIFF files use page one.',
+          question: 'What happens to long watermark text or animated images?',
+          answer: 'Text is capped at 100 characters and compresses horizontally if wider than the 4% margins. Animated GIF and WebP files export their first displayed frame.',
         },
         {
-          question: 'Should I use text or a logo for a photo credit?',
-          answer: 'Small bottom text at moderate opacity credits cleanly without hiding the subject. A corner logo at 20% width suits brand marks, while centered text survives cropping better.',
+          question: 'What file limits apply to the source and logo images?',
+          answer: 'Each file can be up to 16 MiB (32 MiB combined), 4,096 pixels per side, and 12.5 megapixels. APNG and AVIF or HEIC sequences are rejected rather than truncated.',
+        },
+        {
+          question: 'Can I stamp diagonal watermarks or watermark a multi-page PDF?',
+          answer: 'Image watermarking anchors text to Top, Center, or Bottom and logos to the four corners. To place diagonal text across every document page, use Watermark PDF.',
         },
       ],
-      relatedSlugs: ['photo-editor', 'crop-image', 'compress-image'],
+      relatedSlugs: ['add-text-to-image', 'image-filters', 'watermark-pdf'],
     },
   },
 };

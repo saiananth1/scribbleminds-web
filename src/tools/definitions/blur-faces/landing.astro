@@ -2,43 +2,45 @@
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose one image up to 16 MiB and inspect the upright Original image preview.",
-  "Set Area width (%) and Area height (%), then click the preview or edit Left edge (%) and Top edge (%) to center the first box.",
-  "Tick Include second area or Include third area for extra faces, set Blur strength (%), then select Blur faces and download the PNG.",
-];
+const { marketing, slug } = Astro.props;
+
 const privacyChoices = [
   {
-    situation: 'One face in a group photo',
-    advice: 'Size the first box to cover the whole face plus a small margin, then click directly on the face so the outline recenters. Strength 75 hides most features; raise it toward 100 for close-ups.',
+    situation: 'Bystanders or unwanted people sit near the frame edges',
+    advice: 'Trim edge figures out completely instead of blurring them when cropping preserves your main subject.',
+    next: { label: 'Cut out edge subjects with Crop image', href: '/image-tools/crop-image/' },
   },
   {
-    situation: 'Several faces or plates in one shot',
-    advice: 'Tick Include second area and Include third area to blur up to three regions in a single run. Each box keeps its own position and size, and unticked boxes stay sharp.',
-    next: { label: 'Crop the photo tighter first', href: '/image-tools/crop-image/' },
+    situation: 'Prefer blocky mosaic tiles over smooth blur',
+    advice: 'Use blocky mosaic squares across an image when you want obvious visual redaction rather than Gaussian softening.',
+    next: { label: 'Apply blocky tiles with Pixelate Image', href: '/image-tools/image-pixelate/' },
   },
   {
-    situation: 'Sharing the blurred PNG online',
-    advice: 'Open the download at full size and scan edges, reflections, name tags, and backgrounds. Blur softens pixels instead of removing them, so re-cover anything still readable.',
-    next: { label: 'Compress the blurred PNG', href: '/image-tools/compress-image/' },
+    situation: 'Blurred PNG is too large to email or upload',
+    advice: 'Because lossless PNG output keeps full resolution, compress the finished image to JPG or WebP under a byte cap afterward.',
+    next: { label: 'Compress the blurred PNG under a byte limit', href: '/image-tools/compress-image/' },
   },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="blur-box-25">
-    <h2 id="blur-box-25" tabindex="-1">Example: two boxes at strength 25 on a 240 × 120 picture</h2>
-    <p>Place the first box at <strong>Left edge (%)</strong> 12 and <strong>Top edge (%)</strong> 14 with <strong>Area width (%)</strong> 31 and <strong>Area height (%)</strong> 66, tick <strong>Include second area</strong> with <strong>Second area left edge (%)</strong> 57, and set <strong>Blur strength (%)</strong> to 25. On a 240 × 120 picture each box covers 76 × 80 px with a 17.1 px blur radius.</p>
-    <p>Both regions blur in one download while every pixel outside stays byte-identical. If a box refuses to move, left plus width or top plus height exceeds 100 — shrink the box or lower the offset.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="blur-regions-example">
+    <h2 id="blur-regions-example" tabindex="-1">Example: blurring two 31% × 66% boxes at 25% strength</h2>
+    <p>On a 240 × 120 px image, placing box 1 at <strong>Left edge (%) = 12</strong>, <strong>Top edge (%) = 14</strong>, <strong>31% × 66%</strong> and ticking <strong>Include second area</strong> at <strong>57, 14, 31% × 66%</strong> blurs two 76 × 80 px regions together (12,160 pixels changed at 25% strength, <code>sigma ≈ 17.1 px</code>) while every pixel outside stays exact.</p>
+    <p>Gaussian blur softens rather than destroys underlying contrast. Inspect high-contrast lettering, glass reflections, and name tags at full size before sharing, and raise <strong>Blur strength (%)</strong> toward 75%–100% for stronger masking. Animated inputs export only frame 1.</p>
   </section>
+
   <ToolGuideOptions
-    id="blur-privacy-checks"
-    title="How much blur does sharing need?"
-    intro="Manual boxes give full control; these checks decide how many areas to cover and how strong to go."
+    id="blur-privacy-choices"
+    title="Choose manual blur, full pixelation, or cropping"
+    intro="Pick the right privacy workflow based on where people or sensitive details appear in the photo."
     options={privacyChoices}
   />
 </ToolLandingGuide>

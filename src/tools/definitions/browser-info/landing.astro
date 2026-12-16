@@ -1,14 +1,36 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 const howToSteps = [
   "Select Open tool with no fields to fill.",
   "Read the Property / Value table and user-agent line.",
   "Select Browser Info again after a change for a fresh reading.",
+];
+const snapshotChoices = [
+  {
+    situation: 'A bug that appears on one machine but not another',
+    advice: 'Compare the User agent, Platform, Viewport and Touch points rows first, then re-run in each browser for a like-for-like snapshot.',
+    next: { label: 'Parse a pasted user-agent string', href: '/developer-tools/user-agent/' },
+  },
+  {
+    situation: 'A layout that breaks after resize, rotate or zoom',
+    advice: 'Read Viewport, Screen and Device pixel ratio together. Rows do not live-update, so take a fresh reading after the change.',
+    next: { label: 'Convert viewport units to pixels', href: '/developer-tools/viewport-calculator/' },
+  },
+  {
+    situation: 'A feature that works in one browser but not another',
+    advice: 'Check WebGL, WebGPU, Clipboard and Camera/mic rows for supported versus unavailable before changing code.',
+  },
 ];
 ---
 
@@ -18,4 +40,11 @@ const howToSteps = [
     <p>Values reflect this browser and device at that moment. For example, rows cover user agent through camera and mic availability across 16 properties.</p>
     <p>Resizing, rotating or zooming does not update rows; take a new reading for current values. The table is the whole result; there is no sample output or download.</p>
   </section>
+
+  <ToolGuideOptions
+    id="browser-info-decisions"
+    title="Reading the snapshot with purpose"
+    intro="Match the rows to the question you are answering before changing any code or styles."
+    options={snapshotChoices}
+  />
 </ToolLandingGuide>

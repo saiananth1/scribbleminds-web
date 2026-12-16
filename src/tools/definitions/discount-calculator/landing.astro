@@ -14,33 +14,33 @@ const { marketing, slug } = Astro.props;
 
 const discountChoices = [
   {
-    situation: 'Checking a fractional price and rate',
-    advice: 'A run such as 59.99 at 15% off rounds the 8.9985 saving to 9.00 and the 50.9915 final to 50.99. A fractional rate such as 12.5 on 80 keeps 12.5 in the Discount row label with 10.00 saved and 70.00 final.',
+    situation: 'Applying stacked coupon codes in sequence',
+    advice: 'Run the first percentage off, copy the Final Price back into Original price, and apply the second discount rate rather than adding both rates together.',
   },
   {
-    situation: 'Pricing a markdown against its margin',
-    advice: 'After confirming the sale price, check what the discounted ticket leaves as gross margin and markup over unit cost.',
-    next: { label: 'Check margin in Profit Margin Calculator', href: '/business-tools/profit-margin/' },
+    situation: 'Adding sales tax or VAT to the sale price',
+    advice: 'Most checkouts apply tax after markdowns. Take Final Price into the tax calculator to get the gross total.',
+    next: { label: 'Add tax in VAT / GST / Sales Tax Calculator', href: '/business-tools/vat-calculator/' },
   },
   {
-    situation: 'Adding tax on top of the sale price',
-    advice: 'Discount output is tax-free by design. Take the Final Price and run it through the tax tool to quote tax-added and tax-extracted rows.',
-    next: { label: 'Add tax in VAT Calculator', href: '/business-tools/vat-calculator/' },
+    situation: 'Checking whether a promotion erodes unit profit',
+    advice: 'Before launching a markdown, compare your discounted Final Price against unit cost to confirm you keep a healthy margin.',
+    next: { label: 'Verify margin in Profit Margin Calculator', href: '/business-tools/profit-margin/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="discount-percent-example">
-    <h2 id="discount-percent-example" tabindex="-1">Example: 100 at 20% off finishes at 80.00</h2>
-    <p>At the defaults—Original price 100 and Discount (%) 20—the rows read Original Price 100.00, Discount (20%) -20.00, and Final Price 80.00. At 250 with 40% off, the saving is 100.00 and the final is 150.00.</p>
-    <p>Rates above 100 clamp to 100 and negatives clamp to 0, with the label showing the clamped value, so percent alone never pushes the final below 0. A half-cent case such as 10.05 at 50% displays 5.03 for both saving and final. Amounts carry two decimals with no currency prefix.</p>
+  <section class="guide-tip" aria-labelledby="discount-markdown-example">
+    <h2 id="discount-markdown-example" tabindex="-1">Example: 59.99 at 15% off vs. 100 at 20% off</h2>
+    <p>Starting with Original price 100 and Discount (%) 20 gives a Discount (20%) saving of -20.00 and Final Price of 80.00. On retail prices such as 59.99 at 15% off, savings round to -9.00 and Final Price becomes 50.99; fractional rates such as 80 at 12.5% yield -10.00 saved and 70.00 final.</p>
+    <p>Discounts above 100% clamp to 100% (Final Price 0.00), while negative or blank rates clamp to 0% (-0.00). Pre-tax math only—add VAT, sales tax, or shipping separately.</p>
   </section>
 
   <ToolGuideOptions
-    id="discount-followup-choices"
-    title="Reading the discount rows and pricing next"
-    intro="Match the clamped percent output to the quote or margin check that follows."
+    id="discount-pricing-choices"
+    title="Next pricing checks after discounting"
+    intro="Use the discounted sale price for tax checks, stacked coupons, or margin verification."
     options={discountChoices}
   />
 </ToolLandingGuide>

@@ -4,54 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'CSV Missing — Find Empty Cells per Column',
-      description: 'Paste CSV rows to count empty cells per column with filled totals and missing percentages. Spot the gappiest column before filling or importing.',
+      title: 'CSV Missing Values — Empty Cells per Column',
+      description: 'Count empty, whitespace-only, and missing trailing cells in every CSV column. See Filled counts and Missing % percentages at a glance.',
     },
     marketing: {
-      subtitle: 'Count blank cells in each CSV column with filled totals and missing percentages, then fix the gappiest field first.',
-      howToHeading: 'Count missing values per column',
+      subtitle: 'Audit every CSV column for blank cells, whitespace-only entries, and missing trailing fields with exact counts and percentages.',
+      howToHeading: 'Audit empty CSV cells by column',
       howToSteps: [
-        'Paste rows into Input text, or use Import file (optional) for a .csv, .tsv, or .txt file.',
-        'Select CSV Missing to tally empty cells separately for every column.',
-        'Read the Empty, Filled, and Missing % columns, starting with the highest percentage.',
+        'Paste rows into Input text or choose Import file (optional) for a .csv, .tsv, or .txt file.',
+        'Select CSV Missing to scan every data row against the header (file import runs immediately).',
+        'Use the Empty, Filled, and Missing % columns to spot incomplete fields.',
       ],
       features: [
         {
           icon: 'search',
-          title: 'Per-column Empty and Filled counts',
-          body: 'Tallies blank, quoted-empty, and whitespace-only cells per column and reports the total as empty cells across all rows.',
-        },
-        {
-          icon: 'info',
-          title: 'Missing percentages to one decimal',
-          body: 'Shows each column share like 33.3% beside raw counts, so a short column with two gaps still ranks above a long clean one.',
+          title: 'Blank and space-only detection',
+          body: 'Counts unquoted gaps, quoted empty strings "", whitespace-only cells, and missing cells on short rows as Empty.',
         },
         {
           icon: 'grid',
-          title: 'Placeholders stay counted as filled',
-          body: 'Treats N/A, null, and dashes as real values, so only genuinely blank cells point at columns that need defaults.',
+          title: 'Per-column completeness table',
+          body: 'Shows Empty, Filled, and one-decimal Missing % for each column plus the total gap count across data rows.',
+        },
+        {
+          icon: 'info',
+          title: 'Sentinel labels stay Filled',
+          body: 'Treats text placeholders like N/A, null, NaN, and dashes as Filled so you can spot true empty cells clearly.',
         },
       ],
       faqsHeading: 'CSV Missing questions',
       faqs: [
         {
-          question: 'What exactly counts as a missing value?',
-          answer: 'A fully blank cell, a quoted empty string, or a whitespace-only cell. Labels like N/A, null, or a dash count as filled values, not gaps.',
+          question: 'Why do N/A and null count as Filled instead of Empty?',
+          answer: 'CSV Missing marks only blank strings, whitespace-only cells, and missing trailing fields on short rows as Empty. Text placeholders such as N/A, null, NaN, or 0 contain characters, so they count as Filled.',
         },
         {
-          question: 'How are short or ragged rows counted?',
-          answer: 'A short row counts its absent trailing cells as empty for those columns, while cells past the header are ignored. Completely blank lines are dropped by the parser before counting.',
+          question: 'Why was a completely blank row not included in the row count?',
+          answer: 'The parser drops completely empty rows and delimiter-only lines such as ,, before auditing columns, so only rows containing at least one value are counted.',
         },
         {
-          question: 'The result has no copy button — how do I use it?',
-          answer: 'Missing-value analysis renders a read-only table with no copy or download control. Note the worst column, then fill defaults in your spreadsheet or clean the file in CSV Cleaner.',
+          question: 'What happens on short rows with fewer cells than the header?',
+          answer: 'Missing trailing positions count as Empty for those columns. If short rows mean shifted fields rather than missing data, run CSV Validator to check row widths first.',
         },
         {
-          question: 'How does this differ from CSV Analyzer?',
-          answer: 'This tool focuses only on gaps per column with percentages. CSV Analyzer adds type detection, distinct counts, and numeric summaries like mean and median.',
+          question: 'Why does Missing % show an em dash on header-only input?',
+          answer: 'With zero data rows, percentages cannot divide by row count, so Missing % displays — while Empty and Filled both read 0.',
         },
       ],
-      relatedSlugs: ['csv-analyzer', 'csv-validator', 'csv-cleaner'],
+      relatedSlugs: ['csv-analyzer', 'csv-validator', 'csv-sort-filter'],
     },
   },
 };

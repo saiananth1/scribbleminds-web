@@ -5,53 +5,49 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
   en: {
     seo: {
       title: 'PNG to JPG Converter — Resize and Set Quality',
-      description: 'Convert a PNG to JPG in your browser. Keep the original pixel dimensions or resize proportionally, adjust JPEG quality, and fill transparency with white.',
+      description: 'Convert a still PNG to JPG on your device. Keep original pixel dimensions or fit within custom bounds, set quality 1–100, and fill transparency with white.',
     },
     marketing: {
-      subtitle: 'Create a JPG for a form, email, or website. Transparent parts of your PNG appear white in the downloaded image.',
-      howToHeading: 'Make a JPG from your PNG',
+      subtitle: 'Turn a still PNG into a compact JPG while blending transparent pixels onto a solid white background.',
+      howToHeading: 'Convert a still PNG to JPG',
       howToSteps: [
-        'Choose a still PNG.',
-        'Leave the size fields blank for the original dimensions, or enter the largest width and height that fit.',
-        'Select Convert PNG to JPG. Check the preview and download the JPG.',
+        'Choose a still PNG image up to 20 MB with Choose PNG.',
+        'Leave Width (px) and Height (px) blank for original dimensions, or enter the largest width and height that fit plus an optional JPG quality.',
+        'Select Convert PNG to JPG, check the Before and After preview, then choose Download JPG.',
       ],
       features: [
         {
           icon: 'layers',
-          title: 'Transparency flattens onto white',
-          body: 'JPEG has no transparency channel. Fully transparent areas become white, and soft edges blend into white during encoding.',
+          title: 'White background compositing',
+          body: 'Draws transparent pixels onto solid white and blends semi-transparent edges cleanly, preventing black background artifacts in JPG viewers.',
         },
         {
           icon: 'sliders',
-          title: 'Resize and quality in one pass',
-          body: 'Leave Width (px) and Height (px) blank for full size, or fit inside both bounds. JPG quality accepts whole numbers from 1 to 100.',
+          title: 'Aspect-preserving size bounds',
+          body: 'Enter one side to scale proportionally or both Width (px) and Height (px) to fit inside a maximum pixel box.',
         },
         {
-          icon: 'shield',
-          title: 'Metadata stripped on export',
-          body: 'The browser draws pixels onto a fresh canvas and encodes a new JPG, so embedded location and camera details do not carry over.',
+          icon: 'zap',
+          title: 'Higher 8,192 px canvas ceiling',
+          body: 'Handles still PNGs up to 20 MB, 16 megapixels, and 8,192 px per side while stripping embedded PNG metadata.',
         },
       ],
       faqsHeading: 'PNG to JPG questions',
       faqs: [
         {
-          question: 'Does JPG keep a transparent background?',
-          answer: 'JPEG has no alpha channel. This converter blends transparency onto white before saving. Keep a copy of the PNG if you need the original background.',
+          question: 'Why are animated PNG files rejected?',
+          answer: 'This converter checks for an animation control chunk and accepts still PNGs only. Export a single frame first, or convert an animated GIF or WebP if you need frames extracted.',
         },
         {
-          question: 'What happens if I enter just one dimension?',
-          answer: 'The other dimension scales in proportion. Enter both dimensions to fit the image within both bounds. Results cannot exceed the pixel limits.',
+          question: 'Why can a flat logo become larger as a JPG?',
+          answer: 'PNG compresses solid flat colors tightly. Lossy JPEG encoding at default quality 92 can require more bytes for sharp text or icons, so compare file sizes before replacing the PNG.',
         },
         {
-          question: 'Why did the JPG file get larger?',
-          answer: 'PNG can store small, flat-color graphics in very few bytes. JPG may use more bytes for the same picture, especially at a high quality setting. Check the output size before replacing the PNG.',
-        },
-        {
-          question: 'Does the JPG keep the source metadata?',
-          answer: 'The browser draws the image onto a fresh canvas and encodes a new JPG. Source fields such as embedded camera and location tags do not carry over.',
+          question: 'How do Width (px) and Height (px) calculate the output size?',
+          answer: 'Both fields act as maximum bounds rather than stretching the image. A 96 × 48 PNG fitted inside 24 × 24 exports at 24 × 12 with the same proportions.',
         },
       ],
-      relatedSlugs: ['jpg-to-png', 'compress-image', 'resize-image'],
+      relatedSlugs: ['png-to-webp', 'jpg-to-png', 'compress-image'],
     },
   },
 };

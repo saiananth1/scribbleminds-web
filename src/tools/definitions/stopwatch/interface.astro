@@ -1,0 +1,313 @@
+<div class="sw-frame" data-sw-frame>
+  <slot />
+</div>
+<script>
+  (() => {
+    const parseTotal = (text: string): number | null => {
+      const match = text.match(/(\d+):(\d{1,2}(?:\.\d+)?)/);
+      if (!match) return null;
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
+      return Math.round((minutes * 60 + seconds) * 100) / 100;
+    };
+
+    const formatTotal = (ms: number): string => {
+      const totalSec: number = ms / 1000;
+      const minutes: number = Math.floor(totalSec / 60);
+      const seconds: number = totalSec - minutes * 60;
+      return String(minutes).padStart(2, "0") + ":" + seconds.toFixed(1).padStart(4, "0");
+    };
+
+    const formatSplit = (ms: number): string => {
+      const seconds: number = ms / 1000;
+      if (seconds < 60) return seconds.toFixed(1) + "s";
+      return formatTotal(ms);
+    };
+
+    const boot = (): void => {
+      const root = document.getElementById("studio-stopwatch");
+      if (!root || root.dataset.swReady === "true") return;
+      const clock = root.querySelector<HTMLElement>("[data-clock]");
+      const laps = root.querySelector<HTMLOListElement>("[data-laps]");
+      const controls = root.querySelector<HTMLElement>(".studio-controls");
+      const startBtn = root.querySelector<HTMLButtonElement>('[data-action="start"]');
+      const pauseBtn = root.querySelector<HTMLButtonElement>('[data-action="pause"]');
+      const resetBtn = root.querySelector<HTMLButtonElement>('[data-action="reset"]');
+      const lapBtn = root.querySelector<HTMLButtonElement>('[data-action="lap"]');
+      if (!clock || !laps || !controls || !startBtn || !pauseBtn || !resetBtn || !lapBtn) return;
+      root.dataset.swReady = "true";
+
+      let hasStarted = false;
+      let running = false;
+
+      const summary = document.createElement("p");
+      summary.className = "sw-summary";
+      summary.setAttribute("data-sw-summary", "true");
+      summary.setAttribute("aria-live", "polite");
+      controls.after(summary);
+
+      const hint = document.createElement("p");
+      hint.className = "sw-keys";
+      hint.innerHTML =
+        "Shortcuts: <kbd>Space</kbd> start / pause · <kbd>L</kbd> lap · <kbd>R</kbd> reset.";
+      summary.after(hint);
+
+      const setLapEnabled = (): void => {
+        lapBtn.disabled = !hasStarted;
+      };
+
+      const render = (): void => {
+        const items = Array.from(laps.querySelectorAll<HTMLLIElement>("li"));
+        if (items.length === 0) {
+          summary.textContent = hasStarted
+            ? "Clock running — press Lap at each checkpoint to log total and split."
+            : "Press Start, then Lap at each checkpoint. Each row shows total plus the split since the previous lap.";
+          return;
+        }
+        const totals: Array<number> = [];
+        for (const item of items) {
+          const ms = parseTotal(item.textContent ?? "");
+          totals.push(ms ?? 0);
+        }
+        const splits: Array<number> = totals.map((total: number, index: number): number =>
+          index === 0 ? total : Math.max(0, total - totals[index - 1])
+        );
+        let fastest = 0;
+        let slowest = 0;
+        for (let i = 1; i < splits.length; i++) {
+          if (splits[i] < splits[fastest]) fastest = i;
+          if (splits[i] > splits[slowest]) slowest = i;
+        }
+        items.forEach((item: HTMLLIElement, index: number): void => {
+          const total = totals[index];
+          const split = splits[index];
+          item.dataset.swSplit = String(Math.round(split * 1000));
+          item.classList.toggle("is-fastest", splits.length > 1 && index === fastest);
+          item.classList.toggle("is-slowest", splits.length > 1 && index === slowest);
+          item.replaceChildren();
+          const num = document.createElement("span");
+          num.className = "sw-num";
+          num.textContent = "Lap " + (index + 1);
+          const tot = document.createElement("span");
+          tot.className = "sw-total";
+          tot.textContent = formatTotal(total * 1000);
+          const gap = document.createElement("span");
+          gap.className = "sw-split";
+          gap.textContent = "+" + formatSplit(split * 1000);
+          item.append(num, tot, gap);
+          if (splits.length > 1 && index === fastest) {
+            const tag = document.createElement("span");
+            tag.className = "sw-tag";
+            tag.textContent = "fastest";
+            item.append(tag);
+          } else if (splits.length > 1 && index === slowest) {
+            const tag = document.createElement("span");
+            tag.className = "sw-tag is-slow";
+            tag.textContent = "slowest";
+            item.append(tag);
+          }
+        });
+        const last = items.length - 1;
+        summary.textContent =
+          items.length +
+          (items.length === 1 ? " lap · " : " laps · ") +
+          "last split +" +
+          formatSplit(splits[last] * 1000) +
+          " · total " +
+          formatTotal(totals[last] * 1000);
+      };
+
+      const observer = new MutationObserver((): void => {
+        render();
+      });
+      observer.observe(laps, { childList: true });
+
+      startBtn.addEventListener("click", (): void => {
+        hasStarted = true;
+        running = true;
+        setLapEnabled();
+        window.setTimeout(render, 0);
+      });
+      pauseBtn.addEventListener("click", (): void => {
+        running = false;
+        window.setTimeout(render, 0);
+      });
+      resetBtn.addEventListener("click", (): void => {
+        hasStarted = false;
+        running = false;
+        setLapEnabled();
+        window.setTimeout(render, 0);
+      });
+      lapBtn.addEventListener("click", (): void => {
+        window.setTimeout(render, 0);
+      });
+
+      document.addEventListener("keydown", (event: KeyboardEvent): void => {
+        if (event.defaultPrevented) return;
+        const target = event.target;
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLSelectElement ||
+          (target instanceof HTMLElement && target.isContentEditable)
+        ) {
+          return;
+        }
+        if (!root.isConnected || root.offsetParent === null) return;
+        const key = event.key.toLowerCase();
+        if (event.key === " " && !(target instanceof HTMLButtonElement)) {
+          event.preventDefault();
+          if (running) pauseBtn.click();
+          else startBtn.click();
+        } else if (key === "l") {
+          if (!lapBtn.disabled) lapBtn.click();
+        } else if (key === "r") {
+          resetBtn.click();
+        }
+      });
+
+      laps.setAttribute("aria-live", "polite");
+      setLapEnabled();
+      render();
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+<style>
+  .sw-frame {
+    display: contents;
+  }
+
+  .sw-frame :global(#studio-stopwatch .studio-clock) {
+    font-size: clamp(2.75rem, 11vw, 5.25rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    padding: clamp(20px, 3vw, 36px) 8px;
+  }
+
+  .sw-frame :global(#studio-stopwatch .studio-controls) {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sw-frame :global(#studio-stopwatch [data-action="start"]) {
+    min-block-size: 48px;
+    padding-inline: 22px;
+    font-weight: 650;
+  }
+
+  .sw-frame :global(#studio-stopwatch [data-action="lap"]) {
+    min-block-size: 48px;
+    padding-inline: 22px;
+    font-weight: 650;
+  }
+
+  .sw-frame :global(#studio-stopwatch [data-action="lap"]:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .sw-frame :global(.sw-summary) {
+    margin: 0;
+    text-align: center;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .sw-frame :global(.sw-keys) {
+    margin: 0;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  .sw-frame :global(.sw-keys kbd) {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 1px 5px;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+
+  .sw-frame :global(#studio-stopwatch .studio-laps) {
+    list-style: none;
+    padding: 0;
+    margin-inline: auto;
+    inline-size: min(100%, 34rem);
+    display: grid;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  .sw-frame :global(#studio-stopwatch .studio-laps li) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .sw-frame :global(#studio-stopwatch .sw-num) {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .sw-frame :global(#studio-stopwatch .sw-total) {
+    font-weight: 700;
+  }
+
+  .sw-frame :global(#studio-stopwatch .sw-split) {
+    margin-inline-start: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--canvas-soft);
+    border: 1px solid var(--line-strong);
+    font-weight: 600;
+  }
+
+  .sw-frame :global(#studio-stopwatch li.is-fastest) {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  .sw-frame :global(#studio-stopwatch li.is-fastest .sw-split) {
+    background: var(--primary-tint);
+    border-color: var(--primary);
+  }
+
+  .sw-frame :global(#studio-stopwatch .sw-tag) {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--primary-pressed);
+  }
+
+  .sw-frame :global(#studio-stopwatch .sw-tag.is-slow) {
+    color: var(--muted);
+  }
+
+  @media (max-width: 47.99rem) {
+    .sw-frame :global(#studio-stopwatch .studio-laps li) {
+      padding: 10px 12px;
+    }
+  }
+</style>

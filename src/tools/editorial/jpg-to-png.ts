@@ -4,55 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'JPG to PNG — Lossless Copy, Larger File',
-      description: 'Convert a JPG photo to a lossless PNG at the same display dimensions. Later re-saves lose no further detail, though photo files usually grow larger.',
-      heading: 'Convert JPG to PNG',
+      title: 'JPG to PNG Converter — Lossless & Upright EXIF',
+      description: 'Turn a JPG photo into a lossless 8-bit sRGB PNG on your device. Applies EXIF orientation, strips camera tags, and fits optional pixel bounds.',
     },
     marketing: {
-      subtitle: 'Save a JPG as a lossless PNG for editing or for a form that requires PNG.',
-      howToHeading: 'Convert a JPG to a lossless PNG',
+      subtitle: 'Save a decoded JPG as an opaque, lossless PNG to prevent extra compression damage during editing.',
+      howToHeading: 'Export a JPG as a lossless PNG',
       howToSteps: [
-        'Choose one JPG up to 16 MB, no more than 4,096 px per side.',
-        'Leave Width (px) and Height (px) blank for the display dimensions, or set them to fit inside smaller bounds.',
-        'Select Convert JPG to PNG, then compare the PNG bytes with the JPG before using it.',
+        'Click Choose JPG to pick one JPEG file (.jpg, .jpeg, .jfif, or .jpe) up to 16 MB.',
+        'Leave Width (px) and Height (px) blank for full display size, or set bounds to shrink proportionally.',
+        'Select Convert JPG to PNG, verify the preview and file size, then click Download image.',
       ],
       features: [
         {
-          icon: 'convert',
-          title: 'Lossless from here on',
-          body: 'Decoded JPG pixels are stored without another lossy pass, so later saves in an editor stop degrading edges and colors.',
+          icon: 'rotate',
+          title: 'Applies EXIF orientation automatically',
+          body: 'Bakes camera rotation tags into the output pixels before stripping metadata, so portrait shots open upright everywhere.',
         },
         {
           icon: 'sliders',
-          title: 'Same dimensions unless you fit smaller',
-          body: 'Blank Width (px) and Height (px) keep display size with EXIF orientation applied. Typed values fit proportionally inside smaller bounds.',
+          title: 'Lossless re-saves with optional bounds',
+          body: 'Stores decoded 8-bit sRGB pixels without further JPEG degradation and fits Width (px) or Height (px) using Lanczos scaling.',
         },
         {
-          icon: 'eye',
-          title: 'Know the size trade before replacing',
-          body: 'Photos usually grow several times larger as PNG; only flat graphics shrink. Compare byte sizes before swapping the original.',
+          icon: 'shield',
+          title: 'Removes camera and location tags',
+          body: 'Converts embedded color profiles to sRGB and strips EXIF GPS data and camera tags from the exported PNG.',
         },
       ],
       faqsHeading: 'JPG to PNG questions',
       faqs: [
         {
-          question: 'Will converting JPG to PNG improve quality?',
-          answer: 'No. The JPG is decoded once and its pixels are stored losslessly, so the PNG looks exactly like the decoded JPG, including any compression artifacts already present. Future saves in an editor will not degrade it further.',
+          question: 'Why does a photo usually get larger when converted to PNG?',
+          answer: 'PNG stores every decoded pixel losslessly instead of discarding grain and subtle color shifts. Detailed camera photos commonly triple in byte size, while flat graphics with solid color blocks often shrink.',
         },
         {
-          question: 'Why is the PNG larger than my JPG?',
-          answer: 'PNG stores decoded pixels without further loss. Photos carry tiny grain and color shifts in every pixel, which take space. Flat graphics with large areas of one color can compress smaller.',
+          question: 'Does converting a JPG to PNG make its background transparent?',
+          answer: 'No. JPEG files carry no alpha channel, so the exported PNG stays fully opaque. Use Remove Image Background after converting if you need a transparent cutout.',
         },
         {
-          question: 'Does the PNG gain transparency?',
-          answer: 'No. JPG has no alpha channel, so the PNG exports fully opaque. To clear a background into transparency, remove it as a separate step instead of relying on format conversion.',
-        },
-        {
-          question: 'Will dimensions and orientation stay the same?',
-          answer: 'Display dimensions stay the same by default. Recorded EXIF orientation is applied to the pixels, so a photo stored sideways with an orientation tag exports upright. Optional Width and Height fit the result inside smaller bounds.',
+          question: 'Can PNG conversion sharpen blocky JPEG compression artifacts?',
+          answer: 'No. Converting decodes the existing JPEG pixels once and locks them in so future saves do not degrade the image further, but lost detail cannot be recreated.',
         },
       ],
-      relatedSlugs: ['png-to-jpg', 'remove-image-background', 'compress-image'],
+      relatedSlugs: ['png-to-jpg', 'remove-image-background', 'jpg-to-webp'],
     },
   },
 };

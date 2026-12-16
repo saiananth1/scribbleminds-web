@@ -1,0 +1,242 @@
+---
+// Audio Volume helper: decibels are logarithmic, so this panel translates the
+// real number field into a multiplier and plain language before the run, with
+// one-tap presets that write into that same field. The working workbench form
+// stays untouched in the single slot below; the script only reads and sets
+// input[name="decibels"] and never runs the tool itself.
+---
+<div class="avol" data-avol>
+  
+  <slot />
+<section class="tool-interface-prehero avol-helper" aria-labelledby="avol-title">
+    <div class="avol-head">
+      <h2 class="avol-title" id="avol-title">What will this dB do?</h2>
+      <p class="avol-live" data-avol-live aria-live="polite">-6 dB → ×0.50 — about half the level.</p>
+    </div>
+    <div class="avol-scale" aria-hidden="true">
+      <div class="avol-track">
+        <span class="avol-marker" data-avol-marker></span>
+      </div>
+      <div class="avol-ticks">
+        <span>-40</span><span>-20</span><span>0</span><span>+12</span><span>+24</span>
+      </div>
+    </div>
+    <div class="avol-presets" role="group" aria-label="Common volume changes">
+      <button type="button" data-avol-set="-12">-12 dB · quarter</button>
+      <button type="button" data-avol-set="-6">-6 dB · half</button>
+      <button type="button" data-avol-set="-3">-3 dB · softer</button>
+      <button type="button" data-avol-set="3">+3 dB · louder</button>
+      <button type="button" data-avol-set="6">+6 dB · double</button>
+      <button type="button" data-avol-set="12">+12 dB · ×4</button>
+    </div>
+    <p class="avol-risk" data-avol-risk>Cuts only make peaks smaller, so they add no new clipping. -6 dB is about half the level; -12 dB about a quarter.</p>
+    <p class="avol-fine">One fixed gain for the whole file — no measurement, compressor or limiter. Values outside -40…+24 dB are clamped to that span. Output keeps the same length, channels and rate as 16-bit WAV named *-volume.wav. Everything runs in this tab; audio up to 50 MB stays on your device and exports stop at the 100 MB WAV ceiling.</p>
+  </section>
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-avol]');
+    if (!root || root.dataset.avolReady) return;
+    const form = root.querySelector('form[data-workbench-tool]');
+    if (!form) return;
+    try {
+      const slug = JSON.parse(form.getAttribute('data-workbench-tool') || '{}').slug || '';
+      if (slug !== 'audio-volume') return;
+    } catch { /* bind by field name below */ }
+    const field = form.querySelector('input[name="decibels"]');
+    const live = root.querySelector<HTMLElement>('[data-avol-live]');
+    const risk = root.querySelector<HTMLElement>('[data-avol-risk]');
+    const marker = root.querySelector<HTMLElement>('[data-avol-marker]');
+    const buttons = Array.from(root.querySelectorAll('[data-avol-set]'));
+    const clearBtn = form.querySelector('[data-wb-clear]');
+    if (!(field instanceof HTMLInputElement) || !live || !risk || !marker) return;
+    root.dataset.avolReady = 'true';
+
+    const MIN = -40;
+    const MAX = 24;
+
+    function plain(db: number) {
+      if (db === 0) return 'no change — output matches input level';
+      if (db <= -30) return 'near silent — only faint peaks remain';
+      if (db < 0) {
+        if (db === -6) return 'about half the level';
+        if (db === -12) return 'about a quarter of the level';
+        if (db === -20) return 'about one-tenth the level';
+        return 'quieter throughout';
+      }
+      if (db === 6) return 'about twice as loud — usually still clean';
+      if (db === 12) return 'about four times the level — loud peaks may harden';
+      if (db === 20) return 'about ten times the level — expect harsh clipping on loud parts';
+      if (db < 6) return 'a little louder';
+      if (db <= 12) return 'clearly louder — watch loud peaks';
+      return 'much louder — very likely to clip';
+    }
+
+    function riskText(db: number) {
+      if (db <= 0)
+        return 'Cuts only make peaks smaller, so they add no new clipping. -6 dB is about half the level; -12 dB about a quarter.';
+      if (db <= 6)
+        return 'Usually safe for quiet recordings. It can still clip if the source already peaks near full scale — if the result sounds harsh, lower the value.';
+      if (db <= 12)
+        return 'Caution: loud peaks can hit full scale and harden. A half-level tone already distorts heavily near +12 dB in testing.';
+      return 'High risk: expect harsh clipping on most loud material. Lower the value if the result sounds harsh.';
+    }
+
+    const update = () => {
+      const raw = Number(field.value);
+      if (!Number.isFinite(raw)) {
+        live.textContent = 'Type a value from -40 to +24 dB — 0 leaves the level unchanged.';
+        risk.textContent =
+          'Type a number from -40 (near silent) to +24 (about ×16). Positive boosts can push loud peaks past full scale because this is one fixed gain with no limiter.';
+        marker.style.setProperty('--pos', '62.5%');
+        buttons.forEach((b) => b.removeAttribute('data-active'));
+        return;
+      }
+      const clamped = Math.max(MIN, Math.min(MAX, raw));
+      const gain = 10 ** (clamped / 20);
+      const sign = clamped > 0 ? '+' : '';
+      const note = raw !== clamped ? ` (clamped from ${raw} to ${clamped})` : '';
+      live.textContent = `${sign}${clamped} dB → ×${gain.toFixed(2)}${note} — ${plain(clamped)}.`;
+      risk.textContent = riskText(clamped);
+      const pct = ((clamped - MIN) / (MAX - MIN)) * 100;
+      marker.style.setProperty('--pos', `${Math.max(0, Math.min(100, pct)).toFixed(2)}%`);
+      buttons.forEach((b) => {
+        if (Number(b.getAttribute('data-avol-set')) === clamped) b.setAttribute('data-active', 'true');
+        else b.removeAttribute('data-active');
+      });
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        field.value = btn.getAttribute('data-avol-set') || field.value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        update();
+      });
+    });
+    field.addEventListener('input', update);
+    field.addEventListener('change', update);
+    if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+    update();
+  })();
+</script>
+<style>
+  .avol {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .avol-helper {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+  }
+  .avol-head {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .avol-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .avol-live {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .avol-scale {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .avol-track {
+    position: relative;
+    block-size: 10px;
+    border: 1px solid var(--line-strong);
+    background: linear-gradient(
+      to right,
+      #dbe4ff 0%,
+      #dbe4ff 62.5%,
+      #e9f5ec 62.5%,
+      #e9f5ec 71.88%,
+      #fff3cd 71.88%,
+      #fff3cd 81.25%,
+      #f8d7da 81.25%,
+      #f8d7da 100%
+    );
+    overflow: hidden;
+  }
+  .avol-marker {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--pos, 53.13%);
+    inline-size: 3px;
+    background: var(--ink);
+  }
+  .avol-ticks {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+  }
+  .avol-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .avol-presets button {
+    min-block-size: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .avol-presets button:hover {
+    border-color: var(--primary);
+    background: var(--hover);
+  }
+  .avol-presets button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .avol-presets button[data-active='true'] {
+    border-color: var(--primary);
+    background: var(--primary-tint, #d9e8fc);
+    font-weight: 600;
+  }
+  .avol-risk {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .avol-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

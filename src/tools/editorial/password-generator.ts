@@ -4,50 +4,54 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Password Generator — Strong 8–128 Char Keys',
-      description: 'Create up to 25 cryptographic passwords from 8 to 128 characters with letters, digits, and optional symbols for accounts and vaults.',
+      title: 'Password Generator — 8 to 128 Character Strings',
+      description: 'Generate 1 to 25 random passwords from 8 to 128 characters using Web Crypto rejection sampling, mixed character sets, and optional symbols.',
     },
     marketing: {
-      subtitle: 'Set a length between 8 and 128, choose how many passwords to create, and toggle symbols for sites that need them.',
-      howToHeading: 'Generate strong passwords',
+      subtitle: 'Create batches of up to 25 unambiguous random passwords from 8 to 128 characters with lowercase, uppercase, digit, and optional symbol coverage.',
+      howToHeading: 'Create strong random passwords',
       howToSteps: [
-        'Set Password length (8–128); values outside the range clamp to the nearest bound.',
-        'Set Number of passwords between 1 and 25, and tick Include symbols (!@#$...) when the site allows them.',
-        'Select Generate Passwords and copy a password immediately.',
+        'Enter a value between 8 and 128 in Password length (8–128) and select Generate Passwords.',
+        'Adjust Number of passwords from 1 to 25 and toggle Include symbols (!@#$...).',
+        'Select Copy output or copy a single password line into your password manager.',
       ],
       features: [
         {
           icon: 'shield',
-          title: 'Every pool appears in each password',
-          body: 'Each password starts with one character from every active pool, then shuffles, so a 20-character password always mixes cases and digits.',
+          title: 'Unbiased Web Crypto sampling',
+          body: 'Uses rejection sampling over crypto.getRandomValues so every character in the active pools has equal probability without modulo bias.',
         },
         {
           icon: 'eye',
-          title: 'Ambiguous characters left out',
-          body: 'Lowercase l, uppercase I and O, and digits 0 and 1 stay out of every pool to avoid transcription mistakes.',
+          title: 'Ambiguous characters removed',
+          body: 'Excludes lookalike characters 0, O, 1, l, and I from the alphabet so generated passwords read clearly when typed manually.',
         },
         {
-          icon: 'sliders',
-          title: 'Lengths clamp instead of failing',
-          body: 'A length below 8 becomes 8 and above 128 becomes 128, while counts clamp to 25, so typos never block a run.',
+          icon: 'check',
+          title: 'Guaranteed pool coverage',
+          body: 'Includes at least one lowercase letter, uppercase letter, digit, and symbol (when checked) before Fisher-Yates shuffling the string.',
         },
       ],
       faqsHeading: 'Password Generator questions',
       faqs: [
         {
-          question: 'How long should my password be?',
-          answer: 'Use at least 20 characters for vaults and managers, which this tool produces by default. Shorten only when a site caps the length it accepts.',
+          question: 'Why are 0, 1, I, l, and O missing from generated passwords?',
+          answer: 'The character pools exclude 0, O, 1, l, and I intentionally so codes stay readable when you must type them on another screen. With symbols enabled, the 80-character alphabet still provides roughly 126 bits of entropy at 20 characters.',
         },
         {
-          question: 'Should I include symbols?',
-          answer: 'Keep symbols on unless a site rejects them. Without symbols the password still mixes upper, lower, and digits, but from a smaller pool.',
+          question: 'Which symbols are included when Include symbols is checked?',
+          answer: 'Enabling Include symbols (!@#$...) adds the 23 ASCII punctuation characters ! @ # $ % ^ & * ( ) - _ = + [ ] { } : ; , . ? and guarantees at least one appears in every password.',
         },
         {
-          question: 'Where do generated passwords go after the run?',
-          answer: 'Nowhere. Each run draws fresh random values and shows them once, so copy the password you keep into a manager before running again.',
+          question: 'Does the password start with a predictable character-class order?',
+          answer: 'No. Although one character is drawn from each active pool first to satisfy typical complexity rules, the complete string undergoes a cryptographic Fisher-Yates shuffle before display.',
+        },
+        {
+          question: 'What happens if I enter a length under 8 or over 128?',
+          answer: 'Password length clamps automatically to the 8–128 range (defaulting to 20 if blank or zero), and Number of passwords clamps between 1 and 25.',
         },
       ],
-      relatedSlugs: ['passphrase-generator', 'pin-generator', 'secret-generator'],
+      relatedSlugs: ['passphrase-generator', 'pin-generator', 'random-keys'],
     },
   },
 };

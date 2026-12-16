@@ -1,0 +1,278 @@
+<div class="ati-wrap">
+  
+  <slot />
+<section class="tool-interface-prehero ati-helper" aria-labelledby="ati-helper-title">
+    <h2 class="ati-title" id="ati-helper-title">Check placement and legibility before you run it</h2>
+    <div class="ati-cols">
+      <div class="ati-block">
+        <h3 class="ati-sub">Where will the words land?</h3>
+        <div class="ati-frame" aria-hidden="true">
+          <span class="ati-dot" data-anchor="top-center"></span>
+          <span class="ati-dot" data-anchor="bottom-left"></span>
+          <span class="ati-dot" data-anchor="bottom-center"></span>
+          <span class="ati-dot" data-anchor="bottom-right"></span>
+          <span class="ati-dot" data-anchor="center"></span>
+        </div>
+        <p class="ati-line" data-ati-position-note aria-live="polite">Anchor: bottom-center — centered, baseline sits just above the bottom edge.</p>
+        <p class="ati-fine">Corners use a small inset from the edge; long lines shrink to stay inside the frame. Center survives cropping best.</p>
+      </div>
+      <div class="ati-block">
+        <h3 class="ati-sub">How big, and will it stay readable?</h3>
+        <p class="ati-line" data-ati-size-note aria-live="polite">Size 6 means 6% of the photo height, never under 12 px and never over half the height.</p>
+        <p class="ati-line" data-ati-contrast-note aria-live="polite">White with Draw outline on stays readable over busy photos.</p>
+        <p class="ati-fine">Outline is a 65% black ring around each glyph. The words are burned into a same-size PNG named *-text.png — keep the original when wording may change. The photo is measured locally in your browser and never uploaded.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function () {
+    var form = document.querySelector('form[data-workbench-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+      if (config.slug && config.slug !== 'add-text-to-image') return;
+    } catch (e) { /* fall through: bind by field names */ }
+
+    var helper = form.closest('.ati-wrap')?.querySelector('.ati-helper');
+    if (!helper) {
+      helper = document.querySelector('.ati-wrap .ati-helper');
+    }
+    if (!helper) return;
+
+    var positionSelect = form.querySelector<HTMLSelectElement>('select[name="position"]');
+    var sizeInput = form.querySelector<HTMLInputElement>('input[name="size"]');
+    var colorInput = form.querySelector<HTMLInputElement>('input[name="color"]');
+    var outlineInput = form.querySelector<HTMLInputElement>('input[name="outline"]');
+    const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    var clearBtn = form.querySelector('[data-wb-clear]');
+    var positionNote = helper.querySelector('[data-ati-position-note]');
+    var sizeNote = helper.querySelector('[data-ati-size-note]');
+    var contrastNote = helper.querySelector('[data-ati-contrast-note]');
+    var dots = Array.prototype.slice.call(helper.querySelectorAll('.ati-dot'));
+    let dims: { w: number; h: number } | null = null;
+
+    const POS_NOTES: Record<string, string> = {
+      'bottom-center': 'Anchor: bottom-center — centered, baseline sits just above the bottom edge. Best for titles over a quiet lower band.',
+      'top-center': 'Anchor: top-center — centered, tucked just below the top edge. Leaves the lower band empty.',
+      'bottom-left': 'Anchor: bottom-left — left-aligned with a small inset from the left and bottom edges.',
+      'bottom-right': 'Anchor: bottom-right — right-aligned with a small inset from the right and bottom edges.',
+      'center': 'Anchor: center — dead middle of the frame. Hardest to crop out.'
+    };
+
+    function clampSize(raw: string) {
+      var n = Number(raw);
+      if (!isFinite(n)) return null;
+      return Math.max(2, Math.min(30, Math.round(n)));
+    }
+
+    function updatePosition() {
+      var value = positionSelect ? positionSelect.value : 'bottom-center';
+      if (positionNote) positionNote.textContent = POS_NOTES[value] || POS_NOTES['bottom-center'];
+      dots.forEach(function (dot) {
+        var active = dot.getAttribute('data-anchor') === value;
+        if (active) dot.setAttribute('data-active', 'true');
+        else dot.removeAttribute('data-active');
+      });
+    }
+
+    function updateSize() {
+      if (!sizeNote) return;
+      var clamped = sizeInput ? clampSize(sizeInput.value) : 6;
+      if (clamped === null) {
+        sizeNote.textContent = 'Size is a percent of the photo height (2–30), never under 12 px and never over half the height.';
+        return;
+      }
+      if (dims) {
+        var fontPx = Math.min(dims.h / 2, Math.max(12, Math.round((dims.h * clamped) / 100)));
+        var stroke = Math.max(2, fontPx / 12);
+        var strokeText = stroke >= 9.95 ? stroke.toFixed(0) : (Math.round(stroke * 10) / 10).toString();
+        sizeNote.textContent = 'On your ' + dims.w + ' × ' + dims.h + ' photo, Size ' + clamped + ' → about ' + fontPx + ' px type' + (outlineInput && outlineInput.checked ? ' with a ~' + strokeText + ' px dark ring.' : ', no outline ring.');
+      } else {
+        sizeNote.textContent = 'Size ' + clamped + ' means ' + clamped + '% of the photo height, never under 12 px and never over half the height. Load a photo to see the exact pixel size.';
+      }
+    }
+
+    function luminance(hex: string) {
+      var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+      if (!m) return null;
+      var r = parseInt(m[1].slice(0, 2), 16);
+      var g = parseInt(m[1].slice(2, 4), 16);
+      var b = parseInt(m[1].slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    }
+
+    function updateContrast() {
+      if (!contrastNote) return;
+      var lum = colorInput ? luminance(colorInput.value) : null;
+      var outlineOn = outlineInput ? outlineInput.checked : true;
+      if (lum === null) {
+        contrastNote.textContent = outlineOn
+          ? 'Draw outline on adds a 65% black ring that sharpens light lettering on busy photos.'
+          : 'Draw outline off keeps edges clean — best for dark lettering on pale areas.';
+        return;
+      }
+      if (lum >= 0.6) {
+        contrastNote.textContent = outlineOn
+          ? 'Light text with Draw outline on: best combination over busy or bright photos — the dark ring separates each glyph.'
+          : 'Light text with Draw outline off: clean on dark areas, but can wash out on bright skies — switch the outline back on there.';
+      } else if (lum <= 0.35) {
+        contrastNote.textContent = outlineOn
+          ? 'Dark text with Draw outline on can look muddy — the ring is a dark stroke. Try outline off on pale backgrounds.'
+          : 'Dark text with Draw outline off: crisp on pale areas. Keep it there, away from busy detail.';
+      } else {
+        contrastNote.textContent = outlineOn
+          ? 'Mid-tone text with Draw outline on: the ring helps on mixed detail, but check the result band before downloading.'
+          : 'Mid-tone text with Draw outline off: fine on flat areas, risky on mixed detail — preview the band first.';
+      }
+    }
+
+    function refresh() {
+      updatePosition();
+      updateSize();
+      updateContrast();
+    }
+
+    if (positionSelect) positionSelect.addEventListener('change', updatePosition);
+    if (sizeInput) {
+      sizeInput.addEventListener('input', updateSize);
+      sizeInput.addEventListener('change', updateSize);
+    }
+    if (colorInput) {
+      colorInput.addEventListener('input', updateContrast);
+      colorInput.addEventListener('change', updateContrast);
+    }
+    if (outlineInput) outlineInput.addEventListener('change', function () { updateSize(); updateContrast(); });
+
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) {
+          dims = null;
+          updateSize();
+          return;
+        }
+        try {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            if (img.naturalWidth && img.naturalHeight) {
+              dims = { w: img.naturalWidth, h: img.naturalHeight };
+              updateSize();
+            }
+            URL.revokeObjectURL(url);
+          };
+          img.onerror = function () {
+            dims = null;
+            updateSize();
+            URL.revokeObjectURL(url);
+          };
+          img.src = url;
+        } catch (e) {
+          dims = null;
+          updateSize();
+        }
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        window.setTimeout(function () {
+          dims = null;
+          refresh();
+        }, 0);
+      });
+    }
+
+    refresh();
+  })();
+</script>
+<style>
+  .ati-wrap {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .ati-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .ati-title {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .ati-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .ati-cols {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 20px;
+    }
+  }
+  .ati-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .ati-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ati-frame {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 22rem;
+    aspect-ratio: 3 / 2;
+    border: 1px solid var(--line-strong);
+    background:
+      linear-gradient(var(--hover), var(--hover)) center / 100% 1px no-repeat,
+      var(--canvas-soft);
+    overflow: hidden;
+  }
+  .ati-dot {
+    position: absolute;
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    background: var(--canvas);
+    transform: translate(-50%, -50%);
+  }
+  .ati-dot[data-anchor='top-center'] { inset-block-start: 14%; inset-inline-start: 50%; }
+  .ati-dot[data-anchor='bottom-left'] { inset-block-start: 86%; inset-inline-start: 12%; }
+  .ati-dot[data-anchor='bottom-center'] { inset-block-start: 86%; inset-inline-start: 50%; }
+  .ati-dot[data-anchor='bottom-right'] { inset-block-start: 86%; inset-inline-start: 88%; }
+  .ati-dot[data-anchor='center'] { inset-block-start: 50%; inset-inline-start: 50%; }
+  .ati-dot[data-active='true'] {
+    background: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-tint);
+  }
+  .ati-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .ati-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

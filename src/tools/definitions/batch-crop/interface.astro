@@ -1,0 +1,306 @@
+<div class="bcrop-wrap">
+  <slot />
+</div>
+
+<script>
+  (function () {
+    type RatioDetail = { label: string; use: string; value: number };
+    const RATIOS: Record<string, RatioDetail> = {
+      "1:1": { label: "Square", use: "Profile pictures, avatars and square feed posts", value: 1 },
+      "4:5": { label: "Portrait 4 by 5", use: "Taller portrait for feed posts", value: 0.8 },
+      "4:3": { label: "Standard 4 by 3", use: "Presentations and everyday photos", value: 1.3333333333 },
+      "3:2": { label: "Classic 3 by 2", use: "Camera photos and small prints", value: 1.5 },
+      "16:9": { label: "Wide 16 by 9", use: "Banners, video stills and hero images", value: 1.7777777778 },
+      "9:16": { label: "Story 9 by 16", use: "Stories, reels and phone wallpaper", value: 0.5625 }
+    };
+
+    function getRatio(value: string): RatioDetail {
+      const found = RATIOS[value];
+      if (found) return found;
+      return RATIOS["1:1"] as RatioDetail;
+    }
+
+    function pctText(keep: number): string {
+      return String(Math.round(keep * 100)) + " percent";
+    }
+
+    function init(form: HTMLFormElement): void {
+      const select = form.querySelector<HTMLSelectElement>('select[name="ratio"]');
+      if (!select) return;
+      const field = select.closest<HTMLElement>(".wb-field");
+      if (!field) return;
+      if (field.querySelector("[data-bcrop-aid]")) return;
+
+      const aid = document.createElement("div");
+      aid.className = "bcrop-aid";
+      aid.setAttribute("data-bcrop-aid", "true");
+
+      const diagrams = document.createElement("div");
+      diagrams.className = "bcrop-diagrams";
+      diagrams.setAttribute("aria-hidden", "true");
+
+      function makeDemo(labelText: string, frameClass: string): { wrap: HTMLElement; keep: HTMLElement } {
+        const demo = document.createElement("div");
+        demo.className = "bcrop-demo";
+        const label = document.createElement("span");
+        label.className = "bcrop-demo-label";
+        label.textContent = labelText;
+        const frame = document.createElement("div");
+        frame.className = "bcrop-frame " + frameClass;
+        const keep = document.createElement("div");
+        keep.className = "bcrop-keep";
+        frame.appendChild(keep);
+        demo.appendChild(label);
+        demo.appendChild(frame);
+        diagrams.appendChild(demo);
+        return { wrap: demo, keep: keep };
+      }
+
+      const wide = makeDemo("Wide 3 by 2", "bcrop-frame-wide");
+      const tall = makeDemo("Tall 2 by 3", "bcrop-frame-tall");
+
+      const shapeDemo = document.createElement("div");
+      shapeDemo.className = "bcrop-demo";
+      const shapeLabel = document.createElement("span");
+      shapeLabel.className = "bcrop-demo-label";
+      shapeLabel.textContent = "This ratio";
+      const shapeFrame = document.createElement("div");
+      shapeFrame.className = "bcrop-shape-frame";
+      const shapeBox = document.createElement("div");
+      shapeBox.className = "bcrop-shape-box";
+      shapeFrame.appendChild(shapeBox);
+      shapeDemo.appendChild(shapeLabel);
+      shapeDemo.appendChild(shapeFrame);
+      diagrams.appendChild(shapeDemo);
+
+      const note = document.createElement("p");
+      note.className = "bcrop-note";
+      note.setAttribute("aria-live", "polite");
+
+      const meta = document.createElement("p");
+      meta.className = "bcrop-meta";
+      meta.textContent = "Centre crop only — edges are trimmed equally and cannot be shifted per image. One image downloads as a PNG, 2 or more as cropped-images.zip. Up to 20 images per run, processed locally in your browser.";
+
+      aid.appendChild(diagrams);
+      aid.appendChild(note);
+      aid.appendChild(meta);
+      field.appendChild(aid);
+
+      const WIDE_ASPECT = 1.5;
+      const TALL_ASPECT = 2 / 3;
+
+      function update(): void {
+        const detail = getRatio(select ? select.value : "1:1");
+        const target = detail.value;
+
+        let wideKeepW = 1;
+        let wideKeepH = 1;
+        let wideTrim = "sides trimmed";
+        if (WIDE_ASPECT > target) {
+          wideKeepW = target / WIDE_ASPECT;
+          wideKeepH = 1;
+          wideTrim = "sides trimmed";
+        } else {
+          wideKeepW = 1;
+          wideKeepH = WIDE_ASPECT / target;
+          wideTrim = "top and bottom trimmed";
+        }
+
+        let tallKeepW = 1;
+        let tallKeepH = 1;
+        let tallTrim = "top and bottom trimmed";
+        if (TALL_ASPECT > target) {
+          tallKeepW = target / TALL_ASPECT;
+          tallKeepH = 1;
+          tallTrim = "sides trimmed";
+        } else {
+          tallKeepW = 1;
+          tallKeepH = TALL_ASPECT / target;
+          tallTrim = "top and bottom trimmed";
+        }
+
+        wide.keep.style.width = String(Math.max(8, Math.round(wideKeepW * 100))) + "%";
+        wide.keep.style.height = String(Math.max(8, Math.round(wideKeepH * 100))) + "%";
+        tall.keep.style.width = String(Math.max(8, Math.round(tallKeepW * 100))) + "%";
+        tall.keep.style.height = String(Math.max(8, Math.round(tallKeepH * 100))) + "%";
+
+        const shapeW = target >= 1 ? 72 : Math.max(18, Math.round(72 * target));
+        const shapeH = target >= 1 ? Math.max(18, Math.round(72 / target)) : 72;
+        shapeBox.style.width = String(shapeW) + "px";
+        shapeBox.style.height = String(shapeH) + "px";
+        shapeLabel.textContent = "This ratio " + (select ? select.value : "1:1");
+
+        const widePct = wideKeepW < 1 ? pctText(wideKeepW) + " of width" : pctText(wideKeepH) + " of height";
+        const tallPct = tallKeepW < 1 ? pctText(tallKeepW) + " of width" : pctText(tallKeepH) + " of height";
+        note.textContent = detail.label + " — " + detail.use + ". Wide example keeps " + widePct + " (" + wideTrim + "); tall example keeps " + tallPct + " (" + tallTrim + ").";
+      }
+
+      select.addEventListener("input", update);
+      select.addEventListener("change", update);
+      form.addEventListener("reset", function () {
+        window.setTimeout(update, 0);
+      });
+      const clearBtn = form.querySelector<HTMLElement>("[data-wb-clear]");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", function () {
+          window.setTimeout(update, 0);
+        });
+      }
+      update();
+    }
+
+    function boot(): void {
+      const forms = document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]');
+      forms.forEach(function (form) {
+        try {
+          const raw = form.getAttribute("data-workbench-tool") || "{}";
+          const cfg = JSON.parse(raw) as { slug?: string };
+          if (cfg.slug && cfg.slug !== "batch-crop") return;
+          if (!cfg.slug) {
+            const probe = form.querySelector<HTMLSelectElement>('select[name="ratio"]');
+            if (!probe) return;
+            const idProbe = form.querySelector<HTMLElement>('[id="wb-batch-crop-ratio"]');
+            if (!idProbe && !probe.id.includes("batch-crop")) return;
+          }
+        } catch (e) {
+          const fallback = form.querySelector<HTMLSelectElement>('select[name="ratio"]');
+          if (!fallback) return;
+        }
+        init(form);
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+
+<style>
+  .bcrop-wrap {
+    display: contents;
+  }
+
+  .bcrop-wrap :global(.bcrop-aid) {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .bcrop-wrap :global(.bcrop-diagrams) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .bcrop-wrap :global(.bcrop-demo) {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+    min-inline-size: 0;
+  }
+
+  .bcrop-wrap :global(.bcrop-demo-label) {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bcrop-wrap :global(.bcrop-frame) {
+    position: relative;
+    border: 1px solid var(--line-strong);
+    background: repeating-linear-gradient(-45deg, var(--canvas-soft), var(--canvas-soft) 6px, var(--hover) 6px, var(--hover) 12px);
+    overflow: hidden;
+    max-inline-size: 100%;
+  }
+
+  .bcrop-wrap :global(.bcrop-frame-wide) {
+    inline-size: 120px;
+    block-size: 80px;
+  }
+
+  .bcrop-wrap :global(.bcrop-frame-tall) {
+    inline-size: 80px;
+    block-size: 120px;
+  }
+
+  .bcrop-wrap :global(.bcrop-keep) {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--primary-tint);
+    border: 2px solid var(--primary);
+    box-sizing: border-box;
+    min-inline-size: 8%;
+    min-block-size: 8%;
+  }
+
+  .bcrop-wrap :global(.bcrop-shape-frame) {
+    display: grid;
+    place-items: center;
+    min-inline-size: 84px;
+    min-block-size: 84px;
+    padding: 6px;
+    border: 1px dashed var(--line-strong);
+    background: var(--canvas);
+    max-inline-size: 100%;
+    box-sizing: border-box;
+  }
+
+  .bcrop-wrap :global(.bcrop-shape-box) {
+    background: var(--primary-tint);
+    border: 2px solid var(--primary);
+    box-sizing: border-box;
+    max-inline-size: 100%;
+  }
+
+  .bcrop-wrap :global(.bcrop-note) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bcrop-wrap :global(.bcrop-meta) {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  @media (max-width: 479px) {
+    .bcrop-wrap :global(.bcrop-frame-wide) {
+      inline-size: 104px;
+      block-size: 70px;
+    }
+    .bcrop-wrap :global(.bcrop-frame-tall) {
+      inline-size: 70px;
+      block-size: 104px;
+    }
+    .bcrop-wrap :global(.bcrop-shape-frame) {
+      min-inline-size: 76px;
+      min-block-size: 76px;
+    }
+  }
+</style>

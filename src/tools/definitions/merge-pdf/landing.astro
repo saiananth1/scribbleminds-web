@@ -10,20 +10,22 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-const mergeChoices = [
+
+const mergePrepChoices = [
   {
-    situation: 'Stacking separate documents',
-    advice: 'Stay here when each file is already final — a cover letter plus supporting pages lands in merged.pdf in the order you set.',
+    situation: 'A mix of PDFs and JPEG or PNG photos',
+    advice: 'Merge PDFs only accepts .pdf files. Turn phone photos or scans into PDF pages first, then add that PDF to the queue.',
+    next: { label: 'Convert photos with Images to PDF', href: '/pdf-tools/images-to-pdf/' },
   },
   {
-    situation: 'Pages in the wrong order inside one file',
-    advice: 'Fix the sequence first, then merge. The file list here only moves whole files, never pages within them.',
-    next: { label: 'Reorder pages with Reorder PDF Pages', href: '/pdf-tools/organize-pdf/' },
+    situation: 'Pages inside one source PDF are out of order',
+    advice: 'Each file enters the merge with its internal page order unchanged. Move pages inside a single file before or after merging.',
+    next: { label: 'Arrange pages in Reorder PDF Pages', href: '/pdf-tools/organize-pdf/' },
   },
   {
-    situation: 'Only a few pages should join the packet',
-    advice: 'Pull those pages into their own file first, then add that file to the list instead of a whole document.',
-    next: { label: 'Save selected pages with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+    situation: 'The combined file exceeds a portal size limit',
+    advice: 'Check the total size after downloading merged.pdf. Shrink scans or optimize streams without changing your merged sequence.',
+    next: { label: 'Shrink the finished PDF in Compress PDF', href: '/pdf-tools/compress-pdf/' },
   },
 ];
 ---
@@ -100,21 +102,15 @@ const mergeChoices = [
 
   <section class="guide-tip" aria-labelledby="merge-limits-title">
     <h2 id="merge-limits-title" tabindex="-1">What fits in one merge?</h2>
-    <p>Choose 2–12 unlocked PDFs, up to 20 MB each. The combined limit is 50 MB and 100 pages. Check the totals under the list as you add files.</p>
-    <p>Each document is added in full. To include just a few pages, extract those pages first. Convert photos to PDF before adding them to the list.</p>
-  </section>
-
-  <section class="guide-tip" aria-labelledby="merged-order-example">
-    <h2 id="merged-order-example" tabindex="-1">Two files become one merged.pdf</h2>
-    <p>Choose cover.pdf with one page and report.pdf with two pages. The file list shows the combined count, such as 3 of 100 pages. Drag report.pdf below the cover — or select it and use Move up and Move down — then select Merge PDFs and open merged.pdf to confirm the cover sheet comes first.</p>
-    <p>Merging copies whole files in list order into a new PDF, keeping each file's internal page order. Convert phone photos with <a href="/pdf-tools/images-to-pdf/">Images to PDF</a> before adding them, and keep the originals for bookmarks, form fields, and signatures.</p>
+    <p>Choose 2–12 unlocked PDFs, up to 20 MB each. The combined limit is 50 MB and 100 pages, with outputs up to 80 MB. For example, queuing <code>report.pdf</code> (2 pages) before <code>cover.pdf</code> (1 page) shows <code>2 files · 3 of 100 pages</code>; clicking <strong>Move up</strong> on <code>cover.pdf</code> places the cover at page 1 of <code>merged.pdf</code> ahead of both report pages.</p>
+    <p>If a row shows <code>? pages</code>, it may be password-protected — decrypt it with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> first. Copying pages into a new file drops document-level bookmarks, fillable form widgets, and certificate signatures, and includes every page of each input unless you run <a href="/pdf-tools/extract-pdf-pages/">Extract PDF Pages</a> beforehand.</p>
   </section>
 
   <ToolGuideOptions
-    id="merge-or-adjust"
-    title="Merge whole files or fix pages inside one file?"
-    intro="Merging stacks complete documents. Pick the path that matches what needs to change."
-    options={mergeChoices}
+    id="merge-prep-choices"
+    title="Prepare or adjust files before and after merging"
+    intro="Merge PDFs joins whole PDF files in list order. Switch tools when photos, single pages, or file weight need attention."
+    options={mergePrepChoices}
   />
 </ToolLandingGuide>
 

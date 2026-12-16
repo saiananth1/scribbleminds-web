@@ -12,36 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const pngChoices = [
+const icoChoices = [
   {
-    situation: 'Favicon or preview from a desktop icon',
-    advice: 'Convert with both size fields blank so edges stay exact. Check see-through corners in the preview before downloading.',
-    next: { label: 'Shrink the PNG afterward', href: '/image-tools/resize-image/' },
+    situation: 'Rebuild a multi-size Windows .ico or favicon',
+    advice: 'After editing the extracted PNG, generate a fresh .ico bundle containing standard icon dimensions.',
+    next: { label: 'Pack PNGs back into an ICO with Image to ICO', href: '/image-tools/image-to-ico/' },
   },
   {
-    situation: 'Plain photo look for slides or forms',
-    advice: 'Shaded icons still convert, but documents and listings usually want an opaque photo. Save this kind of icon as JPG when transparency is unwanted.',
-    next: { label: 'Convert the icon to JPG', href: '/image-tools/ico-to-jpg/' },
+    situation: 'Need a flat icon on a white background',
+    advice: 'PNG keeps corners transparent. Export to JPG if an app or document requires a solid white backdrop.',
+    next: { label: 'Put the icon on white with ICO to JPG', href: '/image-tools/ico-to-jpg/' },
   },
   {
-    situation: 'Icon still too large for its destination',
-    advice: 'Set Width (px) and Height (px) to fit the display size the destination actually needs, then convert again and compare.',
+    situation: 'Resize the largest icon down to 32 px or 16 px',
+    advice: 'Enter 32 or 16 in Width (px) before clicking Convert ICO to PNG to scale the highest-detail source down cleanly.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="ico-to-png-example">
-    <h2 id="ico-to-png-example" tabindex="-1">Example: an old desktop icon reused as a site favicon</h2>
-    <p>Save a copy of a favorite program icon, then convert it with both size fields blank.</p>
-    <p>The PNG keeps the same layout with smooth see-through corners, ready to drop into a page or preview as a favicon.</p>
-    <p>Only the largest picture exports, so smaller copies inside the same file are left out of the download.</p>
+  <section class="guide-tip" aria-labelledby="ico-to-png-largest-entry-example">
+    <h2 id="ico-to-png-largest-entry-example" tabindex="-1">How ICO to PNG selects the largest icon entry</h2>
+    <p>A multi-size Windows icon (501 bytes) bundling 16 × 16, 32 × 32, and 48 × 48 entries extracts the 48 × 48 image as a 128-byte PNG, preserving transparent corners and semi-transparent edges (alpha 128) regardless of entry order. A 9.66 KB 32-bit BMP icon at 48 × 48 also simplifies cleanly to a 127-byte PNG, and setting Width (px) to 24 produces a 24 × 24 PNG (151 bytes).</p>
+    <p>Only one frame — the largest icon by pixel area — is exported per run, and Windows cursor (.cur) files are refused even when renamed to .ico.</p>
   </section>
 
   <ToolGuideOptions
     id="ico-to-png-decisions"
-    title="When does PNG beat the other exports?"
-    intro="PNG suits shaded icons and soft transparency. Other formats handle flat sharing and plain photos better."
-    options={pngChoices}
+    title="Next steps after extracting your icon"
+    intro="Pick the right target format or rebuild a multi-size favicon bundle after editing."
+    options={icoChoices}
   />
 </ToolLandingGuide>

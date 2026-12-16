@@ -1,0 +1,290 @@
+<div class="audio-insp" data-audio-insp>
+  
+  <slot />
+<section
+    class="tool-interface-prehero audio-insp-readout"
+    data-ai-readout
+    hidden
+    aria-label="Level summary"
+    aria-live="polite"
+  >
+    <div class="audio-insp-head">
+      <p class="audio-insp-verdict" data-ai-verdict></p>
+      <p class="audio-insp-facts" data-ai-facts></p>
+      <p class="audio-insp-advice" data-ai-advice></p>
+    </div>
+    <div class="audio-insp-meters" data-ai-meters>
+      <div class="audio-insp-meter">
+        <p class="audio-insp-meter-head"><span>Peak amplitude</span><span data-ai-peak-num></span></p>
+        <div class="audio-insp-track" role="img" data-ai-peak-bar>
+          <span class="audio-insp-fill" data-ai-peak-fill></span>
+        </div>
+        <p class="audio-insp-scale">0 = silence · 1 = full scale</p>
+      </div>
+      <div class="audio-insp-meter">
+        <p class="audio-insp-meter-head"><span>RMS level</span><span data-ai-rms-num></span></p>
+        <div class="audio-insp-track" role="img" data-ai-rms-bar>
+          <span class="audio-insp-fill" data-ai-rms-fill></span>
+        </div>
+        <p class="audio-insp-scale">Average energy, 0 to 1</p>
+      </div>
+      <div class="audio-insp-meter">
+        <p class="audio-insp-meter-head"><span>Loudness</span><span data-ai-db-num></span></p>
+        <div class="audio-insp-track" role="img" data-ai-db-bar>
+          <span class="audio-insp-fill" data-ai-db-fill></span>
+        </div>
+        <p class="audio-insp-scale">dBFS RMS, −60 to 0</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Mirror the workbench result table into the level summary. All numbers shown
+  // reuse the table's exact strings; only bar widths and the verdict category
+  // are derived, so output accuracy is preserved.
+  document.querySelectorAll('[data-audio-insp]').forEach((root) => {
+    const form = root.querySelector('form[data-workbench-tool]');
+    const output = form?.querySelector<HTMLElement>('[data-wb-output]');
+    const errorEl = form?.querySelector<HTMLElement>('[data-wb-error]');
+    const readout = root.querySelector<HTMLElement>('[data-ai-readout]');
+    const verdictEl = root.querySelector<HTMLElement>('[data-ai-verdict]');
+    const factsEl = root.querySelector<HTMLElement>('[data-ai-facts]');
+    const adviceEl = root.querySelector<HTMLElement>('[data-ai-advice]');
+    const metersEl = root.querySelector<HTMLElement>('[data-ai-meters]');
+    if (!form || !output || !readout || !verdictEl || !factsEl || !adviceEl || !metersEl) return;
+
+    const peakNum = root.querySelector<HTMLElement>('[data-ai-peak-num]');
+    const rmsNum = root.querySelector<HTMLElement>('[data-ai-rms-num]');
+    const dbNum = root.querySelector<HTMLElement>('[data-ai-db-num]');
+    const peakFill = root.querySelector<HTMLElement>('[data-ai-peak-fill]');
+    const rmsFill = root.querySelector<HTMLElement>('[data-ai-rms-fill]');
+    const dbFill = root.querySelector<HTMLElement>('[data-ai-db-fill]');
+    const peakBar = root.querySelector<HTMLElement>('[data-ai-peak-bar]');
+    const rmsBar = root.querySelector<HTMLElement>('[data-ai-rms-bar]');
+    const dbBar = root.querySelector<HTMLElement>('[data-ai-db-bar]');
+
+    const setFill = (fill: Element | null, width: number, zone: string) => {
+      if (!(fill instanceof HTMLElement)) return;
+      fill.style.width = `${width}%`;
+      fill.dataset.zone = zone;
+    };
+
+    const hide = () => {
+      readout.hidden = true;
+    };
+
+    const channelLabel = (raw: string) => {
+      const n = Number.parseInt(raw ?? '', 10);
+      if (n === 1) return 'Mono';
+      if (n === 2) return 'Stereo';
+      return Number.isFinite(n) && n > 0 ? `${n} channels` : 'Unknown channels';
+    };
+
+    const showAudio = (map: Record<string, string>) => {
+      const peakStr = map['Peak amplitude'] ?? '';
+      const rmsStr = map['RMS level'] ?? '';
+      const dbStr = map['Approx. loudness (dBFS RMS)'] ?? '';
+      const peak = Number.parseFloat(peakStr);
+      const rms = Number.parseFloat(rmsStr);
+      const db = Number.parseFloat(dbStr);
+      const duration = map['Duration'] ?? '';
+      const rate = map['Sample rate'] ?? '';
+      const size = map['File size'] ?? '';
+      const chan = channelLabel(map['Channels']);
+
+      let verdict = 'Healthy level';
+      let advice = 'Levels look usable. Use these exact numbers when setting trim points or matching files.';
+      if (!(peak > 0) && !(rms > 0)) {
+        verdict = 'Silent file';
+        advice = 'Every sample reads as zero, so there is nothing to boost, trim, or join. Check the source recording or export.';
+      } else if (peak >= 0.99) {
+        verdict = 'Clipping at full scale';
+        advice = 'Peaks reach the maximum, so the audio likely distorts. Lower the level before boosting, converting, or joining.';
+      } else if (peak >= 0.9) {
+        verdict = 'Very loud, near clipping';
+        advice = 'There is almost no headroom left. Lower the level slightly before further edits.';
+      } else if (rms < 0.02) {
+        verdict = 'Very quiet';
+        advice = 'The signal sits barely above silence. A level boost plus a noise check is the usual next step.';
+      } else if (rms < 0.1) {
+        verdict = 'Quiet';
+        advice = 'The recording is intact but low. Note the RMS value so you can boost by a matching amount.';
+      }
+      verdictEl.textContent = duration ? `${verdict} · ${chan} · ${duration}` : `${verdict} · ${chan}`;
+      factsEl.textContent = [peakStr && `Peak ${peakStr}`, rmsStr && `RMS ${rmsStr}`, dbStr, rate, size]
+        .filter(Boolean)
+        .join(' · ');
+      adviceEl.textContent = advice;
+
+      const zone = peak >= 0.99 ? 'bad' : peak >= 0.9 ? 'warm' : 'ok';
+      setFill(peakFill, Math.max(0, Math.min(1, peak || 0)) * 100, zone);
+      setFill(rmsFill, Math.max(0, Math.min(1, rms || 0)) * 100, 'ok');
+      setFill(dbFill, Number.isFinite(db) ? Math.max(0, Math.min(1, (db + 60) / 60)) * 100 : 0, zone);
+      if (peakNum) peakNum.textContent = peakStr;
+      if (rmsNum) rmsNum.textContent = rmsStr;
+      if (dbNum) dbNum.textContent = dbStr;
+      peakBar?.setAttribute('aria-label', `Peak amplitude ${peakStr} on a 0 to 1 scale`);
+      rmsBar?.setAttribute('aria-label', `RMS level ${rmsStr} on a 0 to 1 scale`);
+      dbBar?.setAttribute('aria-label', `Loudness ${dbStr}`);
+
+      metersEl.hidden = false;
+      readout.hidden = false;
+    };
+
+    const showVideoFallback = (map: Record<string, string>) => {
+      const duration = map['Duration'] ?? '';
+      const video = map['Video'] ?? '';
+      const tracks = map['Audio tracks'] ?? '';
+      const size = map['File size'] ?? '';
+      verdictEl.textContent = duration ? `Container info · ${duration}` : 'Container info';
+      factsEl.textContent = [video && `Picture ${video}`, tracks && `Audio tracks: ${tracks}`, size]
+        .filter(Boolean)
+        .join(' · ');
+      adviceEl.textContent = 'Audio levels could not be decoded in this browser, so duration and container details are all this file offers.';
+      metersEl.hidden = true;
+      readout.hidden = false;
+    };
+
+    const refresh = () => {
+      const failed = errorEl instanceof HTMLElement && !errorEl.hidden && (errorEl.textContent ?? '').trim() !== '';
+      const table = output.querySelector('table');
+      if (failed || !table) {
+        hide();
+        return;
+      }
+      const rows = [...table.querySelectorAll('tr')]
+        .slice(1)
+        .map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim() ?? ''));
+      const map = Object.fromEntries(rows.map(([label, value]) => [label, value ?? '']));
+      if (map['Peak amplitude'] !== undefined) showAudio(map);
+      else if (map['Video'] !== undefined || map['Audio tracks'] !== undefined) showVideoFallback(map);
+      else hide();
+    };
+
+    const observer = new MutationObserver(refresh);
+    observer.observe(output, { childList: true, subtree: true });
+    if (errorEl) observer.observe(errorEl, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+    refresh();
+  });
+</script>
+
+<style>
+  .audio-insp {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+
+  .audio-insp-readout {
+    display: grid;
+    gap: 14px;
+    min-inline-size: 0;
+    padding: clamp(14px, 2vw, 20px);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-block-start: 2px solid var(--primary);
+  }
+
+  .audio-insp-readout[hidden] {
+    display: none;
+  }
+
+  .audio-insp-head {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+
+  .audio-insp-verdict {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .audio-insp-facts {
+    margin: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .audio-insp-advice {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .audio-insp-meters {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+  }
+
+  .audio-insp-meters[hidden] {
+    display: none;
+  }
+
+  @media (min-width: 900px) {
+    .audio-insp-meters {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .audio-insp-meter {
+    display: grid;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+
+  .audio-insp-meter-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .audio-insp-meter-head span:last-child {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .audio-insp-track {
+    block-size: 12px;
+    background: var(--canvas-soft);
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+
+  .audio-insp-fill {
+    display: block;
+    block-size: 100%;
+    inline-size: 0;
+    background: var(--primary);
+  }
+
+  .audio-insp-fill[data-zone='warm'] {
+    background: #b45309;
+  }
+
+  .audio-insp-fill[data-zone='bad'] {
+    background: var(--error);
+  }
+
+  .audio-insp-scale {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+</style>

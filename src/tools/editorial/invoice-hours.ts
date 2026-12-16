@@ -4,50 +4,45 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Timesheet to Invoice — Hours × Rate Billing',
-      description: 'Convert timesheet lines of task and hours into a dated invoice at your hourly rate, with per-line totals and a plain-text download.',
+      title: 'Timesheet to Invoice — Hours × Rate Builder',
+      description: 'Convert task | hours lines and a single hourly rate into an itemized dollar invoice with total due, clipboard copy, and .txt download.',
     },
     marketing: {
-      subtitle: 'List each task with its hours, set one hourly rate, and total the invoice for the named client in a single run.',
-      howToHeading: 'Bill timesheet hours',
+      subtitle: 'Paste task and hour lines, enter one hourly rate and a client name, and export a formatted plain-text invoice.',
+      howToHeading: 'Turn logged hours into an invoice',
       howToSteps: [
-        'Enter the payer in Client name and the charge in Hourly rate ($), starting at 75.',
-        'Add one line per task in Line items as Task | hours, such as Design | 6.',
-        'Select Timesheet to Invoice, then download invoice-hours.txt to send or file.',
+        'Enter each task as Task | Hours on its own line in Line items, then select Timesheet to Invoice.',
+        'Open the workspace to set Client name and adjust Hourly rate ($).',
+        'Check TOTAL DUE in the preview, then select Copy output or Download for invoice-hours.txt.',
       ],
       features: [
         {
           icon: 'sliders',
-          title: 'One rate across all lines',
-          body: 'Multiplies every line by the same Hourly rate, so 6 plus 2.5 hours at 75 totals USD 637.50 without per-row math.',
+          title: 'Flexible pipe-separated rows',
+          body: 'Reads Task | Hours lines and falls back to the label Work whenever you paste a bare number of hours.',
         },
         {
           icon: 'file-text',
-          title: 'Dated plain-text invoice file',
-          body: 'Writes an INVOICE header with client, padded line rows, TOTAL DUE, and the generation date for your records.',
-        },
-        {
-          icon: 'check',
-          title: 'Messy rows degrade gracefully',
-          body: 'A bare number becomes a Work line, blanks and negatives clamp to zero, and an empty client prints as Client.',
+          title: 'Fixed-width plain-text summary',
+          body: 'Aligns every task, hour count, hourly rate, and line total with the current UTC date for email or invoice-hours.txt.',
         },
       ],
       faqsHeading: 'Timesheet to Invoice questions',
       faqs: [
         {
-          question: 'What line format does the timesheet expect?',
-          answer: 'Write Task | hours per line, such as Design | 6. A line with only a number, such as 4, is billed as Work for 4 hours at the current rate.',
+          question: 'What happens if a line does not include a pipe symbol?',
+          answer: 'If a line has no pipe (|) separator, the tool labels the row Work and parses the entire line as hours. Non-numeric or negative hour entries default to 0.',
         },
         {
-          question: 'Can I mix different rates in one invoice?',
-          answer: 'No. Every line multiplies by the single Hourly rate ($), so run the tool once per rate. When each row needs its own quantity and price, use the itemized bill generator instead.',
+          question: 'Can I add sales tax, mixed hourly rates, or another currency?',
+          answer: 'Timesheet to Invoice applies one dollar ($) hourly rate across all rows with no tax field. Use Invoice Generator when you need custom currency codes, mixed unit prices, tax percentage, or PDF printing.',
         },
         {
-          question: 'What happens if I run it with no lines?',
-          answer: 'Unlike the receipt tool, empty lines are skipped silently and the run still produces a USD 0.00 invoice file. Add at least one Task | hours row before downloading.',
+          question: 'What shows if I leave Client name blank or clear Hourly rate ($)?',
+          answer: 'An empty Client name prints Client in the invoice heading. Clearing the Hourly rate ($) box evaluates to $0.00, so type a positive rate before copying or downloading.',
         },
       ],
-      relatedSlugs: ['bill-generator', 'receipt-generator', 'freelance-rate-calculator'],
+      relatedSlugs: ['invoice-generator', 'freelance-rate-calculator', 'bill-generator'],
     },
   },
 };

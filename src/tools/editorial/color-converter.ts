@@ -4,49 +4,45 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'HEX to RGB & HSL Converter with Contrast',
-      description: 'Enter a HEX or rgb() color to see HEX, RGB, and HSL values plus WCAG AA contrast ratios against fixed white and black.',
+      title: 'Color Converter — HEX, RGB, HSL & Contrast',
+      description: 'Convert HEX and rgb() colors to uppercase HEX, RGB, and HSL, preview a swatch, and check 4.5:1 WCAG AA contrast on white and black.',
     },
     marketing: {
-      subtitle: 'Type a HEX or rgb() color starting at #2251ff to inspect its converted formats and contrast against white and black.',
-      howToHeading: 'Convert one color and read contrast',
+      subtitle: 'Translate a typed HEX or rgb() value into HEX, RGB, and HSL while checking contrast against pure white and black.',
+      howToHeading: 'Convert a color and check contrast',
       howToSteps: [
-        'Type a color into HEX or rgb() color, starting at #2251ff.',
-        'Select Inspect Color.',
-        'Read the HEX, RGB, and HSL rows, then the contrast rows against white and black.',
+        'Type a 3- or 6-digit hex or rgb() string into HEX or rgb() color.',
+        'Select Inspect Color to parse and convert the value.',
+        'Read HEX, RGB, HSL, and the white/black contrast rows in Output.',
       ],
       features: [
         {
           icon: 'convert',
-          title: 'Three formats from one input',
-          body: 'Reports the color as uppercase HEX, an rgb() triple, and an hsl() triple with the hue rounded to whole degrees.',
+          title: 'Three CSS formats from one entry',
+          body: 'Normalizes shorthand hex, 6-digit hex, and rgb(r, g, b) into uppercase HEX, RGB, and rounded HSL.',
         },
         {
           icon: 'eye',
-          title: 'Two fixed contrast pairings',
-          body: 'Shows the ratio against #FFFFFF and #000000 side by side, each labelled WCAG AA Pass at 4.5 or Fail AA.',
+          title: 'Fixed white and black AA check',
+          body: 'Tests WCAG relative luminance against #FFFFFF and #000000 and labels ratios at 4.5:1 or higher.',
         },
       ],
       faqsHeading: 'Color Converter questions',
       faqs: [
         {
-          question: 'Does it accept hsl() text or color names?',
-          answer: 'No. Only 6-digit HEX and rgb(r, g, b) convert; hsl() text, names like red, and 8-digit hex are refused with Enter a valid HEX (#2251ff) or rgb(r, g, b) color.',
+          question: 'Which color strings are accepted in HEX or rgb() color?',
+          answer: 'Enter 3- or 6-digit hex with or without #, or rgb(r, g, b) values. Named colors, hsl(), and 4- or 8-digit hex codes are rejected with an error, while an empty field defaults to #2251ff.',
         },
         {
-          question: 'What happens when the field is empty?',
-          answer: 'An empty field falls back to the brand blue #2251ff instead of erroring, giving the same HEX, RGB, and HSL rows as typing it.',
+          question: 'What happens if I paste an rgba() value with transparency?',
+          answer: 'The parser reads only the first three RGB numbers, clamps each between 0 and 255, and drops the fourth alpha value without blending it against a backdrop.',
         },
         {
-          question: 'Do the contrast rows describe my whole page?',
-          answer: 'No. Both rows compare your color against fixed white and fixed black only. To test two custom colors against each other, use the Contrast Checker instead.',
-        },
-        {
-          question: 'How should I read the HSL row?',
-          answer: 'It prints hue in whole degrees with saturation and lightness as percentages, such as hsl(227, 100%, 57%) for the starting blue.',
+          question: 'Does this check WCAG AAA or 3:1 large text thresholds?',
+          answer: 'No. Both contrast rows compare the unrounded ratio solely against the 4.5:1 WCAG AA normal-text threshold on #FFFFFF and #000000. Use Contrast Checker for custom pairs and 3:1 or 7:1 rows.',
         },
       ],
-      relatedSlugs: ['contrast-checker', 'palette-generator', 'color'],
+      relatedSlugs: ['contrast-checker', 'palette-generator', 'gradient-generator'],
     },
   },
 };

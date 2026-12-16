@@ -1,0 +1,169 @@
+<div class="b2a-scope">
+  
+  <slot />
+<section class="tool-interface-prehero b2a-helper" aria-labelledby="b2a-helper-title">
+    <h2 class="b2a-title" id="b2a-helper-title">Bulky BMP in, compact AVIF out</h2>
+    <ul class="b2a-list">
+      <li><strong>24-bit or 32-bit BMP only.</strong> Uncompressed or run-length encoded bitmaps convert; 32-bit alpha stays intact. Anything not identified as BMP is refused before converting.</li>
+      <li><strong>Lossy AVIF with transparency kept.</strong> Blank quality means the 85 default; 100 is still lossy, so fine gradients can shift slightly. When the destination rejects AVIF, convert the same BMP to JPG or PNG instead.</li>
+      <li><strong>Size fields are optional.</strong> Blank keeps the original display size; one value scales proportionally, two values fit inside that box without cropping.</li>
+    </ul>
+    <p class="b2a-live" data-b2a-source aria-live="polite">No BMP chosen yet — pick a .bmp file to see its size here.</p>
+    <p class="b2a-live" data-b2a-plan aria-live="polite">Both size fields blank — the AVIF keeps the original dimensions at quality 85.</p>
+  </section>
+</div>
+<script>
+  (function () {
+    var scope = document.querySelector('.b2a-scope');
+    if (!scope) return;
+    var form = scope.querySelector<HTMLFormElement>('form[data-browser-tool]');
+    if (!form) return;
+    try {
+      var config = JSON.parse(form.getAttribute('data-browser-tool') || '{}');
+      if (config.slug && config.slug !== 'bmp-to-avif') return;
+    } catch (e) { /* fall through: bind by field names */ }
+
+    const sourceNote = scope.querySelector<HTMLElement>('[data-b2a-source]');
+    const planNote = scope.querySelector<HTMLElement>('[data-b2a-plan]');
+    if (!sourceNote || !planNote) return;
+    const sourceEl: HTMLElement = sourceNote;
+    const planEl: HTMLElement = planNote;
+    var widthInput = form.querySelector<HTMLInputElement>('input[name="width"]');
+    var heightInput = form.querySelector<HTMLInputElement>('input[name="height"]');
+    var qualityInput = form.querySelector<HTMLInputElement>('input[name="quality"]');
+    if (!widthInput && !heightInput && !qualityInput) return;
+
+    let staged: File | undefined = undefined;
+
+    function formatBytes(bytes: number): string {
+      if (!isFinite(bytes) || bytes < 0) return '';
+      if (bytes < 1024) return bytes + ' bytes';
+      var kb = bytes / 1024;
+      if (kb < 1024) return (kb >= 100 ? Math.round(kb).toString() : (Math.round(kb * 10) / 10).toString()) + ' KB';
+      var mb = kb / 1024;
+      return (mb >= 100 ? Math.round(mb).toString() : (Math.round(mb * 10) / 10).toString()) + ' MB';
+    }
+
+    function parseBound(input: HTMLInputElement | null): { blank: boolean; invalid: boolean; value: number } {
+      if (!input) return { blank: true, invalid: false, value: 0 };
+      var text = input.value.trim();
+      if (!text) return { blank: true, invalid: false, value: 0 };
+      var n = Number(text);
+      if (!Number.isInteger(n) || n < 1 || n > 4096) return { blank: false, invalid: true, value: 0 };
+      return { blank: false, invalid: false, value: n };
+    }
+
+    function updateSource(): void {
+      if (!staged) {
+        sourceEl.textContent = 'No BMP chosen yet — pick a .bmp file to see its size here.';
+        return;
+      }
+      sourceEl.textContent = 'Staged ' + staged.name + ' (' + formatBytes(staged.size) + ') — converts to a lossy AVIF with transparency kept.';
+    }
+
+    function updatePlan(): void {
+      var w = parseBound(widthInput);
+      var h = parseBound(heightInput);
+      var rawQuality = qualityInput ? qualityInput.value.trim() : '';
+      var qualityLabel = 'quality 85';
+      if (qualityInput && rawQuality !== '') {
+        var q = Number(rawQuality);
+        if (!Number.isInteger(q) || q < 1 || q > 100) {
+          planEl.textContent = 'Quality must be a whole number from 1 to 100, or blank for the 85 default.';
+          return;
+        }
+        qualityLabel = 'quality ' + String(q);
+      }
+      if (w.invalid || h.invalid) {
+        planEl.textContent = 'Size fields accept whole pixels from 1 to 4096, or blank for the original size.';
+        return;
+      }
+      if (w.blank && h.blank) {
+        planEl.textContent = 'Both size fields blank — the AVIF keeps the original dimensions at ' + qualityLabel + '.';
+      } else if (!w.blank && h.blank) {
+        planEl.textContent = 'Width ' + String(w.value) + ' px — height scales proportionally, exported at ' + qualityLabel + '.';
+      } else if (w.blank && !h.blank) {
+        planEl.textContent = 'Height ' + String(h.value) + ' px — width scales proportionally, exported at ' + qualityLabel + '.';
+      } else {
+        planEl.textContent = 'Fits within ' + String(w.value) + ' × ' + String(h.value) + ' px without cropping, exported at ' + qualityLabel + '.';
+      }
+    }
+
+    function refresh(): void {
+      updateSource();
+      updatePlan();
+    }
+
+    if (widthInput) {
+      widthInput.addEventListener('input', updatePlan);
+      widthInput.addEventListener('change', updatePlan);
+    }
+    if (heightInput) {
+      heightInput.addEventListener('input', updatePlan);
+      heightInput.addEventListener('change', updatePlan);
+    }
+    if (qualityInput) {
+      qualityInput.addEventListener('input', updatePlan);
+      qualityInput.addEventListener('change', updatePlan);
+    }
+    form.addEventListener('tool-files', (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const detail = (event as CustomEvent<File[]>).detail;
+      staged = Array.isArray(detail) && detail.length ? detail[0] : undefined;
+      refresh();
+    });
+    form.addEventListener('reset', function () {
+      window.setTimeout(function () {
+        staged = undefined;
+        refresh();
+      }, 0);
+    });
+    refresh();
+  })();
+</script>
+<style>
+  .b2a-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .b2a-helper {
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .b2a-title {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .b2a-list {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    display: grid;
+    gap: 8px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .b2a-live {
+    margin: 12px 0 0;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .b2a-live + .b2a-live {
+    margin-top: 8px;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+</style>

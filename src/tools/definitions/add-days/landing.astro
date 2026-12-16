@@ -1,21 +1,47 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Set Base date.",
-  "Select Calculate Date.",
-  "Set Days to add (+/-) and read the ISO date and weekday.",
+const { marketing, slug } = Astro.props;
+
+const addDaysFollowUps = [
+  {
+    situation: 'Check how many Mon–Fri business days lie inside the span',
+    advice: 'Add / Subtract Days counts all calendar days including weekends and holidays. Check your Base date and result date together to count Monday–Friday workdays.',
+    next: { label: 'Count Monday–Friday working days', href: '/utilities-tools/working-days/' },
+  },
+  {
+    situation: 'Measure the exact gap and weeks between two fixed dates',
+    advice: 'To verify calendar days, decimal weeks, and weekend days between your starting date and a deadline, compare both dates directly.',
+    next: { label: 'Compare dates with Date Difference Calculator', href: '/utilities-tools/date-difference/' },
+  },
+  {
+    situation: 'Look up the ISO-8601 week number of the target date',
+    advice: 'Check which ISO week number and day of the year the resulting date falls on before scheduling sprint or fiscal milestones.',
+    next: { label: 'Check ISO week number', href: '/utilities-tools/week-number/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Result date and calendar-day counting</h2>
-    <p>For example, 15 January 2026 plus 30 days gives 2026-02-14, Saturday, and 1 March 2026 minus 10 days gives 2026-02-19, Thursday. The result shows the ISO date with its weekday, such as 2026-02-14 Sat 14 Feb 2026, starting from a Days value of 30.</p>
-    <p>Only calendar days are counted, so weekends and public holidays are included. For a Monday to Friday count use the Working Days Calculator instead. An empty or invalid Base date stops with a message, blank days count as 0, and there is no weeks breakdown.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="add-days-example-heading">
+    <h2 id="add-days-example-heading" tabindex="-1">Example: 15 January +30 days and 1 March −10 days</h2>
+    <p>Starting from <strong>2026-01-15</strong> with the default <strong>30</strong> days outputs <strong>2026-02-14 (Sat, 14 Feb 2026)</strong>; crossing year-end from <strong>2026-12-20</strong> +30 lands on <strong>2027-01-19 (Tue, 19 Jan 2027)</strong>. Negative offsets step backward cleanly: <strong>2026-03-01</strong> with <strong>-10</strong> gives <strong>2026-02-19 (Thu, 19 Feb 2026)</strong>.</p>
+    <p>Leap days are included automatically—<strong>2024-02-28</strong> plus <strong>1</strong> lands on <strong>2024-02-29</strong>. Only calendar days are counted (weekends and holidays stay included), fractional inputs truncate toward zero, cleared days count as <strong>0</strong>, and an empty Base date stops with <em>Select a valid start date.</em></p>
   </section>
+
+  <ToolGuideOptions
+    id="add-days-next-checks"
+    title="Follow-up checks after shifting a date"
+    intro="Verify business-day counts, week spans, or ISO calendar weeks once you know your target ISO date."
+    options={addDaysFollowUps}
+  />
 </ToolLandingGuide>

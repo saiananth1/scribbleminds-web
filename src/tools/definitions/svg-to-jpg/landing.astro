@@ -12,35 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const settingChoices = [
+const svgJpgChoices = [
   {
-    situation: 'Form needs an exact pixel box',
-    advice: 'Type Width (px) and Height (px) to fit inside both bounds, or convert blank and confirm the declared size already matches. The vector re-renders instead of stretching.',
+    situation: 'Keep sharp vector edges and transparency',
+    advice: 'Lossy JPG can soften crisp lines and turns backgrounds white. Export a PNG instead when crisp text or cutouts matter.',
+    next: { label: 'Keep transparency with SVG to PNG', href: '/image-tools/svg-to-png/' },
   },
   {
-    situation: 'Drawing holds transparency or fine text',
-    advice: 'Convert to PNG when clear backgrounds or razor edges matter: JPG flattens transparency to white and softens hairlines slightly at quality 92.',
-    next: { label: 'Convert SVG to PNG', href: '/image-tools/svg-to-png/' },
+    situation: 'Meet a tight upload byte ceiling',
+    advice: 'Lower JPG quality from 92 down to 75, or compress the downloaded JPG to hit an exact byte threshold.',
+    next: { label: 'Shrink JPG bytes with Compress Image', href: '/image-tools/compress-image/' },
   },
   {
-    situation: 'JPG exceeds the byte limit',
-    advice: 'Type JPG quality 75 before shrinking pixels, then compare the download. Text-heavy art shows artifacts first, so proof glyphs at the final size.',
-    next: { label: 'Compress the JPG', href: '/image-tools/compress-image/' },
+    situation: 'SVG fails validation or looks blurry',
+    advice: 'Remove DOCTYPE tags, set explicit px dimensions up to 4,096 px in the root <svg> tag, and embed any linked fonts or images.',
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="svg-viewbox-for-upload">
-    <h2 id="svg-viewbox-for-upload" tabindex="-1">Example: viewBox drawing flattened for upload</h2>
-    <p>A 64 × 32 viewBox drawing converts to a 64 × 32 JPG with blank size fields. Opaque bands stay near their authored colors, the half-opacity green flattens to about 145, 217, 172 over white, and empty regions become pure white.</p>
-    <p>A file declaring 48 × 24 over a smaller viewBox exports at 48 × 24, and typing Width (px) 32 fits the drawing into 32 × 16. Text draws with local device fonts, so proof glyphs in the download before submitting.</p>
+  <section class="guide-tip" aria-labelledby="svg-to-jpg-backdrop-example">
+    <h2 id="svg-to-jpg-backdrop-example" tabindex="-1">How SVG sizing and white flattening work in JPG</h2>
+    <p>An SVG declaring width="48" height="24" over viewBox="0 0 24 12" renders at the declared 48 × 24 pixels, with empty areas turned pure white (255, 255, 255). On a 64 × 32 SVG with 50%-opacity green (36, 180, 90), blending over white yields soft mint (145, 217, 172) at default quality 92.</p>
+    <p>SVG rasterization runs before resizing: typing 32 in Width (px) scales the 64 × 32 raster to 32 × 16, whereas enlarging a small SVG scales pixels rather than re-drawing vectors. Files with &lt;!DOCTYPE&gt; or dimensions over 4,096 px are refused before drawing.</p>
   </section>
 
   <ToolGuideOptions
-    id="which-svg-jpg-size"
-    title="Which JPG size fits the destination?"
-    intro="Size from the declaration first, then adjust for the upload box."
-    options={settingChoices}
+    id="svg-to-jpg-decisions"
+    title="Choose between JPG, PNG, or fixing the SVG"
+    intro="Decide based on transparency, edge crispness, and whether your file uses external assets."
+    options={svgJpgChoices}
   />
 </ToolLandingGuide>

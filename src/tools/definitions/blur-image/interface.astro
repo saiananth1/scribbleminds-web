@@ -1,0 +1,290 @@
+<div class="bi-scope" data-blur-image>
+  
+  <slot />
+<section class="tool-interface-prehero bi-helper" aria-labelledby="bi-helper-title">
+    <h2 class="bi-title" id="bi-helper-title">Set the radius for this picture</h2>
+    <p class="bi-lead">One number controls the whole frame. Larger values spread detail further, and the same value looks stronger on a small photo than on a large one.</p>
+    <div class="bi-cols">
+      <div class="bi-block">
+        <h3 class="bi-sub">What the number does</h3>
+        <p class="bi-line" data-blur-radius-note aria-live="polite">Radius 8 gives visible smoothing. Values 1 to 3 stay subtle, 9 to 16 wash hard, and 17 to 40 leave shapes only.</p>
+        <div class="bi-meter" data-blur-meter aria-hidden="true">
+          <span data-blur-seg></span>
+          <span data-blur-seg></span>
+          <span data-blur-seg></span>
+          <span data-blur-seg></span>
+        </div>
+        <p class="bi-fine">Range 1 to 40, starts at 8. The download keeps the same dimensions as a PNG. Judge the result at full size, since thumbnails hide leftover detail.</p>
+      </div>
+      <div class="bi-block">
+        <h3 class="bi-sub">Will it hide detail in this photo</h3>
+        <p class="bi-line" data-blur-photo-note aria-live="polite">Choose a file to see its dimensions and output name here.</p>
+        <p class="bi-fine">This covers the full frame. When part of the shot must stay sharp, use <a href="/image-tools/blur-faces/">Blur Faces</a> for boxes or <a href="/image-tools/image-pixelate/">Pixelate</a> for blocks instead.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (function (): void {
+    const scope = document.querySelector<HTMLElement>('[data-blur-image]');
+    if (!scope) return;
+    const form = scope.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      const parsed: unknown = JSON.parse(form.getAttribute('data-workbench-tool') || '{}');
+      if (typeof parsed === 'object' && parsed !== null && 'slug' in parsed) {
+        const value: unknown = (parsed as Record<string, unknown>)['slug'];
+        if (typeof value === 'string') slug = value;
+      }
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'blur-image') return;
+    const radius = form.querySelector<HTMLInputElement>('input[name="radius"]');
+    const file = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
+    const drop = form.querySelector<HTMLElement>('[data-wb-drop]');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    const radiusNote = scope.querySelector<HTMLElement>('[data-blur-radius-note]');
+    const photoNote = scope.querySelector<HTMLElement>('[data-blur-photo-note]');
+    const meter = scope.querySelector<HTMLElement>('[data-blur-meter]');
+    if (!radius || !radiusNote || !photoNote) return;
+    const segs: HTMLElement[] = meter ? Array.from(meter.querySelectorAll<HTMLElement>('[data-blur-seg]')) : [];
+    let dims: { w: number; h: number } | null = null;
+    let currentUrl: string | null = null;
+    function clampRadius(value: string): number | null {
+      const trimmed: string = value.trim();
+      if (!trimmed) return null;
+      const n: number = Number(trimmed);
+      if (!Number.isFinite(n)) return null;
+      return Math.max(1, Math.min(40, Math.round(n)));
+    }
+    function bandFor(r: number): { label: string; level: number; hint: string } {
+      if (r <= 3) return { label: 'subtle softening', level: 1, hint: 'Edges and small text stay readable.' };
+      if (r <= 8) return { label: 'visible smoothing', level: 2, hint: 'Detail fades while large shapes hold.' };
+      if (r <= 16) return { label: 'heavy wash', level: 3, hint: 'Large text may ghost through. Inspect at full size.' };
+      return { label: 'near-abstract wash', level: 4, hint: 'Shapes only. Best for backdrops.' };
+    }
+    function stemOf(name: string): string {
+      const i: number = name.lastIndexOf('.');
+      return i > 0 ? name.slice(0, i) : name;
+    }
+    function syncMeter(level: number): void {
+      for (let i = 0; i < segs.length; i += 1) {
+        const el: HTMLElement = segs[i] as HTMLElement;
+        if (i < level) el.setAttribute('data-on', 'true');
+        else el.removeAttribute('data-on');
+      }
+    }
+    function currentFile(): File | null {
+      if (file && file.files && file.files.length > 0) {
+        const first: File | null = file.files.item(0);
+        return first;
+      }
+      return null;
+    }
+    function syncPhoto(): void {
+      if (!photoNote || !radius) return;
+      const f: File | null = currentFile();
+      if (!f) {
+        if (!dims) photoNote.textContent = 'Choose a file to see its dimensions and output name here.';
+        return;
+      }
+      const r: number | null = clampRadius(radius.value);
+      const outName: string = stemOf(f.name || 'image') + '-blur-image.png';
+      if (!dims) {
+        photoNote.textContent = f.name + ' staged. Reading dimensions. Exports ' + outName + ' at the same size.';
+        return;
+      }
+      const w: number = dims.w;
+      const h: number = dims.h;
+      const mp: number = (w * h) / 1000000;
+      const mpText: string = (Math.round(mp * 10) / 10).toString();
+      if (w * h > 40000000) {
+        photoNote.textContent = w + ' by ' + h + ' (' + mpText + ' MP) is over the 40-megapixel canvas cap, so this file will be refused. Shrink it first, then blur.';
+        return;
+      }
+      if (r === null) {
+        photoNote.textContent = w + ' by ' + h + ' (' + mpText + ' MP). Exports ' + outName + ' at the same size.';
+        return;
+      }
+      const pct: number = (r / Math.max(1, w)) * 100;
+      const pctText: string = pct >= 10 ? Math.round(pct).toString() : (Math.round(pct * 10) / 10).toString();
+      photoNote.textContent = w + ' by ' + h + ' (' + mpText + ' MP). Radius ' + r + ' is about ' + pctText + '% of the width. Exports ' + outName + ' at the same size.';
+    }
+    function syncRadius(): void {
+      if (!radiusNote || !radius) return;
+      const r: number | null = clampRadius(radius.value);
+      if (r === null) {
+        radiusNote.textContent = 'Enter a whole number from 1 to 40. Values below 1 become 1 and values above 40 become 40.';
+        syncMeter(0);
+      } else {
+        const band: { label: string; level: number; hint: string } = bandFor(r);
+        radiusNote.textContent = 'Radius ' + r + ' pixels gives ' + band.label + '. ' + band.hint;
+        syncMeter(band.level);
+      }
+      syncPhoto();
+    }
+    function revokeCurrent(): void {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+        currentUrl = null;
+      }
+    }
+    function probe(f: File | null): void {
+      revokeCurrent();
+      dims = null;
+      if (!f) {
+        syncPhoto();
+        return;
+      }
+      syncPhoto();
+      try {
+        const url: string = URL.createObjectURL(f);
+        currentUrl = url;
+        const img: HTMLImageElement = new Image();
+        img.onload = (): void => {
+          if (currentUrl !== url) return;
+          if (img.naturalWidth && img.naturalHeight) dims = { w: img.naturalWidth, h: img.naturalHeight };
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncPhoto();
+        };
+        img.onerror = (): void => {
+          if (currentUrl !== url) return;
+          dims = null;
+          URL.revokeObjectURL(url);
+          if (currentUrl === url) currentUrl = null;
+          syncPhoto();
+        };
+        img.src = url;
+      } catch {
+        dims = null;
+        syncPhoto();
+      }
+    }
+    radius.addEventListener('input', syncRadius);
+    radius.addEventListener('change', syncRadius);
+    if (file) {
+      file.addEventListener('change', (): void => {
+        probe(currentFile());
+      });
+    }
+    if (drop) {
+      drop.addEventListener('drop', (e: DragEvent): void => {
+        const dt: DataTransfer | null = e.dataTransfer;
+        if (dt && dt.files && dt.files.length > 0) {
+          const first: File | null = dt.files.item(0);
+          if (first) probe(first);
+        }
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', (): void => {
+        window.setTimeout((): void => {
+          dims = null;
+          revokeCurrent();
+          syncRadius();
+          photoNote.textContent = 'Choose a file to see its dimensions and output name here.';
+        }, 0);
+      });
+    }
+    form.addEventListener('reset', (): void => {
+      window.setTimeout((): void => {
+        dims = null;
+        revokeCurrent();
+        syncRadius();
+      }, 0);
+    });
+    syncRadius();
+  })();
+</script>
+<style>
+  .bi-scope {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .bi-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .bi-title {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .bi-lead {
+    margin: 0 0 14px;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--ink);
+    max-inline-size: 72ch;
+  }
+  .bi-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .bi-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .bi-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .bi-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .bi-line {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .bi-meter {
+    display: flex;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+  .bi-meter [data-blur-seg] {
+    flex: 1 1 0;
+    block-size: 8px;
+    background: var(--line);
+    min-inline-size: 0;
+  }
+  .bi-meter [data-blur-seg][data-on='true'] {
+    background: var(--primary);
+  }
+  .bi-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .bi-fine a {
+    color: var(--primary-pressed);
+    text-underline-offset: 3px;
+  }
+</style>

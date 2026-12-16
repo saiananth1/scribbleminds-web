@@ -12,35 +12,39 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const modeChoices = [
+const thumbnailChoices = [
   {
-    situation: 'Photo already matches the wide 16:9 frame',
-    advice: 'Leave Mode on cover so a 1200×800 shot scales by about 1.07 and fills 1280×720, trimming narrow bands top and bottom around the centre.',
+    situation: 'Standard photo with headroom around the subject',
+    advice: 'Keep Mode on cover so the frame fills all 1280 × 720 pixels edge-to-edge without pillarbox bars. Background color is ignored in cover mode.',
   },
   {
-    situation: 'Faces or headline text sit near the edges',
-    advice: 'Switch Mode to fit and pick a Background color so the whole photo scales inside 1280×720 with padding instead of cropping anything.',
-    next: { label: 'Build matching channel art in YouTube Banner', href: '/social-tools/youtube-banner-image/' },
+    situation: 'Screenshot or title card where cropping trims text',
+    advice: 'Switch Mode to fit and set Background color to match your backdrop so the entire graphic stays inside the 16:9 frame.',
   },
   {
-    situation: 'Need the same photo at another platform size',
-    advice: 'Once the thumbnail looks right, resize the original again for feeds or banners rather than stretching the 1280×720 export.',
-    next: { label: 'Resize for any preset with Social Image Resizer', href: '/social-tools/social-image-resizer/' },
+    situation: 'Exported PNG exceeds YouTube’s 2 MB thumbnail upload cap',
+    advice: 'Detailed photographs saved as PNG can run over 2 MB. Shrink the downloaded PNG before uploading to YouTube Studio, or resize channel art next.',
+    next: { label: 'Shrink file size in Compress Image', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'Also preparing channel header artwork',
+    advice: 'Channel banners require a 2560 × 1440 canvas instead of 1280 × 720.',
+    next: { label: 'Size channel art in Youtube Banner Image', href: '/social-tools/youtube-banner-image/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="thumbnail-cover-fit-example">
-    <h2 id="thumbnail-cover-fit-example" tabindex="-1">Example: 1200×800 photo to a 1280×720 thumbnail</h2>
-    <p>A <code>1200×800</code> landscape photo on <strong>cover</strong> scales to <code>1280×853</code> centred, trimming thin bands top and bottom, and reports <code>YouTube thumbnail: resized 1200×800 → 1280×720 (cover).</code> The same photo on <strong>fit</strong> scales to <code>1080×720</code> centred over the chosen <strong>Background color</strong>, leaving matching side bands, and the download is named like <code>harbor-1280x720.png</code>.</p>
-    <p>Only the first selected file is drawn, and <strong>cover</strong> never uses <strong>Background color</strong>. Running with no file shows <code>Choose an image file first.</code> with no download, and an undecodable image stops without a PNG.</p>
+  <section class="guide-tip" aria-labelledby="youtube-thumb-cover-vs-fit">
+    <h2 id="youtube-thumb-cover-vs-fit" tabindex="-1">Cover vs. fit on a 1280 × 720 thumbnail canvas</h2>
+    <p>Take a <code>1080 × 1080</code> square graphic: <strong>cover</strong> scales it to <code>1280 × 1280</code> and crops <code>280 px</code> off both top and bottom so the 16:9 thumbnail fills edge-to-edge. Switch to <strong>fit</strong> with white (<code>#ffffff</code>) and it scales to <code>720 × 720</code> centered between <code>280 px</code> left and right bars.</p>
+    <p>Only the first image is processed when multiple files are dropped, animated GIF or WebP files flatten to one still frame, and transparent regions stay transparent in <strong>cover</strong> mode while sitting over <strong>Background color</strong> in <strong>fit</strong> mode.</p>
   </section>
 
   <ToolGuideOptions
-    id="choose-thumbnail-mode"
-    title="Choosing cover or fit for a thumbnail"
-    intro="Fill the frame for full-bleed photos, or pad the frame when edge detail must survive."
-    options={modeChoices}
+    id="youtube-thumbnail-prep"
+    title="Picking thumbnail settings and fixing upload limits"
+    intro="Choose cover for full-bleed photos, fit to protect edge text, and watch YouTube’s 2 MB file-size cap."
+    options={thumbnailChoices}
   />
 </ToolLandingGuide>

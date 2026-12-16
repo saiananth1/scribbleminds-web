@@ -1,0 +1,299 @@
+---
+// Key check for the Base32 encoder: the generic workbench already converts
+// correctly, but pasted TOTP keys fail for subtle reasons (a trailing space
+// after padding, 0/1/8/9 confusion, joined keys). This wrapper adds a live,
+// read-only explainer above the working controls: input/padding/block facts,
+// a plain-language hint bound to the real textarea and Mode select, and an
+// authenticator-style grouping derived from the actual result. It never hides
+// or replaces the workflow output.
+---
+<div class="b32enc" data-b32enc>
+  
+  <slot />
+<section class="tool-interface-prehero b32enc-helper" aria-labelledby="b32enc-title">
+    <h2 class="b32enc-title" id="b32enc-title">Key check before you convert</h2>
+    <p class="b32enc-cover">Base32 uses A&#8211;Z and 2&#8211;7 only, padded out to 8-character blocks. Decoding ignores letter case and spaces inside the key and tolerates missing or extra padding, but 0, 1, 8 and 9 are never valid, and = padding must be the final run with nothing &#8212; not even a space &#8212; after it.</p>
+    <dl class="b32enc-facts">
+      <div class="b32enc-fact">
+        <dt>Input</dt>
+        <dd data-b32enc-input>Empty</dd>
+      </div>
+      <div class="b32enc-fact">
+        <dt>Padding</dt>
+        <dd data-b32enc-pad>&#8212;</dd>
+      </div>
+      <div class="b32enc-fact">
+        <dt>Blocks</dt>
+        <dd data-b32enc-blocks>&#8212;</dd>
+      </div>
+      <div class="b32enc-fact">
+        <dt>Result</dt>
+        <dd data-b32enc-result>Waiting for Convert Base32.</dd>
+      </div>
+    </dl>
+    <p class="b32enc-live" data-b32enc-hint aria-live="polite">Type text to encode, or paste a key and switch Mode to Decode Base32.</p>
+    <p class="b32enc-key" data-b32enc-key hidden>Authenticator style, padding stripped: <code data-b32enc-keyval></code></p>
+  </section>
+</div>
+<script>
+  document.querySelectorAll('[data-b32enc]').forEach((root) => {
+    const form = root.querySelector('form[data-workbench-tool]');
+    if (!(form instanceof HTMLFormElement)) return;
+    let slug = '';
+    try {
+      const config = JSON.parse(form.getAttribute('data-workbench-tool') ?? '{}') as { slug?: unknown };
+      if (typeof config.slug === 'string') slug = config.slug;
+    } catch {
+      slug = '';
+    }
+    if (slug !== '' && slug !== 'base32-encoder') return;
+    const field = form.querySelector('textarea[name="input"]');
+    const mode = form.querySelector('select[name="action"]');
+    const output = form.querySelector('[data-wb-output]');
+    const errorBox = form.querySelector('[data-wb-error]');
+    const hint = root.querySelector('[data-b32enc-hint]');
+    const inputFact = root.querySelector('[data-b32enc-input]');
+    const padFact = root.querySelector('[data-b32enc-pad]');
+    const blockFact = root.querySelector('[data-b32enc-blocks]');
+    const resultFact = root.querySelector('[data-b32enc-result]');
+    const keyLine = root.querySelector('[data-b32enc-key]');
+    const keyVal = root.querySelector('[data-b32enc-keyval]');
+    if (
+      !(field instanceof HTMLTextAreaElement) ||
+      !(mode instanceof HTMLSelectElement) ||
+      !(output instanceof HTMLElement) ||
+      !(errorBox instanceof HTMLElement) ||
+      !(hint instanceof HTMLElement) ||
+      !(inputFact instanceof HTMLElement) ||
+      !(padFact instanceof HTMLElement) ||
+      !(blockFact instanceof HTMLElement) ||
+      !(resultFact instanceof HTMLElement) ||
+      !(keyLine instanceof HTMLElement) ||
+      !(keyVal instanceof HTMLElement)
+    ) return;
+
+    const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const encoder = new TextEncoder();
+    const plural = (n: number, one: string, many: string): string =>
+      `${n.toLocaleString()} ${n === 1 ? one : many}`;
+    const padForBytes = (bytes: number): number => {
+      const symbols = Math.ceil((bytes * 8) / 5);
+      return (8 - (symbols % 8)) % 8;
+    };
+
+    const refresh = (): void => {
+      const raw = field.value;
+      const action = mode.value === 'decode' ? 'decode' : 'encode';
+
+      if (action === 'encode') {
+        const bytes = encoder.encode(raw).length;
+        const chars = [...raw].length;
+        if (!raw) {
+          inputFact.textContent = 'Empty';
+          padFact.textContent = '—';
+          blockFact.textContent = '—';
+          hint.textContent = 'Type text to encode, or paste a key and switch Mode to Decode Base32.';
+        } else {
+          const pad = padForBytes(bytes);
+          const total = Math.ceil((bytes * 8) / 5) + pad;
+          const blocks = total / 8;
+          inputFact.textContent = `${plural(chars, 'character', 'characters')} · ${plural(bytes, 'byte', 'bytes')} UTF-8`;
+          padFact.textContent = pad === 0 ? 'None needed' : `${plural(pad, 'pad char', 'pad chars')} (=)`;
+          blockFact.textContent = blocks === 1 ? '1 block of 8' : `${blocks.toLocaleString()} blocks of 8`;
+          const compact = raw.replace(/\s+/g, '');
+          const looksKey = /^[A-Za-z2-7=]+$/.test(compact) && /[A-Za-z2-7]/.test(compact) &&
+            (raw.includes('=') || (compact.length >= 8 && compact.length % 8 === 0));
+          hint.textContent = looksKey
+            ? 'This looks like a Base32 key — switch Mode to Decode Base32 to read it.'
+            : `Encodes to ${plural(total, 'Base32 character', 'Base32 characters')}. Any text works here; nothing is refused when encoding.`;
+        }
+      } else {
+        const upper = raw.toUpperCase();
+        const trailingPad = (upper.match(/=+$/) ?? [''])[0].length;
+        const allPad = (raw.match(/=/g) ?? []).length;
+        const spaces = (raw.match(/\s/g) ?? []).length;
+        const clean = upper.replace(/=+$/, '').replace(/\s+/g, '');
+        let symbols = 0;
+        let badPos = 0;
+        let badChar = '';
+        let pos = 0;
+        for (const ch of clean) {
+          pos += 1;
+          if (ALPHABET.includes(ch)) {
+            symbols += 1;
+          } else {
+            badPos = pos;
+            badChar = ch;
+            break;
+          }
+        }
+        if (!raw) {
+          inputFact.textContent = 'Empty';
+          padFact.textContent = '—';
+          blockFact.textContent = '—';
+          hint.textContent = 'Paste a Base32 key. Letter case and spaces inside the key are ignored.';
+        } else {
+          inputFact.textContent = symbols === 0 && badChar === ''
+            ? 'No key symbols yet'
+            : `${plural(symbols, 'key symbol', 'key symbols')}${spaces > 0 ? ` · ${plural(spaces, 'space', 'spaces')} ignored` : ''}`;
+          if (allPad === 0) {
+            padFact.textContent = 'None — padding is optional';
+          } else if (trailingPad === allPad) {
+            padFact.textContent = `${plural(allPad, '=', '=')} at the end — accepted`;
+          } else {
+            padFact.textContent = 'Misplaced — = must end the key';
+          }
+          const full = Math.floor(symbols / 8);
+          const rest = symbols % 8;
+          blockFact.textContent = symbols === 0
+            ? 'No 8-char blocks yet'
+            : `${plural(full, 'full 8-char block', 'full 8-char blocks')} + ${plural(rest, 'extra symbol', 'extra symbols')}`;
+          if (badChar !== '') {
+            if (badChar === '=') {
+              hint.textContent = /=[A-Z2-7]/.test(clean)
+                ? 'The = in the middle means two padded keys were pasted together — convert them one at a time.'
+                : 'Padding must be the final run with nothing after it — delete the space or line break after the =.';
+            } else if (badChar === '0' || badChar === '1' || badChar === '8' || badChar === '9') {
+              hint.textContent = `“${badChar}” at symbol ${badPos.toLocaleString()} is never in Base32 (alphabet is A–Z and 2–7 only).`;
+            } else {
+              hint.textContent = `“${badChar}” at symbol ${badPos.toLocaleString()} is outside A–Z and 2–7 — remove it and convert again.`;
+            }
+          } else {
+            hint.textContent = 'Valid key alphabet. Case, inner spaces and missing or extra padding are all tolerated.';
+          }
+        }
+      }
+
+      const failed = !errorBox.hidden && (errorBox.textContent ?? '').trim() !== '';
+      const pre = output.querySelector('pre');
+      const outText = pre?.textContent ?? '';
+      const truncated = output.querySelector('.wb-truncate-note') !== null;
+      const suffix = truncated ? ' · preview truncated' : '';
+      if (failed) {
+        resultFact.textContent = 'Not converted — see the fix above.';
+        keyLine.hidden = true;
+      } else if (!pre) {
+        resultFact.textContent = 'Waiting for Convert Base32.';
+        keyLine.hidden = true;
+      } else if (action === 'encode') {
+        const outPad = (outText.match(/=/g) ?? []).length;
+        resultFact.textContent = `${plural(outText.length, 'Base32 character', 'Base32 characters')} · ${outPad === 0 ? 'no padding' : plural(outPad, 'pad char', 'pad chars')}${suffix}`;
+        if (outText.length > 0 && outText.length <= 64 && /^[A-Z2-7=]+$/.test(outText)) {
+          const stripped = outText.replace(/=+$/, '');
+          keyVal.textContent = stripped.replace(/(.{4})/g, '$1 ').trim();
+          keyLine.hidden = false;
+        } else {
+          keyLine.hidden = true;
+        }
+      } else {
+        const outBytes = encoder.encode(outText).length;
+        resultFact.textContent = `${plural([...outText].length, 'character', 'characters')} · ${plural(outBytes, 'byte', 'bytes')} UTF-8${suffix}`;
+        keyLine.hidden = true;
+      }
+    };
+
+    field.addEventListener('input', refresh);
+    mode.addEventListener('change', refresh);
+    form.addEventListener('submit', () => {
+      window.setTimeout(refresh, 0);
+    });
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(refresh);
+      observer.observe(output, { childList: true, subtree: true });
+      observer.observe(errorBox, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
+    }
+    refresh();
+  });
+</script>
+<style>
+  .b32enc {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .b32enc-helper {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: clamp(14px, 2vw, 20px);
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    border-block-start: 2px solid var(--primary);
+  }
+  .b32enc-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .b32enc-cover {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .b32enc-facts {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  @media (min-width: 45rem) {
+    .b32enc-facts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .b32enc-fact {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 8px 10px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    min-inline-size: 0;
+  }
+  .b32enc-fact dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .b32enc-fact dd {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .b32enc-live {
+    margin: 0;
+    padding-block-start: 10px;
+    border-block-start: 1px solid var(--line);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .b32enc-key {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .b32enc-key[hidden] {
+    display: none;
+  }
+  .b32enc-key code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    padding: 1px 6px;
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Add Image Border — Solid Frame in Any Color',
-      description: 'Frame a photo with a solid border from 2 to 200 px in any color. The picture is padded outward, never cropped, and exports as PNG.',
+      title: 'Add Image Border — Custom Frame Width & Colour',
+      description: 'Pad all four edges of a picture with a 2–200 px solid border in any hex colour without cropping pixels, and download a full-resolution PNG.',
     },
     marketing: {
-      subtitle: 'Set Border width (px) and Frame color, then pad the whole picture outward with a solid matte frame.',
-      howToHeading: 'Frame an image with a solid border',
+      subtitle: 'Add an even 2 to 200 px solid matte frame around all four sides of an image and export a PNG.',
+      howToHeading: 'Add a solid frame around an image',
       howToSteps: [
-        'Choose an image under Choose image to open it in the framing workspace.',
-        'Set Border width (px) between 2 and 200 and pick a Frame color.',
-        'Select Add Border, check the new dimensions, and download the padded PNG.',
+        'Pick a picture under Choose image.',
+        'Set Border width (px) between 2 and 200 and choose a Frame color.',
+        'Select Add Border, check the updated pixel size, and download the PNG.',
       ],
       features: [
         {
-          icon: 'grid',
-          title: 'Outward padding, never a crop',
-          body: 'The border grows the canvas by twice the width on each side, so every original pixel stays untouched.',
+          icon: 'crop',
+          title: 'Every edge pixel stays visible',
+          body: 'The canvas expands outward by twice the border width on each axis so nothing around the perimeter is cropped.',
         },
         {
           icon: 'sliders',
-          title: '2 to 200 px clamping',
-          body: 'Typing 500 acts as 200 and 0 acts as 2, so the frame always stays inside a safe range.',
+          title: 'Clamped 2 to 200 px frames',
+          body: 'Border width rounds to whole pixels and clamps between 2 px and 200 px, starting at a 24 px white mat.',
         },
         {
-          icon: 'eye',
-          title: 'Photo pixels move, not stretch',
-          body: 'A 240 × 120 picture with a 36 px frame becomes 312 × 192 with the photo offset intact at (36, 36).',
+          icon: 'check',
+          title: 'Solid mat behind transparent artwork',
+          body: 'Frame color fills the entire canvas before drawing your image on top, giving transparent logos an even backdrop.',
         },
       ],
       faqsHeading: 'Image Border questions',
       faqs: [
         {
-          question: 'Why did my upload size change after framing?',
-          answer: 'The frame adds Border width (px) to every side, so a 240 × 120 photo with a 36 px border downloads at 312 × 192. When a form needs exact dimensions, resize or crop the framed file afterward.',
+          question: 'Does adding a border cover any outer edges of my picture?',
+          answer: 'No. Adding a 36 px border to a 240 × 120 px image outputs a 312 × 192 px PNG, shifting your uncropped image to offset (36, 36).',
         },
         {
-          question: 'What happens outside the 2 to 200 px range?',
-          answer: 'The processor clamps the value: anything above 200 behaves as 200 and anything below 2 behaves as 2, and the confirmation line reports the clamped width.',
+          question: 'What happens if I type a border width below 2 or above 200?',
+          answer: 'The processor rounds decimals to whole pixels and clamps values between 2 px and 200 px, so typing 0 produces 2 px and typing 500 produces 200 px.',
         },
         {
-          question: 'Does the border cover any part of my photo?',
-          answer: 'No. The photo is drawn onto a larger canvas at offset (border, border), so edge pixels stay fully visible inside the frame.',
+          question: 'How does Frame color affect PNGs with transparent backgrounds?',
+          answer: 'Frame color fills the full canvas before your image is drawn, so transparent areas behind icons or cutouts show the chosen border colour.',
         },
       ],
-      relatedSlugs: ['rounded-corners', 'image-transform', 'crop-image'],
+      relatedSlugs: ['rounded-corners', 'add-caption', 'image-filters'],
     },
   },
 };

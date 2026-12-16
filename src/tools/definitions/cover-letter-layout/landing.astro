@@ -12,35 +12,58 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const letterChecks = [
+const applicationSteps = [
   {
-    situation: 'Body pasted from a draft with extra spacing',
-    advice: 'Only the body ends are trimmed; internal paragraph breaks stay, so collapse each section to single blank lines before formatting.',
-    next: { label: 'Shape the matching resume in Resume Layout', href: '/career-tools/resume-layout/' },
+    situation: 'Check missing terms against the job description',
+    advice: 'Run your résumé and job posting keywords together before finalizing your cover letter paragraphs.',
+    next: { label: 'Check keywords in Résumé Job Keyword Matcher', href: '/career-tools/keyword-match/' },
   },
   {
-    situation: 'Letter must mirror the posting language',
-    advice: 'After the nine-line layout reads correctly, compare your resume text against the posting keywords before sending the pair.',
-    next: { label: 'Check posting keywords in Keyword Match', href: '/career-tools/keyword-match/' },
+    situation: 'Pair with a matching plain-text résumé',
+    advice: 'Format your experience and education sections with clean headings and export as PDF or .txt.',
+    next: { label: 'Format CV in Printable Résumé Formatter', href: '/career-tools/resume-layout/' },
   },
   {
-    situation: 'Reusing a draft from another day',
-    advice: 'The date line is the automatic UTC date with no manual field, so select Format Cover Letter again on sending day to refresh it.',
+    situation: 'Keep the letter within a strict word count',
+    advice: 'Measure exact words, characters, and reading time before pasting into an application portal.',
+    next: { label: 'Count words in Word Counter', href: '/text-tools/word-count/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="nine-line-letter-example">
-    <h2 id="nine-line-letter-example" tabindex="-1">Example: Jordan Patel letter dated 2026-05-20</h2>
-    <p>Entering <strong>Your name</strong> <code>Jordan Patel</code>, <strong>Recipient or company</strong> <code>Ms Amara Okafor</code>, and a body about the Senior Product Engineer role, then selecting <strong>Format Cover Letter</strong>, builds a nine-line preview and a <code>cover-letter.txt</code> download of 273 bytes dated <code>2026-05-20</code>. The summary confirms <code>Formatted printable cover letter (use Print / Save as PDF).</code></p>
-    <p>An empty recipient falls back to <code>Hiring Manager</code> and an empty body inserts a starter sentence, while name and recipient keep every space. There are no templates, fonts, margins, spellcheck, or rewriting passes, so re-run on sending day to keep the automatic date current.</p>
+  <section class="guide-tip" aria-labelledby="cover-letter-structure-example">
+    <h2 id="cover-letter-structure-example" tabindex="-1">Example: nine-part plain-text letter layout</h2>
+    <p>Entering <code>Jordan Patel</code> in <strong>Your name</strong>, <code>Ms Amara Okafor</code> in <strong>Recipient or company</strong>, and a paragraph in <strong>Letter body</strong> produces a nine-line document (<code>273 bytes</code> as <code>cover-letter.txt</code> on <code>2026-05-20</code>):</p>
+    <pre class="cl-example"><code>Jordan Patel
+2026-05-20
+
+Dear Ms Amara Okafor,
+
+I am applying for the Senior Product Engineer role. Over four years I have built offline-first reporting tools used by 12,000 clinic staff, cutting monthly reporting time from two days to three hours.
+
+Sincerely,
+Jordan Patel</code></pre>
+    <p>Blank <strong>Recipient or company</strong> falls back to <code>Hiring Manager</code>, while blank <strong>Letter body</strong> inserts a placeholder sentence. Internal blank lines inside <strong>Letter body</strong> stay intact, whereas leading or trailing spaces on <strong>Your name</strong> and <strong>Recipient or company</strong> are not trimmed—and a space-only recipient prints <code>Dear  ,</code>. Export uses <strong>Print / Save as PDF</strong> or <strong>Download</strong> (<code>cover-letter.txt</code>), with no copy button or custom font templates.</p>
   </section>
 
   <ToolGuideOptions
-    id="check-letter-before-sending"
-    title="Checking the letter before sending"
-    intro="Tidy the body spacing, mirror the posting language, and refresh the date on sending day."
-    options={letterChecks}
+    id="cover-letter-application-steps"
+    title="Completing your job application package"
+    intro="Pair your formatted cover letter with keyword verification, a clean résumé layout, and a quick length check."
+    options={applicationSteps}
   />
 </ToolLandingGuide>
+
+<style>
+  .cl-example {
+    margin: 16px 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    overflow: auto;
+    white-space: pre-wrap;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+</style>

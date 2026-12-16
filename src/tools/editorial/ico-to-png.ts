@@ -4,54 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'ICO to PNG — Save Icons as PNG Images',
-      description: 'Save the largest image inside a Windows icon file as a PNG. Leave size blank or fit smaller, with see-through backgrounds kept intact.',
+      title: 'ICO to PNG Converter — Extract Largest Icon',
+      description: 'Extract the largest image from a Windows .ico file into a transparent PNG on your device. Supports PNG and BMP icon entries with optional resizing.',
     },
     marketing: {
-      subtitle: 'Save the largest picture inside a Windows icon file as a PNG for favicons, previews, and graphics needing clean transparency.',
-      howToHeading: 'Save a Windows icon as PNG',
+      subtitle: 'Pull the highest-resolution icon from a Windows ICO bundle as a transparent PNG for web or design use.',
+      howToHeading: 'Extract a transparent PNG from an ICO',
       howToSteps: [
-        'Choose one ICO icon file up to 16 MB.',
-        'Leave Width (px) and Height (px) blank to keep the original look, or set them to fit the artwork smaller.',
-        'Select Convert ICO to PNG, then check see-through areas before downloading the PNG.',
+        'Click Choose ICO to load a Windows .ico file up to 16 MB.',
+        'Leave Width (px) and Height (px) blank for the largest icon size, or enter custom bounds.',
+        'Select Convert ICO to PNG, verify the icon preview, and click Download image.',
       ],
       features: [
         {
-          icon: 'convert',
-          title: 'Largest picture wins',
-          body: 'Icon files can hold several sizes of one design. Export takes the biggest one, so detail stays sharp without picking.',
+          icon: 'search',
+          title: 'Picks the largest icon automatically',
+          body: 'Scans every ICO directory entry by pixel area, including 256 px entries stored as 0, regardless of listing order.',
         },
         {
-          icon: 'eye',
-          title: 'See-through stays smooth',
-          body: 'Rounded corners and soft edges keep their gentle transparency in the PNG. Check the preview where the graphic meets its background.',
+          icon: 'layers',
+          title: 'Supports PNG and BMP icon entries',
+          body: 'Decodes both modern PNG-compressed icons and classic 32-bit DIB bitmap icons while preserving smooth alpha transparency.',
         },
         {
           icon: 'sliders',
-          title: 'Fit smaller in one pass',
-          body: 'Leave both size fields blank to keep the original look. Or set a width and height to fit the artwork smaller before saving.',
+          title: 'Resize icon output proportionally',
+          body: 'Scales the extracted icon inside optional Width (px) and Height (px) limits without flattening transparent edges.',
         },
       ],
       faqsHeading: 'ICO to PNG questions',
       faqs: [
         {
-          question: 'Which picture inside the icon becomes the PNG?',
-          answer: 'The largest picture wins. An icon file holding several sizes of one design exports that single picture as a still PNG, so smaller copies are left out.',
+          question: 'Which size is exported if my ICO contains 16×16, 32×32, and 48×48 icons?',
+          answer: 'The converter scans the directory header and automatically exports the entry with the largest pixel area — 48 × 48 in that bundle — regardless of which entry appears first. On ties, the first matching entry wins.',
         },
         {
-          question: 'Does transparency survive the conversion?',
-          answer: 'Yes. PNG keeps full transparency, so see-through backgrounds and softly feathered edges stay smooth. For uploads that forbid transparency, convert the same icon to JPG instead.',
+          question: 'Can I extract a Windows mouse cursor (.cur) file?',
+          answer: 'No. Only standard icon containers (type 1) are accepted; cursor files (type 2) are rejected even if renamed to .ico.',
         },
         {
-          question: 'What do blank Width and Height do?',
-          answer: 'Blank fields keep the look of the largest picture inside the icon. Typed values fit the artwork smaller before export.',
-        },
-        {
-          question: 'Why would I pick PNG over GIF for an icon?',
-          answer: 'PNG suits shaded artwork and soft see-through edges that need smooth blending. GIF suits flat logos on pages that only accept it.',
+          question: 'How do I turn the extracted PNG back into a favicon or multi-size icon?',
+          answer: 'Once you edit or export the PNG, you can bundle standard icon dimensions again with Image to ICO or generate full platform sets with App Icon Generator.',
         },
       ],
-      relatedSlugs: ['ico-to-jpg', 'ico-to-webp', 'resize-image'],
+      relatedSlugs: ['ico-to-jpg', 'image-to-ico', 'app-icon-generator'],
     },
   },
 };

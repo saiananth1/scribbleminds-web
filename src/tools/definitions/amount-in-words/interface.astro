@@ -1,0 +1,95 @@
+---
+---
+<div class="aw-cheque" data-aw-cheque>
+  <slot />
+</div>
+<style>
+  .aw-cheque {
+    display: block;
+    min-inline-size: 0;
+  }
+  .aw-cheque :global([data-wb-output] .wb-pre) {
+    background: #fffdf4;
+    border: 1px solid var(--line-strong);
+    border-bottom: 3px double var(--deep-blue);
+    font-size: 1rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .aw-cheque :global(.aw-live) {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--muted);
+    background: var(--canvas-softer);
+    border: 1px dashed var(--line-strong);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .aw-cheque :global(.aw-live[data-tone='warn']) {
+    color: var(--deep-blue);
+    background: var(--primary-tint);
+    border-color: var(--primary);
+    border-style: solid;
+  }
+  @media (max-width: 47.99rem) {
+    .aw-cheque :global([data-wb-output] .wb-pre) {
+      font-size: 0.9375rem;
+    }
+  }
+</style>
+<script>
+  (() => {
+    const roots = document.querySelectorAll('[data-aw-cheque]');
+    for (const root of roots) {
+      const form = root.querySelector('form[data-workbench-tool]');
+      const outputStage = form?.querySelector<HTMLElement>('[data-wb-output]');
+      if (!form || !outputStage) continue;
+      const metaEl = form.querySelector<HTMLElement>('[data-wb-meta]');
+      const amountEl = form.querySelector<HTMLInputElement>('[name="amount"]');
+      const currencyEl = form.querySelector<HTMLInputElement>('[name="currency"]');
+      const hint = document.createElement('p');
+      hint.className = 'aw-live';
+      hint.setAttribute('aria-live', 'polite');
+      hint.hidden = true;
+      outputStage.after(hint);
+      const update = () => {
+        const line = (outputStage.querySelector('pre')?.textContent ?? '').trim();
+        if (!line) {
+          hint.hidden = true;
+          hint.textContent = '';
+          return;
+        }
+        const len = [...line].length;
+        const fits = len <= 80;
+        const lower = line.toLowerCase();
+        let note = '';
+        if (/one hundred cents/.test(lower)) {
+          note = 'Rounding produced “one hundred cents” with no carry into dollars.';
+        } else if (/trillion/.test(lower)) {
+          note = 'Trillion is the last named scale.';
+        } else if (/^minus/i.test(line)) {
+          note = 'Negative amounts prefix “Minus”.';
+        } else if (/one dollars|one cents/.test(lower)) {
+          note = 'Wording keeps plural forms (“one dollars”).';
+        } else {
+          const cur = (currencyEl?.value ?? '').trim().toLowerCase();
+          const amt = (amountEl?.value ?? '').trim();
+          if (!amt) note = 'Blank amount reads as zero.';
+          else if (!cur) note = 'Blank currency falls back to dollars.';
+          else if (cur === 'pounds' && /cents/.test(lower)) note = 'Fraction stays “cents”, even for pounds.';
+        }
+        hint.textContent = `${len} characters · ${fits ? 'check the available space on your cheque' : 'long for one cheque line — copy carefully'}${note ? ` · ${note}` : ''}`;
+        hint.dataset.tone = fits ? 'ok' : 'warn';
+        hint.hidden = false;
+      };
+      const observer = new MutationObserver(update);
+      if (metaEl) observer.observe(metaEl, { childList: true, characterData: true, subtree: true });
+      observer.observe(outputStage, { childList: true, characterData: true, subtree: true });
+      form.addEventListener('input', update);
+      form.addEventListener('submit', () => window.setTimeout(update, 60));
+      update();
+    }
+  })();
+</script>

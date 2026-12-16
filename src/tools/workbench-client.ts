@@ -72,7 +72,8 @@ export function mountWorkbench(form: HTMLFormElement): void {
     errorEl.hidden = !msg;
   };
 
-  const updateFileLabel = (files: File[]) => {
+  const updateFileSelection = (files: File[]) => {
+    form.dispatchEvent(new CustomEvent('tool-files', { detail: [...files] }));
     if (!fileLabel) return;
     if (!files.length) {
       fileLabel.textContent = fileLabel.dataset.defaultLabel ?? 'No file chosen';
@@ -268,7 +269,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
   if (fileInput) {
     fileInput.addEventListener('change', () => {
       selectedFiles = fileInput.files ? [...fileInput.files] : [];
-      updateFileLabel(selectedFiles);
+      updateFileSelection(selectedFiles);
       if (selectedFiles.length) {
         const entering = stage !== 'workspace';
         if (entering) setStage('workspace', false);
@@ -289,7 +290,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
       fileDrop.classList.remove('is-dragging');
       if (e.dataTransfer?.files?.length) {
         selectedFiles = fileInput.multiple ? [...e.dataTransfer.files] : [e.dataTransfer.files[0]];
-        updateFileLabel(selectedFiles);
+        updateFileSelection(selectedFiles);
         const entering = stage !== 'workspace';
         if (entering) setStage('workspace', false);
         if (config.liveRun) scheduleRun(entering ? 0 : 60);
@@ -362,7 +363,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     rerunQueued = false;
     form.reset();
     selectedFiles = [];
-    updateFileLabel([]);
+    updateFileSelection([]);
     revokeUrls();
     showError('');
     outputMetaEl.textContent = '';

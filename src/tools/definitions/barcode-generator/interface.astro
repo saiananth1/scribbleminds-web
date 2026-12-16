@@ -1,0 +1,310 @@
+---
+---
+<div class="bc128" data-bc128>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-bc128]');
+    if (!root || root.dataset.bc128Ready) return;
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug || '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'barcode-generator') return;
+    root.dataset.bc128Ready = 'true';
+
+    const field = form.querySelector<HTMLInputElement>('input[name="input"]');
+    const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
+    const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+    const outputStage = form.querySelector<HTMLElement>('[data-wb-output]');
+    const metaEl = form.querySelector<HTMLElement>('[data-wb-meta]');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (!field || !inputPanel || !submitRow || !outputStage) return;
+
+    const DEFAULT_TEXT = 'SCRIBBLEMINDS-2026';
+    const MAX_CHARS = 64;
+    const MAX_MODULES = 11 * MAX_CHARS + 35;
+
+    const modulesFor = (n: number): number => 11 * n + 35;
+    const widthFor = (n: number): number => modulesFor(n) * 2 + 32;
+    const checksumFor = (text: string): number => {
+      let sum = 104;
+      let pos = 1;
+      for (const ch of text) {
+        sum += (ch.charCodeAt(0) - 32) * pos;
+        pos += 1;
+      }
+      return sum % 103;
+    };
+    const sanitize = (label: string): string => label.replace(/[^a-z0-9_-]+/gi, '_');
+    const findInvalid = (text: string): { ch: string; index: number } | null => {
+      let i = 0;
+      for (const ch of text) {
+        const code = ch.charCodeAt(0) - 32;
+        if (code < 0 || code > 95) return { ch, index: i };
+        i += 1;
+      }
+      return null;
+    };
+
+    const meter = document.createElement('div');
+    meter.setAttribute('data-bc128-meter', '');
+    meter.setAttribute('aria-live', 'polite');
+    const count = document.createElement('p');
+    count.setAttribute('data-bc128-count', '');
+    const bar = document.createElement('div');
+    bar.setAttribute('data-bc128-bar', '');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.setAttribute('data-bc128-fill', '');
+    bar.append(fill);
+    const hint = document.createElement('p');
+    hint.setAttribute('data-bc128-hint', '');
+    meter.append(count, bar, hint);
+
+    const samples = document.createElement('div');
+    samples.setAttribute('data-bc128-samples', '');
+    const samplesLabel = document.createElement('p');
+    samplesLabel.setAttribute('data-bc128-samples-label', '');
+    samplesLabel.textContent = 'Try a label size';
+    const btnWrap = document.createElement('div');
+    btnWrap.setAttribute('data-bc128-sample-buttons', '');
+    btnWrap.setAttribute('role', 'group');
+    btnWrap.setAttribute('aria-label', 'Sample barcode texts');
+    const SAMPLES: Array<{ label: string; value: string }> = [
+      { label: 'Short A12', value: 'A12' },
+      { label: 'Long SKU', value: 'WIDGET-SKU-8842-X' },
+    ];
+    for (const s of SAMPLES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-bc128-sample', '');
+      b.textContent = s.label;
+      b.setAttribute('aria-label', 'Fill barcode text with ' + s.value);
+      b.addEventListener('click', () => {
+        field.value = s.value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.focus();
+        update();
+      });
+      btnWrap.append(b);
+    }
+    samples.append(samplesLabel, btnWrap);
+    inputPanel.insertBefore(samples, submitRow);
+    inputPanel.insertBefore(meter, submitRow);
+
+    const caption = document.createElement('p');
+    caption.setAttribute('data-bc128-caption', '');
+    caption.hidden = true;
+    outputStage.after(caption);
+
+    const update = (): void => {
+      const rawValue: string = field.value || '';
+      const trimmed: string = rawValue.trim();
+      const isEmptyField = rawValue === '';
+      const isWhitespaceOnly = !isEmptyField && trimmed === '';
+      const effective: string = isEmptyField ? DEFAULT_TEXT : trimmed;
+      const n: number = [...effective].length;
+      const invalid = isWhitespaceOnly ? null : findInvalid(effective);
+      const modules: number = modulesFor(n);
+      const width: number = widthFor(n);
+      const checksum: number = invalid ? 0 : checksumFor(effective);
+      const fileName = 'barcode-generator-' + sanitize(effective) + '.svg';
+
+      if (isWhitespaceOnly) {
+        meter.toggleAttribute('data-refused', true);
+        meter.removeAttribute('data-over');
+        count.textContent = 'Refused: whitespace-only input encodes nothing';
+        fill.style.width = '0%';
+        hint.textContent = 'Type label text or clear the field to preview the default ' + DEFAULT_TEXT + '. Whitespace alone stops with “Enter text or digits to encode.”';
+        return;
+      }
+      if (invalid) {
+        meter.toggleAttribute('data-refused', true);
+        meter.removeAttribute('data-over');
+        const shown = invalid.ch === ' ' ? 'space' : '“' + invalid.ch + '”';
+        count.textContent = 'Refused: ' + n + ' / ' + MAX_CHARS + ' chars · invalid ' + shown + ' at position ' + (invalid.index + 1);
+        fill.style.width = Math.max(2, Math.min(100, (modules / MAX_MODULES) * 100)) + '%';
+        hint.textContent = 'Code 128B accepts printable ASCII 32 to 127 only, so accented letters, emoji, and tabs stop before any drawing. Replace ' + shown + ' with plain text.';
+        return;
+      }
+
+      meter.removeAttribute('data-refused');
+      if (n > MAX_CHARS) {
+        meter.toggleAttribute('data-over', true);
+      } else {
+        meter.removeAttribute('data-over');
+      }
+      const prefix = isEmptyField ? 'Empty field encodes default ' + DEFAULT_TEXT + ' · ' : '';
+      count.textContent =
+        prefix + n + ' / ' + MAX_CHARS + ' chars · ' + modules + ' modules · ' + width + ' px wide · checksum ' + checksum;
+      fill.style.width = Math.max(2, Math.min(100, (modules / MAX_MODULES) * 100)) + '%';
+
+      const notes: string[] = [];
+      if (isEmptyField) {
+        notes.push('Type to replace the default; clearing back to empty restores it.');
+      }
+      if (sanitize(effective) !== effective) {
+        notes.push('Downloads as ' + fileName + ' — spaces and symbols become underscores, while the printed label keeps the original spacing.');
+      } else {
+        notes.push('Downloads as ' + fileName + '.');
+      }
+      if (n >= 40) {
+        notes.push('Wide symbol — width grows about 22 px per character, so keep serials short or use wider stock; bars stay 2 px with 16 px quiet margins.');
+      } else {
+        notes.push('Width grows with text; bars stay 2 px with 16 px quiet margins. Print at 100% on white.');
+      }
+      hint.textContent = notes.join(' ');
+    };
+
+    const sync = (): void => {
+      const pre = outputStage.querySelector('pre');
+      const svg: string = pre ? (pre.textContent || '').trim() : '';
+      if (svg.indexOf('<svg') !== 0) {
+        caption.hidden = true;
+        caption.textContent = '';
+        return;
+      }
+      const m = svg.match(/width="(\d+)"/);
+      const width = m ? Number(m[1]) : 0;
+      const modules = width > 32 ? (width - 32) / 2 : 0;
+      const meta: string = metaEl ? (metaEl.textContent || '').trim() : '';
+      const labelMatch = meta.match(/\((.*)\)/);
+      const label = labelMatch ? (labelMatch[1] || '') : '';
+      caption.textContent =
+        'Scannable preview above' +
+        (label ? ' for ' + label : '') +
+        (width ? ' · ' + width + ' × 114 px, ' + modules + ' modules, 16 px quiet margins' : '') +
+        ' · vector SVG stays sharp at any print size; the source below is the same file the download saves.';
+      caption.hidden = false;
+    };
+
+    form.addEventListener('input', update);
+    if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+    form.addEventListener('submit', () => window.setTimeout(sync, 120));
+    new MutationObserver(sync).observe(outputStage, { childList: true, characterData: true, subtree: true });
+    if (metaEl) new MutationObserver(sync).observe(metaEl, { childList: true, characterData: true, subtree: true });
+    update();
+    sync();
+  })();
+</script>
+<style>
+  .bc128 {
+    display: contents;
+  }
+  .bc128 :global([data-bc128-samples]) {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bc128 :global([data-bc128-samples-label]) {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  .bc128 :global([data-bc128-sample-buttons]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .bc128 :global([data-bc128-sample]) {
+    min-block-size: var(--touch);
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+  }
+  .bc128 :global([data-bc128-sample]:hover) {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary-pressed);
+  }
+  .bc128 :global([data-bc128-sample]:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .bc128 :global([data-bc128-meter]) {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-softer);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .bc128 :global([data-bc128-meter] p) {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .bc128 :global([data-bc128-count]) {
+    font-variant-numeric: tabular-nums;
+  }
+  .bc128 :global([data-bc128-meter][data-refused] [data-bc128-count]),
+  .bc128 :global([data-bc128-meter][data-over] [data-bc128-count]) {
+    color: var(--error);
+    font-weight: 650;
+  }
+  .bc128 :global([data-bc128-bar]) {
+    block-size: 8px;
+    border-radius: 2px;
+    background: var(--line);
+    overflow: hidden;
+    min-inline-size: 0;
+  }
+  .bc128 :global([data-bc128-fill]) {
+    display: block;
+    block-size: 100%;
+    inline-size: 2%;
+    background: var(--primary);
+  }
+  .bc128 :global([data-bc128-meter][data-refused] [data-bc128-fill]),
+  .bc128 :global([data-bc128-meter][data-over] [data-bc128-fill]) {
+    background: var(--error);
+  }
+  .bc128 :global([data-bc128-hint]) {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .bc128 :global([data-bc128-caption]) {
+    margin: 12px 0 0;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .bc128 :global([data-bc128-caption][hidden]) {
+    display: none;
+  }
+  .bc128 :global([data-wb-output] .wb-img-preview) {
+    background: #ffffff;
+    padding: 12px;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+  }
+  @media (max-width: 479px) {
+    .bc128 :global([data-bc128-sample]) {
+      flex: 1 1 auto;
+      text-align: center;
+    }
+  }
+</style>

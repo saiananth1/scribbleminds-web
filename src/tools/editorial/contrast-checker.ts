@@ -4,49 +4,45 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Contrast Checker — WCAG AA & AAA Ratios',
-      description: 'Check foreground and background color pairs for WCAG 2.1 AA and AAA contrast ratios, with pass-or-fail rows for text and components.',
+      title: 'Contrast Checker — WCAG AA & AAA Color Ratios',
+      description: 'Test foreground and background hex pairs against WCAG 2.1 AA, AAA, and 3:1 UI contrast rules with pass/fail verdicts and exact ratios.',
     },
     marketing: {
-      subtitle: 'Pick foreground and background colors to see the contrast ratio and whether the pair passes WCAG guidance for text and components.',
-      howToHeading: 'Check a color pair for contrast',
+      subtitle: 'Pick foreground and background colors to check exact WCAG contrast ratios across normal text, large text, and UI components.',
+      howToHeading: 'Check contrast between two colors',
       howToSteps: [
-        'Set Foreground to the text or icon color, starting at #111827.',
-        'Set Background to the surface behind it, starting at #ffffff.',
-        'Select Contrast Checker and read the ratio with the pass-or-fail rows.',
+        'Choose colors with Foreground and Background color.',
+        'Select Contrast Checker to compute the luminance ratio.',
+        'Read the five Pass and Fail rows in Output.',
       ],
       features: [
         {
-          icon: 'eye',
-          title: 'Five pass-or-fail rows in one table',
-          body: 'Covers AA normal text at 4.5:1, AA large text at 3:1, AAA normal text at 7:1, AAA large text at 4.5:1, and non-text components at 3:1.',
+          icon: 'check',
+          title: 'Five WCAG 2.1 thresholds together',
+          body: 'Checks AA normal, AA large, AAA normal, AAA large, and 3:1 non-text UI ratios from one pair.',
         },
         {
-          icon: 'check',
-          title: 'Unrounded math behind rounded display',
-          body: 'Compares the unrounded ratio against each threshold, so a displayed 4.50:1 near a boundary still reports its true pass or fail.',
+          icon: 'sliders',
+          title: 'Unrounded threshold comparison',
+          body: 'Compares the raw luminance ratio against 3:1, 4.5:1, and 7:1 before rounding display values to two decimals.',
         },
       ],
       faqsHeading: 'Contrast Checker questions',
       faqs: [
         {
-          question: 'What does 17.74:1 mean for the starting pair?',
-          answer: 'Dark navy #111827 on white #ffffff measures 17.74:1, so every row passes, including AAA normal text at 7:1. Higher ratios always mean stronger contrast.',
+          question: 'Why can 4.50:1 still show Fail for AA normal text?',
+          answer: 'Displayed numbers round to two decimal places, while the Pass or Fail verdict tests the unrounded ratio. For example, #697b70 on #ffffff displays as 4.50:1 yet sits slightly below 4.5 and fails.',
         },
         {
-          question: 'Why do two identical colors fail every row?',
-          answer: 'Any matching pair measures 1.00:1, which sits below the lowest 3:1 threshold, so each of the five rows reports Fail and no error appears.',
+          question: 'Does the tool accept transparent colors or text sizes?',
+          answer: 'No. Both color pickers output solid six-digit hex values without alpha, and there is no font-size control, so match the 4.5:1 or 3:1 row to your text size manually.',
         },
         {
-          question: 'Which row applies to my text?',
-          answer: 'Use AA normal text at 4.5:1 for body copy. Text at 24px and larger can use the AA large text row at 3:1. Interface icons and borders use the non-text row at 3:1.',
-        },
-        {
-          question: 'What counts as an invalid color?',
-          answer: 'Values that are not 3 or 6 hex digits are refused with Enter a hex color like #2251ff. The two pickers only supply valid colors, so this message is a backstop.',
+          question: 'What counts as large text for the 3:1 row?',
+          answer: 'The table labels AA large text as 24px+, which matches 18pt regular text in WCAG 2.1. Bold text at 14pt (about 18.67px) also qualifies for the 3:1 threshold.',
         },
       ],
-      relatedSlugs: ['color-converter', 'palette-generator', 'text-shadow-generator'],
+      relatedSlugs: ['color-converter', 'palette-generator', 'gradient-generator'],
     },
   },
 };

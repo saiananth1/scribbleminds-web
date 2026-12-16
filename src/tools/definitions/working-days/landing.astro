@@ -12,36 +12,35 @@ interface Props {
 
 const { marketing, slug } = Astro.props;
 
-const workingDaysChoices = [
+const workdayChoices = [
   {
-    situation: 'You need the exact calendar gap including weekends',
-    advice: 'Read Calendar days and Weeks for the plain elapsed span instead of splitting the range into workdays and weekend days.',
-    next: { label: 'Compare dates in Date Difference Calculator', href: '/utilities-tools/date-difference/' },
+    situation: 'Your range contains national or company holidays',
+    advice: 'Working Days counts every Monday through Friday without a regional holiday list. Count any weekday holidays in your span and subtract them from the Working days row.',
   },
   {
-    situation: 'You need the deadline a set number of days away',
-    advice: 'Shift one base date forward or back by a fixed offset instead of counting the days inside a range.',
-    next: { label: 'Shift dates with Add / Subtract Days', href: '/utilities-tools/add-days/' },
+    situation: 'You need an exclusive start day or N-day deadline offset',
+    advice: 'Because both Start date and End date are included, subtract 1 when the start weekday should not count, or add calendar days forward from a base date.',
+    next: { label: 'Add or subtract calendar days', href: '/utilities-tools/add-days/' },
   },
   {
-    situation: 'Your range covers public holidays',
-    advice: 'Treat the weekday total as a starting point and subtract closure dates yourself, since every Monday to Friday counts equally.',
+    situation: 'Your schedule depends on shift hours across dates',
+    advice: 'Working Days ignores clock times and reads midnight UTC. Compare full timestamps when you need elapsed hours, minutes, and seconds.',
+    next: { label: 'Measure hours with Duration Calculator', href: '/utilities-tools/duration-calculator/' },
   },
 ];
 ---
 
 <ToolLandingGuide {slug} {marketing}>
-  <section class="guide-tip" aria-labelledby="working-days-example">
-    <h2 id="working-days-example" tabindex="-1">Example: staffing cover from 6 to 20 January</h2>
-    <p>Set <strong>Start date</strong> to 6 January 2025 and <strong>End date</strong> to 20 January 2025, then select <strong>Count Working Days</strong>.</p>
-    <p>The result shows 14 calendar days with 11 working days and 4 weekend days. Both Mondays count because every date from start to end is included.</p>
-    <p>Public holidays stay inside the weekday total, so subtract any closure days from the 11 yourself.</p>
+  <section class="guide-tip" aria-labelledby="working-days-example-heading">
+    <h2 id="working-days-example-heading" tabindex="-1">Example: Two-week span from 6 Jan to 20 Jan 2025</h2>
+    <p>Selecting <strong>2025-01-06</strong> (Monday) through <strong>2025-01-20</strong> (Monday) outputs <strong>11 Working days (Mon–Fri, inclusive)</strong>, <strong>4 Weekend days</strong>, <strong>14 Calendar days</strong>, and <strong>2.00 weeks</strong>. Entering the same Saturday twice (<strong>2026-03-14</strong>) returns <strong>0 Working days</strong> and <strong>1 Weekend day</strong>.</p>
+    <p>Working days plus Weekend days always equals Calendar days plus 1 because both endpoints are counted. Reversed dates swap silently earlier-first, public holidays are not excluded, and leaving either date empty shows <em>Select valid start and end dates.</em></p>
   </section>
 
   <ToolGuideOptions
     id="working-days-decisions"
-    title="Choosing the right date tool"
-    intro="Count workdays inside a range here, or switch when you need a plain gap, a shifted deadline, or holiday handling."
-    options={workingDaysChoices}
+    title="Adjusting Mon–Fri workday counts for real schedules"
+    intro="Keep these endpoint and holiday rules in mind before using the inclusive weekday total in a project or payroll estimate."
+    options={workdayChoices}
   />
 </ToolLandingGuide>

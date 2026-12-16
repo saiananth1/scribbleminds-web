@@ -1,0 +1,163 @@
+<div class="ac-cap">
+  <slot />
+</div>
+
+<script>
+  (function () {
+    var CAPTION_ID = 'wb-add-caption-caption';
+    var POSITION_ID = 'wb-add-caption-position';
+    var LIMIT = 90;
+    var QUOTE = 40;
+
+    function enhance() {
+      const caption =
+        document.getElementById(CAPTION_ID) ||
+        document.querySelector('[name="caption"]');
+      if ((caption instanceof HTMLInputElement || caption instanceof HTMLTextAreaElement) && !caption.hasAttribute('data-ac-counted')) {
+        caption.setAttribute('data-ac-counted', 'true');
+        caption.setAttribute('aria-describedby', 'ac-cap-count');
+        var field = caption.closest('.wb-field');
+        var count = document.createElement('p');
+        count.className = 'ac-cap-count';
+        count.id = 'ac-cap-count';
+        count.setAttribute('aria-live', 'polite');
+        (field || caption.parentNode)?.appendChild(count);
+        var updateCount = function () {
+          var len = caption.value.length;
+          if (len > LIMIT) {
+            count.textContent =
+              len + ' / ' + LIMIT + ' — only the first ' + LIMIT + ' are drawn.';
+            count.setAttribute('data-over', 'true');
+          } else if (!len) {
+            count.textContent = '0 / ' + LIMIT + ' — empty captions are refused.';
+            count.removeAttribute('data-over');
+          } else {
+            count.textContent =
+              len +
+              ' / ' +
+              LIMIT +
+              (len > QUOTE ? ' — confirmation names the first ' + QUOTE + '.' : '.');
+            count.removeAttribute('data-over');
+          }
+          var barLabel = document.querySelector('.ac-cap-bar-label');
+          if (barLabel) barLabel.textContent = caption.value.trim() || 'Caption';
+        };
+        caption.addEventListener('input', updateCount);
+        updateCount();
+      }
+
+      const position =
+        document.getElementById(POSITION_ID) ||
+        document.querySelector('select[name="position"]');
+      if (position instanceof HTMLSelectElement && !position.hasAttribute('data-ac-posed')) {
+        position.setAttribute('data-ac-posed', 'true');
+        var posField = position.closest('.wb-field');
+        var pos = document.createElement('div');
+        pos.className = 'ac-cap-pos';
+        pos.setAttribute('aria-hidden', 'true');
+        pos.setAttribute('data-pos', position.value === 'top' ? 'top' : 'bottom');
+
+        var frame = document.createElement('div');
+        frame.className = 'ac-cap-frame';
+        var photo = document.createElement('div');
+        photo.className = 'ac-cap-photo';
+        photo.textContent = 'Photo';
+        var bar = document.createElement('div');
+        bar.className = 'ac-cap-bar';
+        var barLabel = document.createElement('span');
+        barLabel.className = 'ac-cap-bar-label';
+        barLabel.textContent =
+          ((caption instanceof HTMLInputElement || caption instanceof HTMLTextAreaElement) && caption.value.trim()) || 'Caption';
+        bar.appendChild(barLabel);
+        frame.appendChild(photo);
+        frame.appendChild(bar);
+        pos.appendChild(frame);
+
+        var note = document.createElement('p');
+        note.className = 'ac-cap-note';
+        note.textContent = 'The bar is added outside the photo — no pixels are covered.';
+        pos.appendChild(note);
+        (posField || position.parentNode)?.appendChild(pos);
+
+        var sync = function () {
+          pos.setAttribute('data-pos', position.value === 'top' ? 'top' : 'bottom');
+        };
+        position.addEventListener('change', sync);
+        position.addEventListener('input', sync);
+        sync();
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', enhance, { once: true });
+    } else {
+      enhance();
+    }
+  })();
+</script>
+
+<style>
+  .ac-cap {
+    display: contents;
+  }
+
+  .ac-cap :global(.ac-cap-count) {
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .ac-cap :global(.ac-cap-count[data-over='true']) {
+    color: var(--error);
+  }
+
+  .ac-cap :global(.ac-cap-pos) {
+    margin: 8px 0 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .ac-cap :global(.ac-cap-frame) {
+    display: flex;
+    flex-direction: column;
+    max-inline-size: 12rem;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    overflow: hidden;
+  }
+
+  .ac-cap :global(.ac-cap-photo) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 3.5rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .ac-cap :global(.ac-cap-bar) {
+    background: #111827;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+    padding: 5px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ac-cap :global(.ac-cap-pos[data-pos='top'] .ac-cap-bar) {
+    order: -1;
+  }
+
+  .ac-cap :global(.ac-cap-note) {
+    margin: 6px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+</style>

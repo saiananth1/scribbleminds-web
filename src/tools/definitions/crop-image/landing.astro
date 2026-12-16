@@ -1,21 +1,46 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Choose the image you want to crop.",
-  "Set Area width and Area height, then tap the preview to centre the crop.",
-  "Select Crop image and download the result.",
+const { marketing, slug } = Astro.props;
+
+const cropChoices = [
+  {
+    situation: 'Need an exact pixel size like 600 × 600 px',
+    advice: 'Crop to the right aspect ratio first so subjects stay centered, then scale the cropped PNG down or up to exact pixels.',
+    next: { label: 'Resize to exact pixel dimensions', href: '/image-tools/resize-image/' },
+  },
+  {
+    situation: 'Cropping multiple photos to 1:1, 4:5, or 16:9',
+    advice: 'Switch to Image Transform to center-crop up to 20 images by ratio together instead of cropping each photo one by one.',
+    next: { label: 'Transform and crop up to 20 images', href: '/image-tools/image-transform/' },
+  },
+  {
+    situation: 'Cropped PNG exceeds an upload limit',
+    advice: 'Because lossless PNG outputs can be larger than camera JPGs, convert and compress the cropped cutout to JPG or WebP afterward.',
+    next: { label: 'Compress the cropped PNG under a byte limit', href: '/image-tools/compress-image/' },
+  },
 ];
 ---
-
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Position the crop before downloading</h2>
-    <p>Area width and height control how much of the original you keep. Set both to 50% to keep half the width and half the height, or a quarter of the original area.</p>
-    <p>Tap the preview to move the crop. If you want the full picture at smaller dimensions, use Resize Image instead.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="crop-area-example">
+    <h2 id="crop-area-example" tabindex="-1">Example: cropping 50% × 50% from a 1200 × 800 photo</h2>
+    <p>On a 1200 × 800 px image, setting <strong>Left edge (%)</strong> to <strong>25</strong>, <strong>Top edge (%)</strong> to <strong>25</strong>, <strong>Area width (%)</strong> to <strong>50</strong>, and <strong>Area height (%)</strong> to <strong>50</strong> exports a <strong>600 × 400 px</strong> center frame—half the width and height, or one quarter of the pixels.</p>
+    <p>Keep <strong>Left edge (%) + Area width (%)</strong> and <strong>Top edge (%) + Area height (%)</strong> at or below 100%, or the blue preview outline hides and the run stops. Transparent areas stay clear in the PNG export, while animated GIF and WebP files export only frame 1.</p>
   </section>
+
+  <ToolGuideOptions
+    id="crop-workflow-choices"
+    title="Adjust framing or hit exact pixel targets"
+    intro="Pick the follow-up step that matches whether you need exact pixels, batch ratios, or a smaller file."
+    options={cropChoices}
+  />
 </ToolLandingGuide>

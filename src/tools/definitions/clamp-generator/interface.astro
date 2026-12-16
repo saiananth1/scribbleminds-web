@@ -1,0 +1,346 @@
+<div class="cg" data-cg>
+  
+  <slot />
+<section class="tool-interface-prehero cg-helper" aria-labelledby="cg-title">
+    <h2 class="cg-title" id="cg-title">Preview how the size grows between breakpoints</h2>
+    <p class="cg-lead">Live math mirrors the saved clamp() line and updates as you type. Drag the viewport slider to read the exact size at any width before you run the tool.</p>
+    <div class="cg-cols">
+      <div class="cg-block">
+        <h3 class="cg-sub">Live slope and viewport check</h3>
+        <p class="cg-math" data-cg-math aria-live="polite"></p>
+        <p class="cg-warn" data-cg-warn aria-live="polite"></p>
+        <div class="cg-track" aria-hidden="true">
+          <div class="cg-marker" data-cg-marker></div>
+        </div>
+        <div class="cg-scale">
+          <span data-cg-minlabel></span>
+          <span data-cg-maxlabel></span>
+        </div>
+        <label class="cg-slider-label" for="cg-sim">Simulated viewport width</label>
+        <input class="cg-slider" data-cg-sim id="cg-sim" type="range" step="1" aria-describedby="cg-simout" />
+        <p class="cg-simout" data-cg-simout id="cg-simout" aria-live="polite"></p>
+        <p class="cg-sample" data-cg-sample aria-hidden="true">Fluid headline Aa</p>
+        <p class="cg-fine">Preview text is capped at 72px so large display sizes stay on screen; the readout above always shows the true computed size.</p>
+      </div>
+      <div class="cg-block">
+        <h3 class="cg-sub">Start from a common pair</h3>
+        <div class="cg-presets" role="group" aria-label="Fill in a common size pair">
+          <button type="button" data-cg-preset data-min="16" data-max="20" data-minvw="360" data-maxvw="1280">Body 16 to 20</button>
+          <button type="button" data-cg-preset data-min="18" data-max="32" data-minvw="360" data-maxvw="1280">Lead 18 to 32</button>
+          <button type="button" data-cg-preset data-min="28" data-max="48" data-minvw="360" data-maxvw="1280">Heading 28 to 48</button>
+          <button type="button" data-cg-preset data-min="32" data-max="72" data-minvw="375" data-maxvw="1440">Display 32 to 72</button>
+        </div>
+        <p class="cg-fine">Sizes may step down for shrinking display type and may match for one fixed size. Viewports must step up or the run is refused.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+  (() => {
+    const toNum = (raw: string, fallback: number): number => {
+      const parsed: number = Number(raw);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+    const init = (root: HTMLElement, form: HTMLFormElement): void => {
+      if (root.dataset.cgReady === 'true') return;
+      root.dataset.cgReady = 'true';
+      const minEl = form.querySelector<HTMLInputElement>('input[name="minSize"]');
+      const maxEl = form.querySelector<HTMLInputElement>('input[name="maxSize"]');
+      const minVwEl = form.querySelector<HTMLInputElement>('input[name="minViewport"]');
+      const maxVwEl = form.querySelector<HTMLInputElement>('input[name="maxViewport"]');
+      const mathEl = root.querySelector<HTMLElement>('[data-cg-math]');
+      const warnEl = root.querySelector<HTMLElement>('[data-cg-warn]');
+      const simEl = root.querySelector<HTMLInputElement>('[data-cg-sim]');
+      const simOut = root.querySelector<HTMLElement>('[data-cg-simout]');
+      const sample = root.querySelector<HTMLElement>('[data-cg-sample]');
+      const marker = root.querySelector<HTMLElement>('[data-cg-marker]');
+      const minLabel = root.querySelector<HTMLElement>('[data-cg-minlabel]');
+      const maxLabel = root.querySelector<HTMLElement>('[data-cg-maxlabel]');
+      if (!minEl || !maxEl || !minVwEl || !maxVwEl) return;
+      if (!mathEl || !warnEl || !simEl || !simOut || !sample || !marker || !minLabel || !maxLabel) return;
+      const minField: HTMLInputElement = minEl;
+      const maxField: HTMLInputElement = maxEl;
+      const minVwField: HTMLInputElement = minVwEl;
+      const maxVwField: HTMLInputElement = maxVwEl;
+      const math: HTMLElement = mathEl;
+      const warn: HTMLElement = warnEl;
+      const sim: HTMLInputElement = simEl;
+      const simText: HTMLElement = simOut;
+      const sampleEl: HTMLElement = sample;
+      const markerEl: HTMLElement = marker;
+      const refresh = (): void => {
+        const minPx: number = toNum(minField.value, 18);
+        const maxPx: number = toNum(maxField.value, 48);
+        const minVw: number = toNum(minVwField.value, 360);
+        const maxVw: number = toNum(maxVwField.value, 1280);
+        minLabel.textContent = minPx + 'px at ' + minVw + 'px';
+        maxLabel.textContent = maxPx + 'px at ' + maxVw + 'px';
+        if (!(maxVw > minVw)) {
+          math.textContent = minPx + 'px to ' + maxPx + 'px across ' + minVw + 'px to ' + maxVw + 'px: no slope yet.';
+          warn.textContent = 'Viewports are inverted, so the run is refused. Make the max viewport larger than ' + minVw + 'px.';
+          warn.dataset.state = 'error';
+          sim.min = String(minVw);
+          sim.max = String(minVw + 1);
+          sim.value = String(minVw);
+          sim.setAttribute('aria-valuetext', minVw + ' pixels, invalid range');
+          simText.textContent = 'Slider paused until the viewport range ascends.';
+          markerEl.style.left = '0%';
+          sampleEl.style.fontSize = Math.max(12, Math.min(72, minPx)) + 'px';
+          return;
+        }
+        const span: number = maxVw - minVw;
+        const slope: number = (maxPx - minPx) / span;
+        const intercept: number = minPx - slope * minVw;
+        const vwRate: number = slope * 100;
+        math.textContent =
+          minPx + 'px to ' + maxPx + 'px: slope ' + vwRate.toFixed(4) + 'vw, intercept ' + (intercept / 16).toFixed(4) + 'rem.';
+        if (maxPx > minPx) {
+          warn.textContent = 'Grows +' + (maxPx - minPx) + 'px across ' + span + 'px of viewport, about +' + ((maxPx - minPx) / (span / 100)).toFixed(2) + 'px per 100px.';
+          warn.dataset.state = 'ok';
+        } else if (maxPx < minPx) {
+          warn.textContent = 'Shrinks ' + (minPx - maxPx) + 'px as the viewport widens; the saved line keeps a negative slope after the plus sign.';
+          warn.dataset.state = 'shrink';
+        } else {
+          warn.textContent = 'Fixed size: both bounds match, so the slope is 0.0000vw and every width renders ' + minPx + 'px.';
+          warn.dataset.state = 'flat';
+        }
+        const lo: number = Math.min(minVw, maxVw);
+        const hi: number = Math.max(minVw, maxVw);
+        sim.min = String(lo);
+        sim.max = String(hi);
+        const current: number = toNum(sim.value, (lo + hi) / 2);
+        const clamped: number = Math.max(lo, Math.min(hi, current));
+        if (String(clamped) !== sim.value) sim.value = String(Math.round(clamped));
+        const vw: number = toNum(sim.value, (lo + hi) / 2);
+        const size: number = intercept + slope * vw;
+        const rem: number = size / 16;
+        const pct: number = hi === lo ? 0 : ((vw - lo) / (hi - lo)) * 100;
+        markerEl.style.left = Math.max(0, Math.min(100, pct)) + '%';
+        sim.setAttribute('aria-valuetext', vw + ' pixels viewport, about ' + size.toFixed(1) + ' pixels text');
+        simText.textContent = 'At ' + Math.round(vw) + 'px viewport: about ' + size.toFixed(1) + 'px (' + rem.toFixed(3) + 'rem).';
+        sampleEl.style.fontSize = Math.max(12, Math.min(72, size)) + 'px';
+      };
+      sim.addEventListener('input', refresh);
+      const fields: HTMLInputElement[] = [minField, maxField, minVwField, maxVwField];
+      fields.forEach((field) => {
+        field.addEventListener('input', refresh);
+        field.addEventListener('change', refresh);
+      });
+      root.querySelectorAll<HTMLButtonElement>('[data-cg-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMin: string | null = btn.getAttribute('data-min');
+          const nextMax: string | null = btn.getAttribute('data-max');
+          const nextMinVw: string | null = btn.getAttribute('data-minvw');
+          const nextMaxVw: string | null = btn.getAttribute('data-maxvw');
+          if (nextMin !== null) minField.value = nextMin;
+          if (nextMax !== null) maxField.value = nextMax;
+          if (nextMinVw !== null) minVwField.value = nextMinVw;
+          if (nextMaxVw !== null) maxVwField.value = nextMaxVw;
+          fields.forEach((field) => {
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          sim.value = String(Math.round((toNum(minVwField.value, 360) + toNum(maxVwField.value, 1280)) / 2));
+          refresh();
+          minField.focus();
+        });
+      });
+      form.addEventListener('reset', () => window.setTimeout(refresh, 0));
+      const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+      if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(refresh, 0));
+      refresh();
+    };
+    const boot = (): void => {
+      const root = document.querySelector<HTMLElement>('[data-cg]');
+      if (!root) return;
+      const forms = document.querySelectorAll<HTMLFormElement>('form[data-workbench-tool]');
+      let matched: HTMLFormElement | null = null;
+      forms.forEach((candidate) => {
+        try {
+          const config = JSON.parse(candidate.getAttribute('data-workbench-tool') || '{}') as { slug?: string };
+          if (config.slug === 'clamp-generator') matched = candidate;
+        } catch {
+          return;
+        }
+      });
+      if (!matched) return;
+      const form: HTMLFormElement = matched;
+      init(root, form);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot, { once: true });
+    } else {
+      boot();
+    }
+  })();
+</script>
+<style>
+  .cg {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .cg-helper {
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    padding: clamp(14px, 2vw, 20px);
+    min-inline-size: 0;
+  }
+  .cg-title {
+    margin: 0 0 6px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue);
+  }
+  .cg-lead {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .cg-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  @media (min-width: 900px) {
+    .cg-cols {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+      gap: 20px;
+    }
+  }
+  .cg-block {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .cg-sub {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .cg-math {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cg-warn {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .cg-warn[data-state='error'] {
+    color: var(--error);
+    font-weight: 650;
+  }
+  .cg-warn[data-state='shrink'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .cg-track {
+    position: relative;
+    block-size: 10px;
+    border: 1px solid var(--line-strong);
+    background: linear-gradient(90deg, var(--canvas-softer), var(--primary));
+    min-inline-size: 0;
+  }
+  .cg-marker {
+    position: absolute;
+    top: -4px;
+    inline-size: 2px;
+    block-size: 16px;
+    background: var(--ink);
+  }
+  .cg-scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .cg-slider-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .cg-slider {
+    inline-size: 100%;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    accent-color: var(--primary);
+  }
+  .cg-simout {
+    margin: 0;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cg-sample {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px dashed var(--line-strong);
+    background: var(--canvas-softer);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .cg-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .cg-presets button {
+    appearance: none;
+    min-block-size: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-inline-size: 100%;
+  }
+  .cg-presets button:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .cg-presets button:focus-visible,
+  .cg-slider:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .cg-fine {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cg-sample {
+      transition: none;
+    }
+  }
+</style>

@@ -4,50 +4,50 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Mute Video — Remove Audio, Keep the Picture',
-      description: 'Strip the soundtrack from a browser-playable MP4, WebM, MOV, or MKV and save a silent re-encoded copy with the original picture intact.',
+      title: 'Mute Video — Remove Audio Track From Video',
+      description: 'Create a silent copy of any MP4, WebM, MOV, or MKV clip on your device by re-recording only the video stream without an audio track.',
     },
     marketing: {
-      subtitle: 'Drop a video in, record a silent copy with no soundtrack, and download it for uploads that must play without sound.',
-      howToHeading: 'Remove the audio track from a video',
+      subtitle: 'Strip the soundtrack completely by re-recording your video frames at 1× speed with no audio track attached.',
+      howToHeading: 'Remove sound from a video',
       howToSteps: [
-        'Choose a video under Choose file(s) — MP4, WebM, MOV, or MKV your browser can play.',
-        'Select Mute Video — there are no format, quality, or trim controls to set.',
-        'Keep the tab visible while the clip replays, then download the silent copy named after your source.',
+        'Click Choose file or drop an MP4, WebM, MOV, or MKV clip into the drop zone.',
+        'Select Mute Video and leave the tab visible while the video plays at 1× speed.',
+        'Preview the silent output in the player and download the -mute-video file.',
       ],
       features: [
         {
           icon: 'shield',
-          title: 'Audio track never reaches output',
-          body: 'The recorder captures the canvas picture only, so the download contains a video track with no soundtrack at all.',
+          title: 'Strips the audio track completely',
+          body: 'Records only the 30 fps canvas video stream so the file contains zero audio tracks rather than muted audio.',
         },
         {
-          icon: 'check',
-          title: 'Picture keeps source dimensions',
-          body: 'Frames draw at the original width and height snapped to even numbers, holding every pixel of the silent replay.',
+          icon: 'eye',
+          title: 'Keeps source pixel dimensions',
+          body: 'Preserves your video’s width and height (rounded to even integers) at roughly 2.5 Mbps without resizing or cropping.',
         },
         {
           icon: 'info',
-          title: 'Silent sources pass through cleanly',
-          body: 'Clips that already lack an accessible audio track record the same silent picture and finish without an empty-download error.',
+          title: 'Single-step silent copy',
+          body: 'Needs no sliders or codec choices and confirms removal in the status line before saving -mute-video.webm or .mp4.',
         },
       ],
       faqsHeading: 'Mute Video questions',
       faqs: [
         {
-          question: 'How long does muting take?',
-          answer: 'About the clip length, capped at 120 seconds per run, because the tool replays the video once to capture silent frames. A 60-second clip takes about 60 seconds.',
+          question: 'Does Mute Video keep a silent audio track or delete the audio stream completely?',
+          answer: 'It deletes the audio stream completely. Only the canvas video stream is passed to MediaRecorder, so inspecting the output shows no audio track at all.',
         },
         {
-          question: 'Will the muted file be MP4 or WebM?',
-          answer: 'Usually clip-mute-video.webm; MP4 appears only where your browser encodes MP4. Either way the file carries a video track with no audio track.',
+          question: 'How long does muting take, and what is the maximum clip length?',
+          answer: 'Muting re-records at 1× playback speed, so a 40-second clip takes roughly 40 seconds. Each run caps at 120 seconds; trim longer videos first before muting.',
         },
         {
-          question: 'My video was already silent — will muting fail?',
-          answer: 'No. Silent sources simply stay silent and the recorder still saves the picture track without an error or an empty download.',
+          question: 'Can I save the removed audio before muting the video?',
+          answer: 'Mute Video discards the audio without saving it. Run the original video through Extract Audio first if you want a separate copy of the soundtrack.',
         },
       ],
-      relatedSlugs: ['extract-audio', 'video-converter', 'video-trim'],
+      relatedSlugs: ['extract-audio', 'video-trim', 'video-compress'],
     },
   },
 };

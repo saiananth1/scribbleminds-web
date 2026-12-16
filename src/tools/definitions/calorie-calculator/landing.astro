@@ -1,21 +1,46 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props { slug: string; marketing: ToolMarketingContent }
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
 
-const { slug, marketing } = Astro.props;
-const howToSteps = [
-  "Set Age, Sex, Weight (kg) and Height.",
-  "Set Activity factor.",
-  "Select Calorie Calculator (TDEE) and read the five rows.",
+const { marketing, slug } = Astro.props;
+
+const activityChoices = [
+  {
+    situation: 'Sedentary vs. light or moderate training (1.2 to 1.55)',
+    advice: 'Use 1.2 for desk work with minimal exercise, 1.375 (default) for light weekly workouts, or 1.55 for moderate exercise three to five days a week.',
+  },
+  {
+    situation: 'Hard training or physical work (1.725 to 1.9)',
+    advice: 'At 1,649 kcal BMR, raising Activity factor from 1.375 to 1.725 increases TDEE from 2,267 to 2,844 kcal/day. Entries outside 1–1.9 clamp to 1 or 1.9.',
+    next: { label: 'Convert pounds to kilograms first', href: '/utilities-tools/weight-converter/' },
+  },
+  {
+    situation: 'Imperial height or pairing BMI with TDEE',
+    advice: 'Height reads in centimetres even though the field label has no unit—convert feet and inches to cm first, or check your BMI category alongside TDEE.',
+    next: { label: 'Check your BMI category', href: '/utilities-tools/bmi-calculator/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
-  <section class="guide-tip" aria-labelledby="guide-tip">
-    <h2 id="guide-tip" tabindex="-1">Estimate rows and their main limits</h2>
-    <p>For example, male 30 years, 70 kg, 175 cm, activity 1.375 gives BMR 1,649 and maintenance 2,267, with Cutting 1,767, Bulking 2,567 and Protein 170 g. The same numbers as female give BMR 1,483 and maintenance 2,039.</p>
-    <p>All numbers are estimates from the formula, not measured values and not medical advice. Use metric only, since height reads as centimetres though the label shows no unit. Activity 1 to 1.9 is used as typed and clamped outside, blanks become 1, and Cutting and Bulking are plain TDEE minus 500 and plus 300.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tdee-example-heading">
+    <h2 id="tdee-example-heading" tabindex="-1">Example: 30-year-old at 70 kg and 175 cm</h2>
+    <p>With <strong>Age 30</strong>, <strong>Sex male</strong>, <strong>Weight (kg) 70</strong>, <strong>Height 175</strong>, and <strong>Activity factor 1.375</strong>, the calculator outputs <strong>BMR 1,649 kcal</strong>, <strong>TDEE (maintenance) 2,267</strong>, <strong>Cutting (−500) 1,767</strong>, <strong>Bulking (+300) 2,567</strong>, and <strong>Protein 170 g</strong>. Switching only <strong>Sex</strong> to <strong>female</strong> yields BMR <strong>1,483</strong> and maintenance <strong>2,039</strong>.</p>
+    <p>All five rows are pure Mifflin-St Jeor formula estimates, not medical advice. Cutting and Bulking apply fixed −500 and +300 kcal offsets without a minimum floor, blank fields clamp to 1, and Activity factor clamps strictly to 1–1.9.</p>
   </section>
+
+  <ToolGuideOptions
+    id="tdee-activity-guide"
+    title="Choosing an Activity factor and metric inputs"
+    intro="Pick the activity multiplier that reflects your weekly movement and double-check kilograms and centimetres before interpreting targets."
+    options={activityChoices}
+  />
 </ToolLandingGuide>
