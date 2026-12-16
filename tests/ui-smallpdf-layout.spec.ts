@@ -776,12 +776,43 @@ test('workbench tools and interactive studios follow strict two-screen flow with
   await expect(page.locator('.tool-marketing-stack')).toBeHidden();
 });
 
-test('each input type fills one row before the description and guide', async ({ page, isMobile }) => {
-  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+test('category and tool landing banners share an inset frame and centered controls', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 320, height: 844 } : { width: 1440, height: 900 });
+  await page.goto('/pdf-tools/');
+  const getFrame = (hero: Element) => ({
+    top: Math.round(hero.getBoundingClientRect().top),
+    left: Math.round(hero.getBoundingClientRect().left),
+    width: Math.round(hero.getBoundingClientRect().width),
+    background: getComputedStyle(hero).backgroundColor,
+    padding: getComputedStyle(hero).padding,
+    radius: getComputedStyle(hero).borderRadius,
+    frameRadius: getComputedStyle(hero, '::before').borderRadius,
+    frameStyle: getComputedStyle(hero, '::before').borderStyle,
+  });
+  const listingFrame = await page.locator('.category-heading').evaluate(getFrame);
+  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  const headerBottom = await page.locator('.site-header').evaluate((header) => Math.round(header.getBoundingClientRect().bottom));
+  expect(listingFrame).toMatchObject({ frameStyle: 'dashed', frameRadius: '10px', radius: '16px' });
+  expect(listingFrame.top).toBeGreaterThan(headerBottom);
+  expect(listingFrame.left).toBeGreaterThan(0);
+  expect(listingFrame.left * 2 + listingFrame.width).toBe(pageWidth);
+  const listingIcon = await page.locator('.category-heading .category-title > svg').boundingBox();
+  const iconSize = isMobile ? 40 : 54;
+  expect(listingIcon).toMatchObject({ width: iconSize, height: iconSize });
+  const search = page.getByRole('searchbox', { name: 'Search this category' });
+  await expect(search).toBeVisible();
+  const searchBox = (await page.locator('.category-heading .search-field').boundingBox())!;
+  expect(searchBox.x).toBeGreaterThan(0);
+  expect(searchBox.x + searchBox.width / 2).toBeCloseTo(pageWidth / 2);
+  await search.fill('merge pdf');
+  const grid = page.locator('#category-grid');
+  await expect(grid.getByRole('link', { name: /Merge PDFs/ })).toBeVisible();
+  await expect(grid.getByRole('link', { name: /Compress PDF/ })).toBeHidden();
+
   const routes = [
     '/image-tools/compress-image/',
     '/pdf-tools/pdf-converter/',
-    '/pdf-tools/merge-pdf/',
+    '/pdf-tools/pdf-header-footer/',
     '/text-tools/word-count/',
     '/text-tools/markdown-preview/',
     '/utilities-tools/stopwatch/',
@@ -789,32 +820,32 @@ test('each input type fills one row before the description and guide', async ({ 
   ];
   for (const path of routes) {
     await page.goto(path);
-    const metrics = await page.evaluate(() => {
-      const container = document.querySelector<HTMLElement>('.utility')!;
-      const heading = document.querySelector<HTMLElement>('.utility-heading')!;
-      const hero = document.querySelector<HTMLElement>('.tool-hero-drop, .wb-shell[data-wb-stage="landing"] .wb-input-panel, .studio label.studio-drop')!;
-      const subLead = document.querySelector<HTMLElement>('.sub-lead')!;
-      const containerBox = container.getBoundingClientRect();
-      const headingBox = heading.getBoundingClientRect();
-      const heroBox = hero.getBoundingClientRect();
-      const subLeadBox = subLead.getBoundingClientRect();
+    const hero = page.locator('.tool-landing-stack');
+    expect(await hero.locator('.tool-landing-glyph').boundingBox(), path).toMatchObject({ width: iconSize, height: iconSize });
+    await expect(hero.locator('.catalog-lead'), path).toHaveCount(0);
+    const action = hero.locator(':is(.hero-choose, .wb-drop-choose, .wb-run-btn):visible').first();
+    await expect(action, path).toBeVisible();
+    await expect(action, path).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const frame = await hero.evaluate(getFrame);
+    expect(frame, path).toEqual({ ...listingFrame, background: path.startsWith('/pdf-tools/') ? listingFrame.background : frame.background });
+    const metrics = await action.evaluate((cta) => {
+      const hero = cta.closest('.tool-landing-stack')!;
+      const icon = hero.querySelector('.tool-landing-glyph')!.getBoundingClientRect();
+      const heading = hero.querySelector('h1')!;
+      const title = heading.getBoundingClientRect();
+      const button = cta.getBoundingClientRect();
+      const banner = hero.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      const center = (rect: DOMRect) => rect.left + rect.width / 2;
       return {
-        headingHasSubLead: Boolean(heading.querySelector('.sub-lead')),
-        containerWidth: Math.round(containerBox.width),
-        heroWidth: Math.round(heroBox.width),
-        heroHeight: Math.round(heroBox.height),
-        heroTop: Math.round(heroBox.top),
-        headingBottom: Math.round(headingBox.bottom),
-        subLeadTop: Math.round(subLeadBox.top),
-        heroBottom: Math.round(heroBox.bottom),
-        heroRadius: getComputedStyle(hero).borderRadius,
+        centered: [icon, title, button].every((box) => Math.abs(center(box) - center(banner)) < 2),
+        stacked: icon.bottom <= title.top && title.bottom <= button.top,
+        titleLines: range.getClientRects().length,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
-    expect(metrics.headingHasSubLead, `${path} should not explain before upload`).toBe(false);
-    expect(metrics.heroWidth, `${path} hero should span full row`).toBeGreaterThanOrEqual(metrics.containerWidth - 2);
-    expect(metrics.heroHeight, `${path} hero height`).toBeGreaterThanOrEqual(isMobile ? 260 : 320);
-    expect(metrics.heroTop, `${path} hero sits below heading`).toBeGreaterThanOrEqual(metrics.headingBottom - 2);
-    expect(metrics.subLeadTop, `${path} sub-lead sits below hero`).toBeGreaterThanOrEqual(metrics.heroBottom - 2);
-    expect(metrics.heroRadius, `${path} hero border-radius`).toBe('0px');
+    expect(metrics, path).toMatchObject({ centered: true, stacked: true, overflow: false });
+    if (!isMobile) expect(metrics.titleLines, path).toBe(1);
   }
 });

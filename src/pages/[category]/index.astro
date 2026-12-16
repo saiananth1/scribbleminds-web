@@ -1,13 +1,14 @@
 ---
 import CategoryGlyph from '../../components/CategoryGlyph.astro';
+import CatalogNoResults from '../../components/CatalogNoResults.astro';
 import ToolFilter from '../../components/ToolFilter.astro';
-import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import { messages } from '../../i18n';
 import { categoryPath, listTools } from '../../tools/catalog';
 import { toolCategories, type ToolCategory } from '../../tools/types';
 import '../../styles/catalog-pages.css';
+import '../../styles/tool-hero-category.css';
 
 export function getStaticPaths() {
   return toolCategories.map((category) => ({
@@ -24,23 +25,18 @@ const tools = listTools(undefined, category);
 const path = categoryPath(category);
 ---
 <SiteLayout title={copy.title} description={copy.description} path={path} noindex={!tools.length}>
-  <div class="container workspace catalog-page">
-    <nav class="breadcrumbs" aria-label={text.breadcrumb}>
-      <a href="/">{text.home}</a>
-      <Icon name="chevron" size={12} />
-      <span aria-current="page">{copy.title}</span>
-    </nav>
+  <div class="container workspace catalog-page" data-category={category}>
     <header class="catalog-heading category-heading">
-      <div>
+      <div class="category-hero">
         <div class="category-title">
           <CategoryGlyph {category} size={54} />
           <h1 class="display">{copy.title}</h1>
         </div>
         <p class="catalog-lead">{copy.description}</p>
+        {tools.length > 0 && (
+          <ToolFilter label="Search this category" controls="category-grid" showLabel={false} />
+        )}
       </div>
-      {tools.length > 0 && (
-        <ToolFilter label="Search this category" controls="category-grid" />
-      )}
     </header>
     {tools.length ? (
       <section class="catalog-section" aria-labelledby="category-tools">
@@ -48,7 +44,7 @@ const path = categoryPath(category);
           <h2 id="category-tools" data-filter-heading>All tools</h2>
           <p role="status" data-filter-status></p>
         </div>
-        <p data-no-results hidden>{text.homepage.noResults}</p>
+        <CatalogNoResults />
         <ul class="catalog-tool-grid" id="category-grid">
           {tools.map((tool) => (
             <li data-keywords={[tool.copy.en.description, ...tool.copy.en.searchTerms].join(' ')}>

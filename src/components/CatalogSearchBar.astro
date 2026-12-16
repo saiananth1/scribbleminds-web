@@ -1,0 +1,35 @@
+---
+import Icon from './Icon.astro';
+import SearchClearButton from './SearchClearButton.astro';
+import { messages } from '../i18n';
+
+interface Props {
+  inputId: string;
+  controls: string;
+  label: string;
+  showLabel?: boolean;
+  asReset?: boolean;
+}
+const { inputId, controls, label, showLabel = false, asReset = false } = Astro.props;
+const text = messages().homepage;
+---
+{showLabel ? (
+  <div class="search-label">
+    <label for={inputId}>{label}</label>
+  </div>
+) : (
+  <label class="visually-hidden" for={inputId}>{label}</label>
+)}
+<div class="search-field search-field--catalog">
+  <Icon name="search" size={30} />
+  <input
+    id={inputId}
+    type="search"
+    placeholder={text.searchPlaceholder}
+    autocomplete="off"
+    aria-controls={controls}
+    aria-keyshortcuts="/"
+  />
+  <SearchClearButton asReset={asReset} />
+  <kbd aria-hidden="true">/</kbd>
+</div>

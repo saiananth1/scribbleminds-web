@@ -2,6 +2,8 @@
 import CategoryGlyph from '../components/CategoryGlyph.astro';
 import CatalogArtwork from '../components/CatalogArtwork.astro';
 import Icon from '../components/Icon.astro';
+import CatalogNoResults from '../components/CatalogNoResults.astro';
+import CatalogSearchBar from '../components/CatalogSearchBar.astro';
 import ToolCard from '../components/ToolCard.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { defaultLocale, messages } from '../i18n';
@@ -38,13 +40,7 @@ const searchIndexJson = JSON.stringify(searchIndex);
         </svg></span></h1>
         <p class="catalog-lead">{text.lead}</p>
         <form class="catalog-search-wrap" role="search" data-catalog-search hidden>
-          <label class="visually-hidden" for="catalog-search">{text.search}</label>
-          <div class="search-field">
-            <Icon name="search" size={30} />
-            <input id="catalog-search" type="search" placeholder={text.searchPlaceholder} autocomplete="off" aria-controls="search-grid" aria-keyshortcuts="/" />
-            <button type="reset" hidden>Clear</button>
-            <kbd aria-hidden="true">/</kbd>
-          </div>
+          <CatalogSearchBar inputId="catalog-search" controls="search-grid" label={text.search} asReset />
         </form>
       </div>
     </header>
@@ -72,7 +68,7 @@ const searchIndexJson = JSON.stringify(searchIndex);
         <h2 id="search-results-title">{text.popular}</h2>
         <p role="status" data-search-status data-locale={defaultLocale}></p>
       </div>
-      <p data-no-results hidden>{text.noResults}</p>
+      <CatalogNoResults showClear={false} />
       <ul class="catalog-tool-grid" id="search-grid" aria-labelledby="search-results-title">
         {featured.map((tool) => <li><ToolCard tool={tool} saveable /></li>)}
       </ul>
@@ -105,9 +101,13 @@ const searchIndexJson = JSON.stringify(searchIndex);
   const heading = document.querySelector<HTMLHeadingElement>('#search-results-title')!;
   const status = document.querySelector<HTMLElement>('[data-search-status]')!;
   const empty = document.querySelector<HTMLElement>('[data-no-results]')!;
+  const emptyQuery = empty.querySelector<HTMLElement>('[data-no-results-query]')!;
+  const emptyAlt = empty.querySelector<HTMLElement>('[data-no-results-alt]')!;
+  const suggestLabel = empty.querySelector<HTMLElement>('[data-no-results-suggest-label]');
+  const suggestions = empty.querySelector<HTMLUListElement>('[data-no-results-suggestions]');
   const grid = document.querySelector<HTMLUListElement>('.catalog-tool-grid')!;
   const directories = document.querySelectorAll<HTMLElement>('[data-directories]');
-  const clear = form.querySelector<HTMLButtonElement>('button')!;
+  const clear = form.querySelector<HTMLButtonElement>('.search-clear')!;
   const more = document.querySelector<HTMLButtonElement>('.more-results')!;
   const locale = status.dataset.locale as Locale;
   const text = messages(locale).homepage;
@@ -198,8 +198,55 @@ const searchIndexJson = JSON.stringify(searchIndex);
     }
     heading.textContent = searching ? text.results : scope === 'saved' ? text.saved : scope;
     status.textContent = '';
-    empty.hidden = currentMatches.length > 0;
-    empty.textContent = searching ? text.noResults : text.noSaved;
+    const noMatches = currentMatches.length === 0;
+    const showEmpty = !popular && noMatches && (searching || scope === 'saved');
+    empty.hidden = !showEmpty;
+    if (searching && noMatches) {
+      emptyQuery.hidden = false;
+      emptyAlt.hidden = true;
+      emptyQuery.textContent = text.noResultsFor(input.value.trim() || input.value);
+      if (suggestions && terms.length) {
+        suggestions.replaceChildren();
+        const ranked = entries
+          .map((entry) => ({
+            entry,
+            score: terms.filter((term) => entry.search.includes(term)).length,
+          }))
+          .filter((row) => row.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 4);
+        for (const { entry } of ranked) {
+          const li = document.createElement('li');
+          const a = document.createElement('a');
+          a.className = 'catalog-no-results__suggestion';
+          a.href = entry.href;
+          const img = document.createElement('img');
+          img.src = toolIconPath(entry.slug);
+          img.width = 36;
+          img.height = 36;
+          img.alt = '';
+          img.className = 'tool-glyph file-icon';
+          img.loading = 'lazy';
+          a.append(img, document.createTextNode(entry.title));
+          li.append(a);
+          suggestions.append(li);
+        }
+        const show = ranked.length > 0;
+        suggestions.hidden = !show;
+        if (suggestLabel) suggestLabel.hidden = !show;
+      }
+    } else if (scope === 'saved' && noMatches) {
+      emptyQuery.hidden = true;
+      emptyAlt.hidden = false;
+      emptyAlt.textContent = text.noSaved;
+      if (suggestions) suggestions.hidden = true;
+      if (suggestLabel) suggestLabel.hidden = true;
+    } else {
+      emptyQuery.hidden = false;
+      emptyAlt.hidden = true;
+      if (suggestions) { suggestions.hidden = true; suggestions.replaceChildren(); }
+      if (suggestLabel) suggestLabel.hidden = true;
+    }
     grid.replaceChildren();
     showPage();
   }
