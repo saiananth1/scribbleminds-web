@@ -109,6 +109,8 @@ test('test fixture runs through the real controls: default, custom and empty lab
   await expect(run).toBeHidden();
   await expect(page.locator('[data-wb-status]')).toBeEmpty();
   await expect(page.locator('[data-wb-actions] a')).toHaveText('Download PDF');
+  await expect(page.locator('.wb-stamp-check svg path')).toBeVisible();
+  await expect(page.locator('.wb-stamp-check circle')).toHaveCount(0);
   const defaults = await download(page, page.getByRole('link', { name: 'Download agreement-input-header-footer.pdf', exact: true }));
   expect(defaults.name).toBe('agreement-input-header-footer.pdf');
   expectStamps(await readPlaced(defaults.bytes), 'CONFIDENTIAL');
