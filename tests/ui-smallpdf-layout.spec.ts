@@ -369,7 +369,7 @@ test('app workspace lists every tool in card grids inside the app shell', async 
   await search.fill('resize image');
   await expect(page.locator('#image-grid').getByRole('link', { name: 'Resize image', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More tools' })).toBeHidden();
-  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'More tools' })).toBeVisible();
   const cards = page.locator('.app-grid .app-card');
   expect(await cards.count()).toBeGreaterThan(100);
@@ -604,6 +604,17 @@ test('guides index and articles render and link to working tools without 320px o
   }
 });
 
+test('app and guide cards share a radius while workspace controls use smaller corners', async ({ page }) => {
+  await page.goto('/app/');
+  await expect(page.locator('.app-card').first()).toHaveCSS('border-radius', '12px');
+  await page.goto('/guides/');
+  await expect(page.locator('.guide-card').first()).toHaveCSS('border-radius', '12px');
+  await page.goto('/app/csv-formatter/');
+  for (const selector of ['.app-reset-btn', '.wb-textarea', '.wb-run-btn', 'select.wb-control']) {
+    await expect(page.locator(selector).first()).toHaveCSS('border-radius', '8px');
+  }
+});
+
 test('all select dropdowns and header dropdown triggers render at consistent 44px height', async ({ page, isMobile }) => {
   for (const path of ['/image-tools/resize-image/', '/pdf-tools/split-pdf/']) {
     await page.goto(path);
@@ -629,7 +640,7 @@ test('all select dropdowns and header dropdown triggers render at consistent 44p
     expect(heights.selects.length).toBeGreaterThan(0);
     for (const s of heights.selects) {
       expect(s.h).toBe(44);
-      expect(s.radius).toBe('0px');
+      expect(s.radius).toBe('8px');
     }
     for (const h of heights.inputs) expect(h).toBe(44);
   }

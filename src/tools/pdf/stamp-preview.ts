@@ -8,7 +8,7 @@
  * controls remain the source of truth. All processing stays browser-local.
  */
 
-import { headerFooterLabels, headerFooterPositions, headerFooterStampGrey, headerFooterStampLayout, marginPresets, stampLayout } from './page-layout';
+import { headerFooterSettings, headerFooterPositions, headerFooterStampLayout, marginPresets, stampLayout } from './page-layout';
 import { textLayer, addLine } from './preview-text';
 
 function pageFrames(form: HTMLFormElement): HTMLElement[] {
@@ -89,45 +89,68 @@ function paintWatermarkPreview(form: HTMLFormElement) {
   for (const frame of pageFrames(form)) paintStamp(frame, text);
 }
 
-function paintHeaderFooter(paper: HTMLElement, labels: ReturnType<typeof headerFooterLabels>) {
+function paintHeaderFooter(
+  paper: HTMLElement,
+  settings: ReturnType<typeof headerFooterSettings>,
+) {
   const pageSize = { width: Number(paper.dataset.width), height: Number(paper.dataset.height) };
-  const grey = `${headerFooterStampGrey * 100}%`;
+  // Keep editing visible while a custom list is incomplete. Export still rejects pageError.
+  const selected = Boolean(settings.pageError) || settings.includesPage(Number(paper.dataset.pageNumber));
   for (const position of headerFooterPositions) {
-    const text = labels[position];
+    const { text, placement, margin, stampSize, color, bold } = settings[position];
     const attribute = `data-${position}-stamp-preview`;
     const existing = paper.querySelector<SVGSVGElement>(`[${attribute}]`);
-    if (!text) {
+    if (!selected || !text) {
       existing?.remove();
       continue;
     }
-    if (existing?.textContent === text) continue;
+    if (existing?.textContent === text && existing.dataset.placement === placement
+      && existing.dataset.margin === margin && existing.dataset.stampSize === stampSize
+      && existing.dataset.color === color && existing.dataset.bold === String(bold)) continue;
     const svg = existing ?? textLayer(pageSize);
-    const { x, y, size, length } = headerFooterStampLayout(pageSize, text, position);
+    const { x, y, size, length } = headerFooterStampLayout(pageSize, text, placement, margin, stampSize, bold);
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute(attribute, '');
+    svg.dataset.placement = placement;
+    svg.dataset.margin = margin;
+    svg.dataset.stampSize = stampSize;
+    svg.dataset.color = color;
+    svg.dataset.bold = String(bold);
     svg.replaceChildren();
     const label = addLine(svg, text, x, pageSize.height - y, size, length);
-    label.setAttribute('fill', `rgb(${grey}, ${grey}, ${grey})`);
+    label.setAttribute('fill', color);
+    label.setAttribute('font-weight', bold ? '700' : '400');
     if (!existing) paper.append(svg);
   }
 }
 
-export function attachHeaderFooterPreview(stage: HTMLElement, header: HTMLInputElement, footer: HTMLInputElement) {
-  const repaint = () => {
-    const labels = headerFooterLabels(header.value, footer.value);
-    for (const paper of stage.querySelectorAll<HTMLElement>('.preview-paper')) paintHeaderFooter(paper, labels);
+export function attachHeaderFooterPreview(
+  stage: HTMLElement,
+  form: HTMLFormElement,
+  collectValues: () => Record<string, unknown>,
+) {
+  const hint = form.querySelector<HTMLElement>('[data-page-preview-hint]');
+  const current = () => {
+    const total = Number(stage.querySelector<HTMLElement>('.preview-pages')?.dataset.pageCount ?? 0);
+    const settings = headerFooterSettings(collectValues(), total);
+    if (hint) hint.hidden = !settings.pageError;
+    return settings;
   };
-  header.addEventListener('input', repaint);
-  footer.addEventListener('input', repaint);
+  const repaint = () => {
+    const settings = current();
+    for (const paper of stage.querySelectorAll<HTMLElement>('.preview-paper')) paintHeaderFooter(paper, settings);
+  };
+  form.addEventListener('input', repaint);
+  form.addEventListener('change', repaint);
 
   // File replacement and zoom create fresh page canvases, one sheet at a time.
   new MutationObserver(records => {
-    const labels = headerFooterLabels(header.value, footer.value);
+    const settings = current();
     for (const { target, addedNodes } of records) {
       if (!(target instanceof Element) || !target.matches('.preview-pages')) continue;
       for (const node of addedNodes) {
         const paper = node instanceof Element ? node.querySelector<HTMLElement>('.preview-paper') : null;
-        if (paper) paintHeaderFooter(paper, labels);
+        if (paper) paintHeaderFooter(paper, settings);
       }
     }
   }).observe(stage, { childList: true, subtree: true });

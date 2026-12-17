@@ -91,6 +91,13 @@ export const compressContinueTargets: readonly ContinueTarget[] = [
 /** First five compress follow-ups shown before "Show more". */
 export const compressContinuePrimary = compressContinueTargets.slice(0, 5);
 
+export const headerFooterContinueTargets: readonly ContinueTarget[] = [
+  { slug: 'number-pdf-pages', label: 'Number pages', category: 'pdf' },
+  { slug: 'pdf-bates', label: 'Bates numbering', category: 'pdf' },
+  { slug: 'pdf-add-date', label: 'Stamp date', category: 'pdf' },
+  { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+];
+
 export function continueHref(target: ContinueTarget, isApp: boolean): string {
   if (isApp) return `/app/${target.slug}/`;
   return `/${target.category}-tools/${target.slug}/`;

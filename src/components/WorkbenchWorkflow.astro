@@ -1,6 +1,7 @@
 ---
 import UploadArt from './UploadArt.astro';
 import Icon from './Icon.astro';
+import PdfStampControls from './PdfStampControls.astro';
 import PreviewToolbar from './PreviewToolbar.astro';
 import ToolGlyph from './ToolGlyph.astro';
 import type { Locale } from '../i18n';
@@ -86,7 +87,9 @@ const config = {
       )}
       <section class:list={['wb-input-panel', pdfPreview ? 'converter-panel' : 'wb-panel']} aria-label="Input controls">
         {pdfPreview ? (
-          <h2 class="wb-workspace-label" data-title><ToolGlyph slug={tool.slug} size={28} />{copy.title}</h2>
+          <h2 class="wb-workspace-label" data-title>
+            <ToolGlyph slug={tool.slug} size={28} />Stamp settings
+          </h2>
         ) : (
           <div class="wb-panel-bar">
             <h2><Icon name="pen" size={20} />Input</h2>
@@ -110,6 +113,7 @@ const config = {
 
         <div class="wb-fields">
           {tool.fields.map((field) => {
+            if (pdfPreview && field.kind !== 'file') return null;
             const fieldMeta = copy.fields?.[field.id];
             const label = fieldMeta?.label ?? field.id;
             const id = `wb-${tool.slug}-${field.id}`;
@@ -290,6 +294,11 @@ const config = {
               </div>
             );
           })}
+          {pdfPreview && (
+            <div data-wb-secondary>
+              <PdfStampControls fields={tool.fields} copy={copy.fields} />
+            </div>
+          )}
         </div>
 
         <p class="wb-error" id="wb-error" data-wb-error role="alert" hidden></p>
@@ -302,7 +311,13 @@ const config = {
         </div>
         {pdfPreview && (
           <div class="wb-pdf-result">
-            <p class="wb-meta" data-wb-meta hidden></p>
+            <div class="wb-stamp-confirmation" role="status">
+              <span class="wb-stamp-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+              <span class="wb-stamp-copy">
+                <span class="wb-stamp-title">PDF ready</span>
+                <span class="wb-stamp-meta" data-wb-meta hidden></span>
+              </span>
+            </div>
             <div class="wb-bar-actions" data-wb-actions></div>
             <div class="wb-output-stage" data-wb-output></div>
           </div>
@@ -349,11 +364,71 @@ const config = {
   }
   .wb-shell:not([data-wb-stage='workspace']) .wb-pdf-preview,
   .wb-shell[data-wb-stage='workspace'] .converter-panel [data-wb-primary],
-  .wb-pdf-result:not(:has([data-wb-meta]:not([hidden]), [data-wb-actions]:not(:empty), [data-wb-output]:not(:empty))),
+  .wb-pdf-result:not(:has(
+    [data-wb-meta]:not([hidden]),
+    [data-wb-actions]:not(:empty),
+    [data-wb-output]:not(:empty),
+    [data-compress-continue]
+  )),
   .wb-pdf-result .wb-output-stage:empty { display: none; }
+  .wb-error, .wb-meta, .wb-pdf-result :global(.compress-continue-list a) { border-radius: var(--radius-control); }
+  .wb-shell[data-wb-stage='workspace'] .wb-drop { border-radius: var(--radius-card); }
+  .wb-submit-row:has(+ .wb-pdf-result [data-wb-actions] a) { display: none; }
   .wb-pdf-result { display: grid; gap: 12px; }
+  .wb-stamp-confirmation {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: #e9f5ec;
+    border: 1px solid #bfe0c7;
+    border-radius: var(--radius-card);
+    color: var(--ink);
+  }
+  .wb-stamp-confirmation:has([data-wb-meta][hidden]) { display: none; }
+  .wb-stamp-check {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 28px;
+    block-size: 28px;
+    border-radius: 50%;
+    background: #13754b;
+    color: #fff;
+  }
+  .wb-stamp-copy { display: grid; gap: 1px; min-inline-size: 0; }
+  .wb-stamp-title { font-size: .9375rem; font-weight: 600; line-height: 1.3; }
+  .wb-stamp-meta {
+    font-size: .8125rem;
+    line-height: 1.4;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .wb-pdf-result :global(.compress-continue) { display: grid; gap: 8px; }
+  .wb-pdf-result :global(.compress-continue-heading) { margin: 0; font-weight: 600; font-size: .9375rem; }
+  .wb-pdf-result :global(.compress-continue-list) {
+    display: grid; gap: 8px; margin: 0; padding: 0; list-style: none;
+  }
+  .wb-pdf-result :global(.compress-continue-list a) {
+    display: flex; align-items: center; gap: 12px; min-block-size: var(--touch);
+    padding: 10px 12px; border: 1px solid var(--line);
+    background: var(--canvas); color: inherit; text-decoration: none;
+  }
+  .wb-pdf-result :global(.compress-continue-list a:hover) { background: var(--hover); }
+  .wb-pdf-result :global(.compress-continue-glyph img) { display: block; inline-size: 28px; block-size: 28px; }
+  .wb-pdf-result :global(.compress-continue-name) { font-weight: 500; }
+  .wb-pdf-result :global(.compress-continue-chevron) {
+    margin-inline-start: auto; color: var(--muted); font-size: 1.25rem; line-height: 1;
+  }
+  .converter-panel > h2[data-title] { font-weight: 650; flex-wrap: wrap; }
   .converter-panel .wb-run-btn,
-  .wb-pdf-result :global(.wb-action-btn) { inline-size: 100%; }
+  .wb-pdf-result :global(.wb-action-btn) {
+    inline-size: 100%;
+    min-block-size: 48px;
+    font-weight: 600;
+  }
+  .converter-panel .wb-status:empty { display: none; }
   @media (max-width: 899px) {
     .wb-pdf-preview :global(.preview-pages) { max-block-size: 60svh; overflow: auto; }
   }
@@ -446,7 +521,7 @@ const config = {
     background: #ffffff;
     border-color: #ffffff;
     color: #212121;
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     box-shadow: 0 1px 3px rgb(18 29 57 / 8%);
     min-block-size: 52px;
     min-inline-size: min(13rem, 100%);
@@ -545,7 +620,7 @@ const config = {
     }
   }
   @media (max-width: 899px) {
-    .wb-shell[data-wb-stage='workspace'] .wb-submit-row {
+    .wb-shell[data-wb-stage='workspace'] .wb-grid .wb-submit-row {
       position: sticky;
       inset-block-end: 0;
       z-index: 2;
@@ -558,23 +633,20 @@ const config = {
     overflow-wrap: anywhere;
     min-inline-size: 0;
   }
-  .wb-panel .wb-panel-bar { border-radius: 12px 12px 0 0; }
   .wb-panel .wb-panel-bar h2 { font-weight: 620; }
   .wb-shell[data-wb-stage='workspace'] .wb-panel .wb-textarea {
-    border-radius: 0;
+    border-radius: var(--radius-control);
     padding: 16px;
     border-color: #94a3bb;
   }
   .wb-shell[data-wb-stage='workspace'] :global(.wb-pre) {
-    border-radius: 0;
+    border-radius: var(--radius-control);
     padding: 16px;
   }
   .wb-shell .wb-panel .wb-textarea:is(:focus, :hover) { border-color: var(--primary); }
   .wb-shell[data-wb-stage='workspace'] .wb-panel :is(.wb-control, .wb-textarea)[aria-invalid='true'] {
     border-color: var(--error);
   }
-  .wb-shell[data-wb-stage='workspace'] .wb-panel .button:not(.wb-drop-choose) { border-radius: 0; }
-  .wb-shell[data-wb-stage='landing'] .wb-run-btn { border-radius: 0; }
   .wb-panel .button.secondary:not(.wb-drop-choose) { border-color: var(--line-strong); }
   .wb-panel .wb-field > label:not(.button, .wb-check) { font-weight: 600; font-size: .9375rem; }
   .wb-panel .wb-field.wb-import-row .wb-import-label { background: transparent; border-color: transparent; }
@@ -633,7 +705,7 @@ const config = {
     inline-size: 100%;
     min-inline-size: 0;
     border: 1px solid var(--control);
-    border-radius: 0;
+    border-radius: var(--radius-control);
     background-color: var(--canvas);
     color: var(--ink);
     padding: 10px 12px;

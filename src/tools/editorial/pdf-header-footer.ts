@@ -4,22 +4,22 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'Add a Header or Footer to Every PDF Page',
-      description: 'Add custom header and footer text to every PDF page. Preview both labels as you type and download the stamped PDF.',
+      title: 'Add a Header or Footer to PDF Pages',
+      description: 'Add a header and footer to all or selected PDF pages. Preview both labels as you type and download the stamped PDF.',
     },
     marketing: {
-      subtitle: 'Stamp a header at the top left, a footer at the bottom left, or both on every PDF page.',
-      howToHeading: 'Add a header or footer to every page',
+      subtitle: 'Add a header, a footer, or both to the PDF pages you choose.',
+      howToHeading: 'Add a header or footer to a PDF',
       howToSteps: [
-        'Choose a PDF with Choose PDF.',
-        'Enter up to 64 characters per label. Clear Header label for a footer-only stamp, or leave Footer label empty for a header only.',
-        'Check the top and bottom margins in the live preview, then select Add Header/Footer and download the PDF.',
+        'Choose your PDF.',
+        'Enter up to 64 characters in Header or Footer. Use Style to set the size, color, weight, and edge spacing.',
+        'Choose pages under Apply to, check the preview, then select Add Header/Footer and download the PDF.',
       ],
       features: [
         {
           icon: 'pen',
-          title: 'Fixed header and footer positions',
-          body: 'The header sits near the top left, and the footer near the bottom left. Both repeat on every page.',
+          title: 'Align each label independently',
+          body: 'The header stays at the top of each page and the footer stays at the bottom. Align each one to the left, center, or right.',
         },
         {
           icon: 'sliders',
@@ -36,15 +36,15 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
       faqs: [
         {
           question: 'Where do the labels land?',
-          answer: 'On standard pages, the text starts 48 pt from the left edge. The header baseline sits 28 pt below the top and the footer baseline 28 pt above the bottom. The tool uses bold Helvetica up to 10 pt and reduces the margins and type size on small pages.',
+          answer: 'By default the header starts 48 pt from the left edge with its baseline 28 pt below the top, and the footer starts 48 pt from the left with its baseline 28 pt above the bottom. Open Style under either field to adjust its distance from the edge.',
         },
         {
-          question: 'What happens when Header label is empty?',
+          question: 'What happens if I leave the header empty?',
           answer: 'If you enter a footer, only the footer is stamped. If both fields are empty, the tool adds DOC as the header.',
         },
         {
           question: 'Can each page carry a different number?',
-          answer: 'The same labels repeat on every page. For sequential codes like DOC-0001, use Bates Numbering. For page numbers, use Number PDF Pages.',
+          answer: 'The same labels repeat on the selected pages. For sequential codes like DOC-0001, use Bates Numbering. For page numbers, use Number PDF Pages.',
         },
         {
           question: 'Which files are refused?',

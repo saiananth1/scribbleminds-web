@@ -131,7 +131,7 @@ for (const [slug, length] of [['pdf-bates', 32], ['pdf-header-footer', 64], ['pd
     await page.locator('input[name="text"][data-wb-field]').fill(text);
     const footer = 'M'.repeat(64);
     if (slug === 'pdf-header-footer') {
-      await page.getByLabel('Footer label', { exact: true }).fill(footer);
+      await page.getByRole('textbox', { name: 'Footer', exact: true }).fill(footer);
       const stamps = page.locator('[data-header-stamp-preview] text');
       const footers = page.locator('[data-footer-stamp-preview] text');
       await expect(stamps).toHaveText(Array(4).fill(text));

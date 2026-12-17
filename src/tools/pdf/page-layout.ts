@@ -1,4 +1,5 @@
 import { StandardFontEmbedder, StandardFonts } from 'pdf-lib';
+import { pageNumbers } from './page-ranges';
 
 export interface PageSize { width: number; height: number }
 interface Region extends PageSize { left: number; top: number }
@@ -32,27 +33,94 @@ export function textUnits(text: string, face = StandardFonts.Helvetica) {
 
 export const marginPresets: Record<string, number> = { close: 12, standard: 24, generous: 40 };
 
-export const headerFooterStampGrey = 0.3;
 export const headerFooterPositions = ['header', 'footer'] as const;
-type HeaderFooterPosition = typeof headerFooterPositions[number];
+type HeaderFooterPlacement = `${'top' | 'bottom'}-${'left' | 'center' | 'right'}`;
+
+function placement(edge: 'top' | 'bottom', alignment: unknown): HeaderFooterPlacement {
+  const column = alignment === 'right' || alignment === 'center' ? alignment : 'left';
+  return `${edge}-${column}`;
+}
 
 export function stampLabelText(value: unknown, fallback = 'DOC') {
   return String(value || fallback).replace(/[^\x20-\x7e]/g, ' ');
 }
 
-export function headerFooterLabels(headerValue: unknown, footerValue: unknown) {
-  const footer = stampLabelText(footerValue, '').trim();
-  const header = stampLabelText(headerValue, footer ? '' : 'DOC');
-  return { header: footer && !header.trim() ? '' : header, footer };
+const stampSizeCaps = { small: 8, medium: 10, large: 12 } as const;
+export type HeaderFooterStampSize = keyof typeof stampSizeCaps;
+
+function headerFooterInsets(margin: string, width: number, height: number) {
+  const preset = margin === 'close' ? { x: 12, y: 12 } : margin === 'generous' ? { x: 40, y: 36 } : { x: 48, y: 28 };
+  return {
+    insetX: Math.min(preset.x, width * 0.1),
+    insetY: Math.min(preset.y, height * 0.3),
+  };
 }
 
-export function headerFooterStampLayout({ width, height }: PageSize, text: string, position: HeaderFooterPosition) {
-  const x = Math.min(48, width * 0.1);
-  const inset = Math.min(28, height * 0.3);
-  const y = position === 'header' ? height - inset : inset;
-  const units = textUnits(text, StandardFonts.HelveticaBold);
-  const size = Math.min(10, (width - 2 * x) / units, height * 0.15);
-  return { x, y, size, length: size * units };
+export function headerFooterSanitized(text: string) {
+  return stampLabelText(text, '');
+}
+
+export function headerFooterSettings(values: Record<string, unknown>, total: number) {
+  let customPages = new Set<number>();
+  let pageError = '';
+  if (values.applyTo === 'custom') {
+    try {
+      customPages = new Set(pageNumbers(String(values.customPages ?? ''), total));
+    } catch {
+      pageError = total === 1 ? 'Enter page number 1 for this PDF.' : `Enter page numbers from 1 to ${total}, separated by commas.`;
+    }
+  }
+  const footer = stampLabelText(values.footer, '').trim();
+  const header = stampLabelText(values.text, footer ? '' : 'DOC');
+  function settings(part: typeof headerFooterPositions[number], text: string, edge: 'top' | 'bottom') {
+    const margin = values[`${part}Margin`] ?? values.stampMargin;
+    const size = values[`${part}Size`] ?? values.stampSize;
+    const palette = values[`${part}Palette`];
+    const color = !palette || palette === 'custom' ? values[`${part}Color`] ?? values.stampColor : palette;
+    const stampSize: HeaderFooterStampSize = size === 'small' || size === 'large' ? size : 'medium';
+    return {
+      text,
+      placement: placement(edge, values[`${part}Alignment`]),
+      margin: margin === 'close' || margin === 'generous' ? margin : 'standard',
+      stampSize,
+      bold: values[`${part}Bold`] === true,
+      color: typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : '#000000',
+    };
+  }
+  return {
+    header: settings('header', footer && !header.trim() ? '' : header, 'top'),
+    footer: settings('footer', footer, 'bottom'),
+    pageError,
+    includesPage(page: number) {
+      switch (values.applyTo) {
+        case 'custom': return customPages.has(page);
+        case 'first': return page === 1;
+        case 'last': return page === total;
+        case 'odd': return page % 2 === 1;
+        case 'even': return page % 2 === 0;
+        default: return true;
+      }
+    },
+  };
+}
+
+export function headerFooterStampLayout(
+  { width, height }: PageSize,
+  text: string,
+  position: HeaderFooterPlacement,
+  margin = 'standard',
+  stampSize: HeaderFooterStampSize = 'medium',
+  bold = false,
+) {
+  const [row, column] = position.split('-');
+  const { insetX, insetY } = headerFooterInsets(margin, width, height);
+  const units = textUnits(text, bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica);
+  const cap = stampSizeCaps[stampSize] ?? stampSizeCaps.medium;
+  const size = Math.min(cap, (width - 2 * insetX) / units, height * 0.15);
+  const length = size * units;
+  const x = column === 'right' ? width - insetX - length : column === 'center' ? (width - length) / 2 : insetX;
+  const y = row === 'bottom' ? insetY : height - insetY;
+  return { x, y, size, length };
 }
 
 export function stampLayout({ width, height }: PageSize, text: string, position?: string, margin = 'standard') {

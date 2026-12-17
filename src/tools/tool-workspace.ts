@@ -20,6 +20,14 @@ function isPreviewable(file: File) {
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
+/** Step index for fit-width (100% relative to the computed fit scale). */
+const FIT_ZOOM_INDEX = ZOOM_STEPS.indexOf(1);
+
+export function defaultZoomIndexFor(scale: number) {
+  const index = ZOOM_STEPS.indexOf(scale);
+  return index === -1 ? FIT_ZOOM_INDEX : index;
+}
+
 function zoomLabel(zoom: number) {
   return `${Math.round(zoom * 100)}%`;
 }
@@ -222,6 +230,7 @@ function attachPdfPanning(pages: HTMLElement) {
 
 export async function renderFilePreview(
   stage: HTMLElement, meta: HTMLElement, files: readonly File[], locale: Locale,
+  options?: { initialZoomIndex?: number; zoomStorageKey?: string },
 ) {
   const [file] = files;
   if (!file) return;
@@ -235,14 +244,25 @@ export async function renderFilePreview(
   stage.querySelector('.preview-toolbar')!.prepend(group);
   const customPreview = stage.querySelector<HTMLElement>('image-preview');
 
-  let zoomIndex = 2;
+  let zoomIndex = options?.initialZoomIndex ?? FIT_ZOOM_INDEX;
+  if (options?.zoomStorageKey) {
+    const raw = sessionStorage.getItem(options.zoomStorageKey);
+    if (raw !== null) {
+      const stored = Number(raw);
+      if (Number.isInteger(stored) && stored >= 0 && stored < ZOOM_STEPS.length) zoomIndex = stored;
+    }
+  }
   let session: PreviewSession | undefined;
   const alive = () => generation === previewGeneration;
+  const rememberZoom = () => {
+    if (options?.zoomStorageKey) sessionStorage.setItem(options.zoomStorageKey, String(zoomIndex));
+  };
 
   const syncControls = () => {
     label.textContent = zoomLabel(ZOOM_STEPS[zoomIndex]);
     out.disabled = zoomIndex === 0;
     plus.disabled = zoomIndex === ZOOM_STEPS.length - 1;
+    rememberZoom();
   };
 
   if (customPreview && isImage(file)) {
@@ -264,7 +284,7 @@ export async function renderFilePreview(
       }
     });
     fit.addEventListener('click', () => {
-      zoomIndex = 2;
+      zoomIndex = FIT_ZOOM_INDEX;
       applyCustomZoom();
     });
     applyCustomZoom();
@@ -325,6 +345,7 @@ export async function renderFilePreview(
           caption.textContent = `Page ${number} of ${pdf.pageCount}`;
           const paper = document.createElement('div');
           paper.className = 'preview-paper';
+          paper.dataset.pageNumber = String(number);
           const { viewBox, rotation } = output.viewport;
           const sideways = rotation === 90 || rotation === 270;
           paper.dataset.width = String(sideways ? viewBox[3] - viewBox[1] : viewBox[2] - viewBox[0]);
@@ -351,10 +372,10 @@ export async function renderFilePreview(
         }
       };
       fit.onclick = () => {
-        zoomIndex = 2;
+        zoomIndex = FIT_ZOOM_INDEX;
         void repaint();
       };
-      await paintPdfPages(fitScale);
+      await paintPdfPages(fitScale * ZOOM_STEPS[zoomIndex]);
     } catch {
       if (!alive()) return;
       delete pages.dataset.pageCount;
@@ -392,7 +413,7 @@ export async function renderFilePreview(
       }
     });
     fit.addEventListener('click', () => {
-      zoomIndex = 2;
+      zoomIndex = FIT_ZOOM_INDEX;
       repaint();
     });
     return;

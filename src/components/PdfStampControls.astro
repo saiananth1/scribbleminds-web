@@ -1,0 +1,306 @@
+---
+import Icon from './Icon.astro';
+import type { WorkbenchTool, WorkbenchToolCopy } from '../tools/types';
+
+interface Props {
+  fields: WorkbenchTool['fields'];
+  copy: WorkbenchToolCopy['fields'];
+}
+
+const { fields, copy } = Astro.props;
+const textFields = [
+  { name: 'text', part: 'header', title: 'Header' },
+  { name: 'footer', part: 'footer', title: 'Footer' },
+];
+const scope = fields.find(field => field.id === 'applyTo');
+const fieldId = (name: string) => `wb-pdf-header-footer-${name}`;
+---
+
+<div class="stamp-controls">
+  {textFields.map(({ name, part, title }) => {
+    const field = fields.find(field => field.id === name);
+    const alignmentName = `${part}Alignment`;
+    const alignment = fields.find(field => field.id === alignmentName);
+    if (field?.kind !== 'text') return null;
+    const id = fieldId(name);
+    const meta = copy?.[name];
+    return (
+      <section class="stamp-group" aria-label={title} data-stamp-group>
+        <div class="stamp-field-heading">
+          <label for={id}>{meta?.label}</label>
+          <span class="stamp-count" id={`${id}-count`}>
+            <span data-stamp-length>{field.initial?.length ?? 0}</span> / {field.maxLength}
+          </span>
+        </div>
+        <input id={id} type="text" name={name} value={field.initial ?? ''} placeholder={meta?.placeholder}
+          maxlength={field.maxLength} data-wb-field aria-describedby={`${id}-count`} />
+        <p class="stamp-hint" data-stamp-sanitize role="status" hidden>
+          Some characters are simplified for PDF fonts. The preview shows what will print.
+        </p>
+        <div class="stamp-tools">
+          {alignment?.kind === 'select' && (
+            <div class="stamp-align" role="radiogroup" aria-label={copy?.[alignmentName]?.label}>
+              {alignment.values.map(value => {
+                const label = copy?.[alignmentName]?.choices?.[value] ?? value;
+                const start = value === 'left' ? 3 : value === 'right' ? 11 : 7;
+                return (
+                  <label title={`Align ${label.toLowerCase()}`}>
+                    <input type="radio" name={alignmentName} value={value} checked={value === alignment.initial}
+                      aria-label={label} data-wb-field />
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <path d={`M3 4h18 M${start} 9h10 M3 14h18 M${start} 19h10`} />
+                    </svg>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <details class="stamp-format">
+            <summary>
+              <Icon name="sliders" size={18} /> Style
+              <span class="stamp-chevron"><Icon name="chevron" size={16} /></span>
+            </summary>
+            <div class="stamp-format-fields">
+              {['Size', 'Palette', 'Color', 'Margin', 'Bold'].map(setting => {
+                const field = fields.find(field => field.id === `${part}${setting}`);
+                if (!field) return null;
+                const id = fieldId(field.id);
+                const meta = copy?.[field.id];
+                if (field.kind === 'checkbox') return (
+                  <label class="stamp-bold">
+                    <input type="checkbox" name={field.id} checked={field.initial} data-wb-field />
+                    {meta?.label}
+                  </label>
+                );
+                if (field.kind === 'color') return (
+                  <div class="stamp-custom" hidden>
+                    <label for={id}>{meta?.label}</label>
+                    <input id={id} type="color" name={field.id} value={field.initial} data-wb-field />
+                    <span aria-hidden="true" data-stamp-hex>{field.initial}</span>
+                  </div>
+                );
+                if (field.kind !== 'select') return null;
+                return (
+                  <div class:list={['stamp-field', { 'stamp-margin': setting === 'Margin' }]}>
+                    <label for={id}>{meta?.label}</label>
+                    <select id={id} name={field.id} data-wb-field data-stamp-palette={setting === 'Palette' || undefined}>
+                      {field.values.map(value => (
+                        <option value={value} selected={value === field.initial}>{meta?.choices?.[value] ?? value}</option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        </div>
+      </section>
+    );
+  })}
+  {scope?.kind === 'select' && (
+    <div class="stamp-field stamp-scope">
+      <label for={fieldId(scope.id)}>{copy?.[scope.id]?.label}</label>
+      <select id={fieldId(scope.id)} name={scope.id} data-wb-field>
+        {scope.values.map(value => (
+          <option value={value} selected={value === scope.initial}>{copy?.[scope.id]?.choices?.[value] ?? value}</option>
+        ))}
+      </select>
+      <div class="stamp-field" data-custom-pages hidden>
+        <label for={fieldId('customPages')}>{copy?.customPages?.label}</label>
+        <input id={fieldId('customPages')} type="text" name="customPages" placeholder={copy?.customPages?.placeholder}
+          autocomplete="off" spellcheck="false" data-wb-field aria-describedby={fieldId('pagePreviewHint')} />
+        <p class="stamp-hint" id={fieldId('pagePreviewHint')} data-page-preview-hint role="status" hidden>
+          Previewing all pages until you enter valid page numbers.
+        </p>
+      </div>
+    </div>
+  )}
+</div>
+
+<script>
+  for (const scope of document.querySelectorAll<HTMLElement>('.stamp-scope')) {
+    const select = scope.querySelector('select')!;
+    const pages = scope.querySelector<HTMLElement>('[data-custom-pages]')!;
+    const input = pages.querySelector('input')!;
+    const syncPages = () => {
+      pages.hidden = select.value !== 'custom';
+      input.required = !pages.hidden;
+    };
+    select.addEventListener('change', syncPages);
+    select.form?.addEventListener('reset', () => queueMicrotask(syncPages));
+    syncPages();
+  }
+
+  for (const group of document.querySelectorAll<HTMLElement>('[data-stamp-group]')) {
+    const format = group.querySelector<HTMLDetailsElement>('.stamp-format')!;
+    const input = group.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const count = group.querySelector<HTMLElement>('[data-stamp-length]')!;
+    const hint = group.querySelector<HTMLElement>('[data-stamp-sanitize]')!;
+    const color = group.querySelector<HTMLInputElement>('input[type="color"]')!;
+    const hex = group.querySelector<HTMLElement>('[data-stamp-hex]')!;
+    const palette = group.querySelector<HTMLSelectElement>('[data-stamp-palette]')!;
+    const custom = group.querySelector<HTMLElement>('.stamp-custom')!;
+    const syncColor = () => {
+      custom.hidden = palette.value !== 'custom';
+      hex.textContent = color.value;
+    };
+    palette.addEventListener('change', syncColor);
+    color.addEventListener('input', syncColor);
+    const sync = () => {
+      count.textContent = String(input.value.length);
+      hint.hidden = !/[^\x20-\x7e]/.test(input.value);
+    };
+    input.addEventListener('input', sync);
+    input.form?.addEventListener('reset', () => {
+      format.open = false;
+      queueMicrotask(() => { sync(); syncColor(); });
+    });
+    sync();
+    syncColor();
+  }
+</script>
+
+<style>
+  .stamp-controls, .stamp-group, .stamp-field, .stamp-format-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .stamp-controls { gap: 16px; }
+  .stamp-group {
+    container-type: inline-size;
+    padding: clamp(12px, 3vw, 16px);
+    background: var(--page-bg);
+    border-radius: var(--radius-card);
+  }
+  .stamp-field-heading, .stamp-custom, .stamp-bold, .stamp-align, summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stamp-field-heading { justify-content: space-between; margin-block-end: 4px; }
+  .stamp-field-heading label { font-weight: 600; color: var(--ink); }
+  .stamp-count { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stamp-hint { font-size: .8125rem; color: var(--muted); }
+  input[type="text"], select {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--touch);
+    background-color: var(--canvas);
+    border: 1px solid var(--control);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    transition: border-color var(--ease);
+  }
+  input[type="text"] { padding: 9px 12px; }
+  input[type="text"]::placeholder { color: var(--muted); }
+  input[type="text"]:is(:hover, :focus), select:hover { border-color: var(--primary); }
+  :is(input, select)[aria-invalid="true"] { border-color: var(--error); }
+  .stamp-tools { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .stamp-align, .stamp-format { grid-area: 1 / 1; }
+  .stamp-align {
+    --segment: 48px;
+    position: relative;
+    place-self: start;
+    z-index: 1;
+    gap: 0;
+    padding-inline: 2px;
+    border-radius: 10px;
+    background: var(--line);
+  }
+  .stamp-align::before {
+    content: '';
+    position: absolute;
+    inset-block: 3px;
+    inset-inline-start: 3px;
+    inline-size: calc(var(--segment) - 2px);
+    border-radius: 7px;
+    background: var(--canvas);
+    box-shadow: 0 1px 3px rgb(18 29 57 / .16), 0 0 0 1px rgb(18 29 57 / .04);
+    transition: transform var(--ease);
+  }
+  .stamp-align:has([value="center"]:checked)::before { transform: translateX(var(--segment)); }
+  .stamp-align:has([value="right"]:checked)::before { transform: translateX(calc(2 * var(--segment))); }
+  .stamp-align label {
+    display: grid;
+    position: relative;
+    place-items: center;
+    inline-size: var(--segment);
+    block-size: var(--touch);
+    color: var(--text);
+  }
+  .stamp-align label:not(:has(:checked)) + label:not(:has(:checked))::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    block-size: 18px;
+    border-inline-start: 1px solid var(--line-strong);
+  }
+  .stamp-align input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .stamp-align svg { pointer-events: none; transition: color var(--ease); }
+  .stamp-align input:hover + svg { color: var(--primary-pressed); }
+  .stamp-align input:checked + svg { color: var(--primary-pressed); stroke-width: 2.5; }
+  .stamp-align label:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--radius-control); }
+  @media (forced-colors: active) {
+    .stamp-align::before { border: 2px solid Highlight; }
+  }
+  summary {
+    margin-inline-start: auto;
+    inline-size: fit-content;
+    min-block-size: var(--touch);
+    padding-inline: 8px;
+    gap: 6px;
+    color: var(--text);
+    font-size: .9375rem;
+    font-weight: 500;
+    list-style: none;
+    border-radius: var(--radius-control);
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { background: var(--hover); color: var(--primary-pressed); }
+  .stamp-chevron { display: flex; transform: rotate(90deg); transition: transform var(--ease); }
+  .stamp-format[open] .stamp-chevron { transform: rotate(-90deg); }
+  @container (width < 16rem) {
+    .stamp-format { grid-area: 2 / 1; }
+    summary { margin-inline-start: 0; }
+  }
+  .stamp-format-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 12px;
+    margin-block-start: 12px;
+    padding-block-start: 12px;
+    border-block-start: 1px solid var(--line-strong);
+  }
+  .stamp-custom { grid-column: 1 / -1; }
+  .stamp-field label, .stamp-custom { color: var(--ink); font-size: .875rem; font-weight: 500; }
+  @container (width < 19rem) {
+    .stamp-format-fields { gap: 12px 8px; }
+    .stamp-format-fields select { padding-inline: 8px 28px; background-position: right 6px center; }
+    .stamp-margin, .stamp-bold { grid-column: 1 / -1; }
+  }
+  @container (width < 15rem) {
+    .stamp-format-fields { grid-template-columns: minmax(0, 1fr); }
+  }
+  .stamp-custom, .stamp-bold { min-block-size: var(--touch); flex-wrap: wrap; }
+  .stamp-bold { color: var(--ink); cursor: pointer; }
+  .stamp-bold input { inline-size: 20px; block-size: 20px; margin: 0; cursor: pointer; }
+  .stamp-custom input {
+    margin-inline-start: auto;
+    inline-size: var(--touch);
+    block-size: var(--touch);
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .stamp-custom span { text-transform: uppercase; font-variant-numeric: tabular-nums; }
+</style>

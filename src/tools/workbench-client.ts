@@ -1,6 +1,8 @@
 import type { Locale } from '../i18n';
+import { headerFooterContinueTargets } from './continue-links';
 import { loadWorkbenchSuite } from './suite/loader';
-import { releaseFilePreview, renderFilePreview, showAppWorkspaceUrl } from './tool-workspace';
+import { appendWorkbenchContinue } from './workbench-continue';
+import { defaultZoomIndexFor, releaseFilePreview, renderFilePreview, showAppWorkspaceUrl } from './tool-workspace';
 import type { WorkbenchOutput, WorkbenchSuiteId } from './types';
 
 interface WorkbenchConfig {
@@ -35,8 +37,6 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const fileLabel = form.querySelector<HTMLElement>('[data-wb-file-label]');
   const pdfPreview = form.querySelector<HTMLElement>('[data-wb-preview]');
   const previewMeta = pdfPreview?.querySelector<HTMLElement>('[data-generic-meta]');
-  const headerLabel = pdfPreview && form.querySelector<HTMLInputElement>('input[name="text"][data-wb-field]');
-  const footerLabel = pdfPreview && form.querySelector<HTMLInputElement>('input[name="footer"][data-wb-field]');
   const importInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-import]');
   const shell = form.closest<HTMLElement>('.wb-shell');
   const appMode = form.dataset.wbApp === 'true';
@@ -87,6 +87,8 @@ export function mountWorkbench(form: HTMLFormElement): void {
       const emptyRequired = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-wb-field][required]')].filter((el) => !el.value.trim());
       if (/clipboard/i.test(msg)) invalidFields = [];
       else if (emptyRequired.length) invalidFields = emptyRequired;
+      else if (config.slug === 'pdf-header-footer' && msg.startsWith('Enter page number')) invalidFields = fields.filter(field => field.matches('[name="customPages"]'));
+      else if (config.slug === 'pdf-header-footer' && msg.includes('Apply to')) invalidFields = fields.filter(field => field.matches('[name="applyTo"]'));
       else if (/\bheader/i.test(msg)) invalidFields = fields.filter((field) => field.matches('[name="headers"]'));
       else if (/\burl\b/i.test(msg)) invalidFields = fields.filter((field) => field.matches('[name="url"], [name="input"]'));
       else {
@@ -223,6 +225,14 @@ export function mountWorkbench(form: HTMLFormElement): void {
         link.textContent = res.downloads.length === 1 ? 'Download' : `Download ${item.filename}`;
         outputActionsEl.append(link);
 
+        if (config.slug === 'pdf-header-footer') {
+          link.textContent = 'Download PDF';
+          const resultHost = outputActionsEl.closest<HTMLElement>('.wb-pdf-result');
+          if (resultHost && !resultHost.querySelector('[data-compress-continue]')) {
+            appendWorkbenchContinue(resultHost, headerFooterContinueTargets, appMode);
+          }
+        }
+
         if (item.previewKind === 'img') {
           const img = document.createElement('img');
           img.src = url;
@@ -269,6 +279,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     outputMetaEl.hidden = true;
     outputActionsEl.replaceChildren();
     outputStageEl.replaceChildren();
+    form.querySelector('[data-compress-continue]')?.remove();
     if (developerTool) outputStageEl.closest('.wb-output-panel')?.setAttribute('hidden', '');
   };
 
@@ -292,6 +303,17 @@ export function mountWorkbench(form: HTMLFormElement): void {
       const result = await processor(config.slug, collectValues(), selectedFiles);
       if (currentId !== runId || versionAtStart !== editVersion) return;
       renderOutput(result);
+      if (config.slug === 'pdf-header-footer' && result.downloads?.length) {
+        setStatus('');
+        const resultBlock = form.querySelector<HTMLElement>('.wb-pdf-result');
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const narrow = window.matchMedia('(max-width: 899px)').matches;
+        if (resultBlock && narrow) {
+          resultBlock.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+        }
+        resultBlock?.querySelector<HTMLElement>('[data-wb-actions] a')?.focus({ preventScroll: true });
+        return;
+      }
       if (developerTool) outputStageEl.closest('.wb-output-panel')?.removeAttribute('hidden');
       const resultText = String(result.text ?? '').trim();
       const isHeaderOnlyTable = Boolean(result.rows && result.rows.length <= 1 && !resultText && !result.downloads?.length && !result.document && !result.swatchStyle);
@@ -344,9 +366,6 @@ export function mountWorkbench(form: HTMLFormElement): void {
     setStatus('');
   };
 
-  headerLabel?.addEventListener('input', invalidateResult);
-  footerLabel?.addEventListener('input', invalidateResult);
-
   const selectFiles = (files: File[]) => {
     selectedFiles = files;
     updateFileSelection(files);
@@ -356,15 +375,16 @@ export function mountWorkbench(form: HTMLFormElement): void {
     if (entering) setStage('workspace', stage === 'app-empty' || Boolean(pdfPreview));
     if (pdfPreview && previewMeta) {
       showAppWorkspaceUrl(config.slug, config.locale);
-      if (headerLabel && footerLabel) {
-        stampPreviewReady ??= import('./pdf/stamp-preview')
-          .then(({ attachHeaderFooterPreview }) => attachHeaderFooterPreview(pdfPreview, headerLabel, footerLabel))
-          .catch(() => {
-            stampPreviewReady = undefined;
-            if (stage === 'workspace' && !running) setStatus('Could not load the live stamp preview.');
-          });
-      }
-      void renderFilePreview(pdfPreview, previewMeta, files, config.locale);
+      stampPreviewReady ??= import('./pdf/stamp-preview')
+        .then(({ attachHeaderFooterPreview }) => attachHeaderFooterPreview(pdfPreview, form, collectValues))
+        .catch(() => {
+          stampPreviewReady = undefined;
+          if (stage === 'workspace' && !running) setStatus('Could not load the live stamp preview.');
+        });
+      void renderFilePreview(pdfPreview, previewMeta, files, config.locale, {
+        initialZoomIndex: defaultZoomIndexFor(2),
+        zoomStorageKey: 'preview-zoom:pdf-header-footer',
+      });
     }
     if (config.liveRun) scheduleRun(entering ? 0 : 60);
     else setStatus('');

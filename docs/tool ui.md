@@ -45,7 +45,7 @@ Workspace shell: `src/components/BrowserWorkflow.astro`, `src/styles/tool-worksp
   a section for card grids, which collapse to one column on phones.
 - Section rhythm comes from the shared `--section-space` gap; alternating
   tinted bands (`--canvas-softer`) may separate sections, always within the
-  container and with sharp corners.
+  container and use the shared card radius.
 
 ## 3. Landing section patterns (swap content, keep the pattern)
 
@@ -78,8 +78,12 @@ the footer and closed FAQ answers.
 
 ## 4. Component language
 
-- **Corners:** sharp (`border-radius: 0`) everywhere except the Mac screenshot
-  frame (12px) and circular badges (FAQ toggles, strength icons, zoom art).
+- **Corners:** use the shared tokens in `src/styles/global.css`. Standard buttons,
+  fields and menu items use `--radius-control` (8px). Cards, settings groups,
+  search bars and large hero buttons use `--radius-card` (12px). Hero banners
+  use `--radius-hero` (16px) with a 10px inset frame. Keep joined edges flush,
+  document and image canvases square, and circular badges and segmented
+  controls in their existing shapes.
 - **Colour:** ink headings (`--deep-blue`), body text (`--text`), primary
   (`--primary`) reserved for actions, active states, toggles and accents.
   Tinted bands use `--canvas-softer`; the screenshot panel previously used
