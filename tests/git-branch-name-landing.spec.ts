@@ -21,8 +21,8 @@ import { fileURLToPath } from 'node:url';
 // (live:false — an empty description falling back to a values.input this
 // page has no field for) is documented there, not replayed.
 const ROUTE = '/developer-tools/git-branch-name/';
-const ACTION = 'Git Branch Name Generator';
-const TITLE = 'Git Branch Name Generator';
+const ACTION = 'Generate branch name';
+const TITLE = 'Generate branch name';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/git-branch-name/cases.json', import.meta.url));
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i;
@@ -54,11 +54,11 @@ function byName(cases: BnCase[]) {
 }
 
 // Role locators only: the guide text repeats the same words. On the
-// landing stage only the primary Description field shows; Type and
+// landing stage only the primary Branch description field shows; Type and
 // Ticket ID are secondary fields hidden until the first
-// Git Branch Name Generator click opens the workspace, so open the
+// Generate branch name click opens the workspace, so open the
 // stage first and wait for the Type field before touching them.
-const descriptionField = (page: Page) => page.getByRole('textbox', { name: 'Description', exact: true });
+const descriptionField = (page: Page) => page.getByRole('textbox', { name: 'Branch description', exact: true });
 const typeField = (page: Page) => page.getByRole('textbox', { name: 'Type', exact: true });
 const ticketField = (page: Page) => page.getByRole('textbox', { name: 'Ticket ID', exact: true });
 const runButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });

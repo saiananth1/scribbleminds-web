@@ -23,8 +23,8 @@ import { fileURLToPath } from 'node:url';
 //   replicating formatMarkup verbatim in
 //   .scratch/html-formatter-probe/probe.mjs.
 const ROUTE = '/developer-tools/html-formatter/';
-const ACTION = 'HTML Formatter';
-const TITLE = 'HTML Formatter';
+const ACTION = 'Format HTML';
+const TITLE = 'Format HTML';
 const META = 'Formatted HTML (2-space indent).';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/html-formatter/cases.json', import.meta.url));
 
@@ -62,10 +62,10 @@ function byName(cases: HtmlCase[]) {
   return new Map(cases.map((entry) => [entry.name, entry]));
 }
 
-// Role locators only: the guide text repeats the same words. Input text is
+// Role locators only: the guide text repeats the same words. HTML input is
 // the only field; if it is hidden behind the landing stage, the first
-// HTML Formatter click opens the workspace before filling it.
-const inputField = (page: Page) => page.getByRole('textbox', { name: 'Input text', exact: true });
+// Format HTML click opens the workspace before filling it.
+const inputField = (page: Page) => page.getByRole('textbox', { name: 'HTML input', exact: true });
 const formatButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 
 async function format(page: Page, input: string) {

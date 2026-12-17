@@ -210,6 +210,7 @@ export interface WorkbenchOutput {
   format?: 'plain' | 'json' | 'code';
   meta?: string;
   title?: string;
+  status?: 'done' | 'warning' | 'empty' | 'error';
   document?: string;
   rows?: readonly (readonly string[])[];
   swatchStyle?: Record<string, string>;

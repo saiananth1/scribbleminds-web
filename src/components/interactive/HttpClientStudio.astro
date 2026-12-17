@@ -9,7 +9,7 @@ const { tool, locale } = Astro.props;
 const slug = tool.slug;
 ---
 <StudioHeroShell {tool} {locale}>
-  <label slot="input">Request URL<input type="url" data-entry-for="url" placeholder="Enter a request URL" /></label>
+  <label slot="input">Request URL<input type="url" data-entry-for="url" placeholder="https://api.example.com/resource" /></label>
 <section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
     <span class="studio-status" data-status role="status"></span>
@@ -20,14 +20,17 @@ const slug = tool.slug;
         <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
       </select>
     </label>
-    <label class="studio-grow">URL <input type="url" data-url placeholder="Enter a request URL" /></label>
-    <button type="button" class="button primary" data-action="send">Send Request</button>
+    <label class="studio-grow">Request URL <input type="url" data-url aria-describedby="http-url-error" placeholder="https://api.example.com/resource" /></label>
   </div>
+  <p data-url-error id="http-url-error" class="studio-error" hidden></p>
   <div class="studio-grid">
-    <label>Headers (one per line, “Name: value”) <textarea data-headers rows="4" placeholder="Enter request headers"></textarea></label>
-    <label>Body (POST, PUT or PATCH) <textarea data-body rows="4" placeholder="Enter a request body"></textarea></label>
+    <label>Headers (one per line, “Name: value”) <textarea data-headers aria-describedby="http-headers-error" rows="4" placeholder="Accept: application/json"></textarea>
+      <span data-headers-error id="http-headers-error" class="studio-error" hidden></span>
+    </label>
+    <label>Body (POST, PUT or PATCH) <textarea data-body rows="4" placeholder="Request body (optional)"></textarea></label>
   </div>
   <div class="studio-actions">
+    <button type="button" class="button primary" data-action="send">Send Request</button>
     <button type="button" class="button secondary" data-action="curl">Copy as cURL</button>
     <span data-meta class="studio-meta"></span>
   </div>
@@ -46,59 +49,172 @@ const slug = tool.slug;
     const outEl = root.querySelector('[data-output]');
     const metaEl = root.querySelector('[data-meta]');
     const statusEl = root.querySelector('[data-status]');
-    root.addEventListener('studio-reset', () => {
-      methodEl.selectedIndex = 0;
-      for (const el of [urlEl, headersEl, bodyEl]) el.value = '';
-      metaEl.textContent = statusEl.textContent = outEl.textContent = '';
-    });
-    const parseHeaders = () => {
-      const headers = {};
-      for (const line of (headersEl?.value || '').split(/\r?\n/)) {
-        const idx = line.indexOf(':');
-        if (idx > 0) headers[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
-      }
-      return headers;
+    const urlErrorEl = root.querySelector('[data-url-error]');
+    const headersErrorEl = root.querySelector('[data-headers-error]');
+    const curlBtn = root.querySelector('[data-action="curl"]');
+    let requestVersion = 0;
+    let activeController;
+
+    const syncCurlState = () => {
+      if (!curlBtn) return;
+      const urlOk = !inspectUrl(urlEl?.value ?? '').error;
+      const headersOk = !inspectHeaders(headersEl?.value ?? '').error;
+      curlBtn.disabled = !(urlOk && headersOk);
     };
-    const buildCurl = () => {
-      const method = methodEl?.value || 'GET';
-      const url = urlEl?.value.trim() || '';
-      const parts = [`curl -X ${method} ${JSON.stringify(url)}`];
-      for (const [k, v] of Object.entries(parseHeaders())) parts.push(`-H ${JSON.stringify(`${k}: ${v}`)}`);
-      const body = bodyEl?.value.trim();
-      if (body && !['GET', 'DELETE'].includes(method)) parts.push(`-d ${JSON.stringify(body)}`);
+
+    const showUrlError = (message = '') => {
+      if (urlErrorEl) { urlErrorEl.textContent = message; urlErrorEl.hidden = !message; }
+      urlEl?.setAttribute('aria-invalid', message ? 'true' : 'false');
+    };
+    const inspectUrl = (raw) => {
+      const value = raw.trim();
+      if (!value) return { error: 'Enter a request URL.' };
+      try {
+        const parsed = new URL(value);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return { error: 'Use an http or https URL.' };
+        return { value: parsed.href };
+      } catch {
+        return { error: 'Enter a valid absolute http or https URL.' };
+      }
+    };
+    const inspectHeaders = (raw) => {
+      const headers = [];
+      const errors = [];
+      raw.split(/\r?\n/).forEach((line, index) => {
+        if (!line.trim()) return;
+        const colon = line.indexOf(':');
+        const name = colon < 0 ? '' : line.slice(0, colon).trim();
+        const value = colon < 0 ? '' : line.slice(colon + 1).trim();
+        if (!name || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || /[\u0000-\u0008\u000A-\u001F\u007F]/.test(value)) {
+          errors.push(`Line ${index + 1}: enter a header as “Name: value”.`);
+          return;
+        }
+        headers.push([name, value]);
+      });
+      return { headers, error: errors.join(' ') };
+    };
+    const shellQuote = (value) => `'${value.replace(/'/g, `'"'"'`)}'`;
+    const makeCurl = (snapshot) => {
+      const parts = [`curl -X ${snapshot.method}`, `--url ${shellQuote(snapshot.url)}`];
+      for (const [name, value] of snapshot.headers) parts.push(`-H ${shellQuote(`${name}: ${value}`)}`);
+      if (snapshot.body.trim() && !['GET', 'DELETE'].includes(snapshot.method)) parts.push(`--data ${shellQuote(snapshot.body)}`);
       return parts.join(' \\\n  ');
     };
+    const captureRequest = () => {
+      const checkedUrl = inspectUrl(urlEl?.value ?? '');
+      const checkedHeaders = inspectHeaders(headersEl?.value ?? '');
+      showUrlError(checkedUrl.error ?? '');
+      if (headersErrorEl) { headersErrorEl.textContent = checkedHeaders.error; headersErrorEl.hidden = !checkedHeaders.error; }
+      headersEl?.setAttribute('aria-invalid', checkedHeaders.error ? 'true' : 'false');
+      if (checkedUrl.error || checkedHeaders.error) return { error: checkedUrl.error || checkedHeaders.error };
+      return {
+        value: Object.freeze({
+          method: methodEl?.value || 'GET',
+          url: checkedUrl.value,
+          headers: Object.freeze(checkedHeaders.headers.map(([name, value]) => Object.freeze([name, value]))),
+          body: bodyEl?.value ?? '',
+        }),
+      };
+    };
+    const invalidatePending = () => {
+      requestVersion += 1;
+      activeController?.abort();
+      activeController = undefined;
+      return requestVersion;
+    };
+
+    root.addEventListener('studio-reset', () => {
+      invalidatePending();
+      methodEl.selectedIndex = 0;
+      for (const el of [urlEl, headersEl, bodyEl]) el.value = '';
+      showUrlError();
+      if (headersErrorEl) { headersErrorEl.textContent = ''; headersErrorEl.hidden = true; }
+      headersEl?.setAttribute('aria-invalid', 'false');
+      metaEl.textContent = statusEl.textContent = outEl.textContent = '';
+      syncCurlState();
+    });
+
+    const markRequestModified = () => {
+      invalidatePending();
+      if (outEl && outEl.textContent) {
+        if (statusEl) statusEl.textContent = 'Request modified — send again to refresh.';
+        outEl.textContent = '';
+        if (metaEl) metaEl.textContent = '';
+      }
+    };
+    for (const el of [methodEl, urlEl, headersEl, bodyEl]) {
+      el?.addEventListener('input', markRequestModified);
+      el?.addEventListener('change', markRequestModified);
+    }
+    for (const el of [urlEl, headersEl]) {
+      el?.addEventListener('input', syncCurlState);
+      el?.addEventListener('change', syncCurlState);
+    }
+    syncCurlState();
+
     root.querySelector('[data-action="send"]')?.addEventListener('click', async () => {
-      const url = urlEl?.value.trim();
-      if (!url) { if (statusEl) statusEl.textContent = 'Enter a URL first.'; return; }
-      const method = methodEl?.value || 'GET';
-      const headers = parseHeaders();
-      const bodyText = bodyEl?.value.trim();
-      const init = { method, headers };
-      if (bodyText && !['GET', 'DELETE'].includes(method)) init.body = bodyText;
-      if (statusEl) statusEl.textContent = `Sending ${method} ${url}…`;
+      const version = invalidatePending();
+      const captured = captureRequest();
+      if (captured.error) {
+        if (statusEl) statusEl.textContent = 'Review the highlighted request fields.';
+        if (outEl) outEl.textContent = 'Fix the request fields before sending.';
+        if (metaEl) metaEl.textContent = '';
+        return;
+      }
+      const snapshot = captured.value;
+      const curl = makeCurl(snapshot);
+      const controller = new AbortController();
+      activeController = controller;
+      let timedOut = false;
+      const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
+      const init = { method: snapshot.method, headers: Object.fromEntries(snapshot.headers), signal: controller.signal };
+      if (snapshot.body.trim() && !['GET', 'DELETE'].includes(snapshot.method)) init.body = snapshot.body;
+      if (statusEl) statusEl.textContent = `Sending ${snapshot.method} ${snapshot.url}…`;
       if (metaEl) metaEl.textContent = '';
+      if (outEl) outEl.textContent = 'Waiting for response…';
       const started = performance.now();
       try {
-        const res = await fetch(url, init);
+        const res = await fetch(snapshot.url, init);
+        const responseText = await res.text();
+        if (version !== requestVersion) return;
         const elapsed = Math.round(performance.now() - started);
-        const text = await res.text();
         const headerLines = [];
         res.headers.forEach((v, k) => headerLines.push(`${k}: ${v}`));
-        if (metaEl) metaEl.textContent = `${res.status} ${res.statusText} · ${elapsed} ms · ${text.length.toLocaleString()} chars`;
-        if (statusEl) statusEl.textContent = 'Response received.';
-        let pretty = text;
-        try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* keep raw */ }
-        if (outEl) outEl.textContent = `${res.status} ${res.statusText}\n${headerLines.join('\n')}\n\n${pretty}`;
+        if (metaEl) metaEl.textContent = `${res.status} ${res.statusText} · ${elapsed} ms · ${responseText.length.toLocaleString()} chars`;
+        if (statusEl) statusEl.textContent = res.ok ? 'Response received.' : `HTTP error: ${res.status} ${res.statusText}.`;
+        let pretty = responseText;
+        try { pretty = JSON.stringify(JSON.parse(responseText), null, 2); } catch { /* keep raw */ }
+        if (outEl) outEl.textContent = `${res.status} ${res.statusText}\n${headerLines.join('\n')}\n\n${pretty}${res.ok ? '' : `\n\nHTTP error for ${snapshot.method} ${snapshot.url}`}`;
       } catch (err) {
-        if (statusEl) statusEl.textContent = 'Request blocked (usually CORS). The equivalent cURL command is shown below — run it in a terminal instead.';
-        if (outEl) outEl.textContent = `Fetch failed: ${err.message}\n\nThe server likely blocks cross-origin browser requests (CORS) or requires authentication.\n\nEquivalent cURL:\n${buildCurl()}`;
+        if (version !== requestVersion) return;
+        const message = err instanceof Error ? err.message : String(err);
+        if (timedOut) {
+          if (statusEl) statusEl.textContent = 'Request timed out after 30 seconds.';
+          if (outEl) outEl.textContent = `Timeout: ${snapshot.method} ${snapshot.url} did not respond within 30 seconds.\n\nEquivalent cURL:\n${curl}`;
+        } else {
+          if (statusEl) statusEl.textContent = 'Network request failed.';
+          if (outEl) outEl.textContent = `Network request failed: ${message}\n\nCheck the URL and connection. The browser may also block this cross-origin request.\n\nEquivalent cURL:\n${curl}`;
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (version === requestVersion) activeController = undefined;
       }
     });
-    root.querySelector('[data-action="curl"]')?.addEventListener('click', async () => {
-      const curl = buildCurl();
+
+    curlBtn?.addEventListener('click', async () => {
+      const captured = captureRequest();
+      if (captured.error) {
+        if (statusEl) statusEl.textContent = 'Review the highlighted request fields before copying cURL.';
+        return;
+      }
+      const curl = makeCurl(captured.value);
       try { await navigator.clipboard.writeText(curl); if (statusEl) statusEl.textContent = 'cURL command copied to clipboard.'; }
       catch { if (outEl) outEl.textContent = curl; if (statusEl) statusEl.textContent = 'Copy failed — the command is shown in the output box.'; }
     });
   }
 </script>
+
+<style>
+  .studio-error { color: var(--error); font-size: 0.875rem; }
+  .studio-error[hidden] { display: none; }
+</style>

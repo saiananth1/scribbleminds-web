@@ -22,8 +22,8 @@ import { fileURLToPath } from 'node:url';
 // "uncommitted" (8 rows), "push" finds only git stash push, and common
 // uncoded words clone/pull/merge/init find nothing.
 const ROUTE = '/developer-tools/git-commands/';
-const ACTION = 'Git Command Reference';
-const TITLE = 'Git Command Reference';
+const ACTION = 'Search Git commands';
+const TITLE = 'Search Git commands';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/git-commands/cases.json', import.meta.url));
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i;
@@ -46,9 +46,9 @@ function byName(cases: GitCase[]) {
 }
 
 // Role locators only: the guide text repeats the same words. The single
-// Input text field is the primary field; if it is not visible on
-// arrival, open the stage with Git Command Reference first.
-const queryField = (page: Page) => page.getByRole('textbox', { name: 'Input text', exact: true });
+// Search command or keyword field is the primary field; if it is not visible on
+// arrival, open the stage with Search Git commands first.
+const queryField = (page: Page) => page.getByRole('textbox', { name: 'Search command or keyword', exact: true });
 const lookupButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 
 async function lookup(page: Page, query: string) {

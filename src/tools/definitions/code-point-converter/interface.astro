@@ -12,7 +12,7 @@ ignored-form warnings when decoding. It never converts, copies, or adds controls
 ---
 <div class="ucp-live">
   <slot />
-  <section class="ucp-panel" aria-labelledby="ucp-title" data-ucp-panel>
+  <section class="ucp-panel" aria-labelledby="ucp-title" data-ucp-panel hidden>
     <div class="ucp-head">
       <h2 id="ucp-title">Live code-point inspector</h2>
       <p class="ucp-summary" data-ucp-summary aria-live="polite">Type in Input text above to see each character next to its U+ token before selecting Code Point Converter.</p>
@@ -386,6 +386,7 @@ ignored-form warnings when decoding. It never converts, copies, or adds controls
 
     const render = (): void => {
       const raw: string = input.value;
+      root.hidden = raw.trim() === '';
       if (raw === '') {
         renderEmpty(mode.value === 'decode');
         return;
@@ -409,6 +410,7 @@ ignored-form warnings when decoding. It never converts, copies, or adds controls
 </script>
 
 <style>
+  .ucp-panel[hidden] { display: none; }
   .ucp-live {
     display: grid;
     gap: 16px;

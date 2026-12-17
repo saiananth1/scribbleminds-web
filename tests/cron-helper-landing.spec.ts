@@ -25,7 +25,7 @@ async function installFrozenClock(page: Page, time: string) {
 // single-line field is not asked to replay) is documented there, not
 // replayed here.
 const ROUTE = '/developer-tools/cron-helper/';
-const ACTION = 'Explain Cron';
+const ACTION = 'Explain cron';
 const TITLE = 'Cron Expression Parser';
 const ERROR_TEXT = 'Enter a 5-field cron expression (minute hour day month weekday).';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/cron-helper/cases.json', import.meta.url));
@@ -61,7 +61,7 @@ function byName(cases: CronCase[]) {
 // Role locators only: the guide text repeats the same words. The tool has a
 // single primary text field, so it is expected to show on the landing stage
 // directly; the visibility guard only fires if the stage ever hides it
-// until the first Explain Cron click.
+// until the first Explain cron click.
 const expressionField = (page: Page) => page.getByRole('textbox', { name: /5-field cron expression/ });
 const explainButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 

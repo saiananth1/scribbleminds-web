@@ -22,8 +22,8 @@ import { fileURLToPath } from 'node:url';
 // The processor-only cases (live:false — an unknown 'php' target and a
 // missing target, neither selectable) are documented there, not replayed.
 const ROUTE = '/developer-tools/curl-converter/';
-const ACTION = 'cURL Converter';
-const TITLE = 'cURL Converter';
+const ACTION = 'Convert cURL command';
+const TITLE = 'Convert cURL command';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/curl-converter/cases.json', import.meta.url));
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i;
@@ -53,10 +53,10 @@ function byName(cases: ConverterCase[]) {
 }
 
 // Role locators only: the guide text repeats the same words. On the landing
-// stage only the primary Input text field shows; Target is a secondary
-// field hidden until the first cURL Converter click opens the workspace,
+// stage only the primary cURL command field shows; Target is a secondary
+// field hidden until the first Convert cURL command click opens the workspace,
 // so open the stage first and wait for the combobox signal before touching it.
-const inputField = (page: Page) => page.getByRole('textbox', { name: 'Input text', exact: true });
+const inputField = (page: Page) => page.getByRole('textbox', { name: 'cURL command', exact: true });
 const targetSelect = (page: Page) => page.getByRole('combobox', { name: 'Target', exact: true });
 const runButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 

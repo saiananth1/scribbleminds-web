@@ -1,6 +1,6 @@
 <div class="ascii-live">
   <slot />
-  <section class="ascii-mapping" aria-labelledby="ascii-mapping-title" data-ascii-mapping>
+  <section class="ascii-mapping" aria-labelledby="ascii-mapping-title" data-ascii-mapping hidden>
     <div class="ascii-mapping-head">
       <h2 id="ascii-mapping-title">Character-by-character mapping</h2>
       <p class="ascii-summary" data-ascii-summary>Type text or codes above to see each character next to its decimal value.</p>
@@ -172,6 +172,8 @@
     }
 
     const render = () => {
+      if (!root) return;
+      root.hidden = input.value.trim() === '';
       if (mode.value === 'decode') renderDecode(input.value || '');
       else renderEncode(input.value || '');
     }
@@ -191,6 +193,7 @@
 </script>
 
 <style>
+  .ascii-mapping[hidden] { display: none; }
   .ascii-live {
     display: grid;
     gap: 16px;

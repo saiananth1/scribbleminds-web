@@ -27,6 +27,23 @@
     const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
     if (!urlEl || !methodEl || !bodyEl || !headersEl || !inputPanel || !submitRow) return;
 
+    // Keep optional request data compact so Generate stays near URL and method.
+    bodyEl.rows = 2;
+    headersEl.rows = 2;
+    const optionalSection = (field: HTMLTextAreaElement, title: string): void => {
+      const fieldRow = field.closest<HTMLElement>('.wb-field');
+      if (!fieldRow || !fieldRow.parentElement || fieldRow.closest('details')) return;
+      const details = document.createElement('details');
+      details.className = 'axiosgen-optional';
+      const summary = document.createElement('summary');
+      summary.textContent = title;
+      details.append(summary);
+      fieldRow.parentElement.insertBefore(details, fieldRow);
+      details.append(fieldRow);
+    };
+    optionalSection(headersEl, 'Headers (optional) · Name: value');
+    optionalSection(bodyEl, 'Body (optional)');
+
     const hint = document.createElement('p');
     hint.setAttribute('data-axiosgen-hint', '');
     hint.setAttribute('aria-live', 'polite');
@@ -44,7 +61,8 @@
         const trimmed: string = line.trim();
         if (!trimmed) continue;
         const colon: number = trimmed.indexOf(':');
-        if (colon > 0) {
+        const name: string = colon > 0 ? trimmed.slice(0, colon).trim() : '';
+        if (colon > 0 && /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) {
           valid += 1;
         } else {
           dropped += 1;
@@ -57,16 +75,20 @@
       } else {
         let pretty = bodyTrimmed;
         let isJson = false;
+        let parsed: unknown;
         try {
-          pretty = JSON.stringify(JSON.parse(pretty), null, 2) as string;
+          parsed = JSON.parse(pretty);
+          pretty = JSON.stringify(parsed, null, 2) as string;
           isJson = true;
         } catch {
           isJson = false;
         }
         if (isJson && (pretty.startsWith('{') || pretty.startsWith('['))) {
           bodyNote = 'data as pretty-printed JSON';
+        } else if (isJson && (typeof parsed === 'number' || typeof parsed === 'boolean' || parsed === null)) {
+          bodyNote = 'data as JSON literal';
         } else if (!isJson && (bodyTrimmed.startsWith('{') || bodyTrimmed.startsWith('['))) {
-          bodyNote = 'data kept verbatim (not valid JSON)';
+          bodyNote = 'invalid JSON emitted as quoted string';
         } else {
           bodyNote = 'data as quoted string';
         }
@@ -76,10 +98,10 @@
       parts.push(valid > 0 ? `headers (${valid})` : 'no headers block');
       parts.push(bodyNote);
       if (dropped > 0) {
-        parts.push(`${dropped} header ${dropped === 1 ? 'line' : 'lines'} skipped (needs Name: value)`);
+        parts.push(`${dropped} invalid header ${dropped === 1 ? 'line' : 'lines'} (use Name: value)`);
       }
-      if (!url) {
-        parts.push('empty URL still generates with ""');
+      if (!/^https?:\/\//i.test(url)) {
+        parts.push('enter an http:// or https:// URL before generating');
       }
       hint.textContent = `Snippet will include ${parts.join(' · ')}.`;
       if (dropped > 0 || !url) {
@@ -91,13 +113,30 @@
 
     form.addEventListener('input', update);
     form.addEventListener('change', update);
+    form.addEventListener('reset', () => window.setTimeout(update, 0));
     if (clearBtn) clearBtn.addEventListener('click', () => window.setTimeout(update, 0));
+    form.querySelectorAll<HTMLButtonElement>('[data-wb-reset]').forEach((button) => {
+      button.addEventListener('click', () => window.setTimeout(update, 0));
+    });
     update();
   })();
 </script>
 <style>
   .axiosgen {
     display: contents;
+  }
+  .axiosgen :global(.axiosgen-optional) {
+    min-inline-size: 0;
+    border-block: 1px solid var(--line);
+  }
+  .axiosgen :global(.axiosgen-optional summary) {
+    min-block-size: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 600;
   }
   .axiosgen :global([data-axiosgen-hint]) {
     margin: 0;

@@ -33,6 +33,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const importInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-import]');
   const shell = form.closest<HTMLElement>('.wb-shell');
   const appMode = form.dataset.wbApp === 'true';
+  const developerTool = form.dataset.wbCategory === 'developer';
 
   let stage: WorkbenchStage = appMode ? 'workspace' : 'landing';
   let selectedFiles: File[] = [];
@@ -40,7 +41,9 @@ export function mountWorkbench(form: HTMLFormElement): void {
   let timer = 0;
   let running = false;
   let rerunQueued = false;
+  let queuedSilent = true;
   let runId = 0;
+  let editVersion = 0;
 
   const setStage = (next: WorkbenchStage, focusWorkspace = false) => {
     stage = next;
@@ -67,12 +70,40 @@ export function mountWorkbench(form: HTMLFormElement): void {
     statusEl.textContent = text;
   };
 
-  const showError = (msg: string) => {
+  const showError = (msg: string, targetFields?: HTMLElement[]) => {
     errorEl.textContent = msg;
     errorEl.hidden = !msg;
+    const fields = [...form.querySelectorAll<HTMLElement>('[data-wb-field]')];
+    let invalidFields = targetFields;
+    if (msg && !invalidFields) {
+      const emptyRequired = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-wb-field][required]')].filter((el) => !el.value.trim());
+      if (/clipboard/i.test(msg)) invalidFields = [];
+      else if (emptyRequired.length) invalidFields = emptyRequired;
+      else if (/\bheader/i.test(msg)) invalidFields = fields.filter((field) => field.matches('[name="headers"]'));
+      else if (/\burl\b/i.test(msg)) invalidFields = fields.filter((field) => field.matches('[name="url"], [name="input"]'));
+      else {
+        const primary = form.querySelector<HTMLElement>('[name="input"]') ?? form.querySelector<HTMLElement>('[data-wb-field]:is(input[type="text"], input[type="number"], textarea)');
+        invalidFields = primary ? [primary] : [];
+      }
+    }
+    const invalidSet = new Set(invalidFields ?? []);
+    fields.forEach((field) => {
+      if (msg && invalidSet.has(field)) {
+        field.setAttribute('aria-invalid', 'true');
+        const ids = new Set((field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+        if (errorEl.id) ids.add(errorEl.id);
+        if (ids.size) field.setAttribute('aria-describedby', [...ids].join(' '));
+      } else {
+        field.removeAttribute('aria-invalid');
+        const ids = (field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== errorEl.id);
+        if (ids.length) field.setAttribute('aria-describedby', ids.join(' ')); else field.removeAttribute('aria-describedby');
+      }
+    });
   };
 
   const updateFileSelection = (files: File[]) => {
+    invalidateOutput();
+    showError('');
     form.dispatchEvent(new CustomEvent('tool-files', { detail: [...files] }));
     if (!fileLabel) return;
     if (!files.length) {
@@ -102,6 +133,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     });
     return out;
   };
+  let lastValuesKey = JSON.stringify(collectValues());
 
   const renderOutput = (res: WorkbenchOutput) => {
     revokeUrls();
@@ -221,13 +253,26 @@ export function mountWorkbench(form: HTMLFormElement): void {
     }
   };
 
+  const invalidateOutput = () => {
+    runId += 1;
+    editVersion += 1;
+    revokeUrls();
+    outputMetaEl.textContent = '';
+    outputMetaEl.hidden = true;
+    outputActionsEl.replaceChildren();
+    outputStageEl.replaceChildren();
+    if (developerTool) outputStageEl.closest('.wb-output-panel')?.setAttribute('hidden', '');
+  };
+
   const execute = async (silent = false) => {
     if (stage !== 'workspace') return;
     if (running) {
       rerunQueued = true;
+      if (!silent) queuedSilent = false;
       return;
     }
     const currentId = ++runId;
+    const versionAtStart = editVersion;
     running = true;
     showError('');
     runBtn.disabled = true;
@@ -235,15 +280,29 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
     try {
       const processor = await loadWorkbenchSuite(config.suite);
-      if (currentId !== runId) return;
+      if (currentId !== runId || versionAtStart !== editVersion) return;
       const result = await processor(config.slug, collectValues(), selectedFiles);
-      if (currentId !== runId) return;
+      if (currentId !== runId || versionAtStart !== editVersion) return;
       renderOutput(result);
-      setStatus('Done');
+      if (developerTool) outputStageEl.closest('.wb-output-panel')?.removeAttribute('hidden');
+      const resultText = String(result.text ?? '').trim();
+      const isHeaderOnlyTable = Boolean(result.rows && result.rows.length <= 1 && !resultText && !result.downloads?.length && !result.document && !result.swatchStyle);
+      const explicitStatus = result.status === 'done' ? 'Done'
+        : result.status === 'warning' ? 'Review result'
+          : result.status === 'empty' ? 'No matches'
+            : result.status === 'error' ? 'Check input' : undefined;
+      const outcome = /^(error|invalid|failed|unclosed tag|mismatched closing tag)\b/i.test(resultText)
+        || /\b(best-effort|warnings?:|with warnings)\b/i.test(String(result.meta ?? ''));
+      const noMatch = isHeaderOnlyTable || /^(no matches|no match|not found|\(no matches\))$/i.test(resultText) || /^no \w+ match\b/i.test(resultText);
+      const isEmpty = !resultText && !result.rows?.length && !result.downloads?.length && !result.document && !result.swatchStyle;
+      setStatus(explicitStatus ?? (outcome ? 'Review result' : noMatch ? 'No matches' : isEmpty ? 'No result' : 'Done'));
     } catch (err) {
-      if (currentId !== runId) return;
+      if (currentId !== runId || versionAtStart !== editVersion) return;
+      invalidateOutput();
       if (!silent) {
-        showError((err as Error)?.message || 'Could not process input.');
+        const rawMsg = (err as Error)?.message || 'Could not process input.';
+        const hasGuidance = /\b(check|verify|enter|use|choose|include|add|try|fix|provide)\b/i.test(rawMsg);
+        showError(hasGuidance ? rawMsg : `${rawMsg} Check the highlighted fields, correct the value, then run again.`);
         setStatus('Check input');
         const emptyRequired = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-wb-field][required]')]
           .find((el) => !el.value.trim());
@@ -255,8 +314,11 @@ export function mountWorkbench(form: HTMLFormElement): void {
       running = false;
       runBtn.disabled = false;
       if (rerunQueued) {
+        const nextSilent = queuedSilent;
         rerunQueued = false;
-        scheduleRun(80);
+        queuedSilent = true;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => { void execute(nextSilent); }, 80);
       }
     }
   };
@@ -303,15 +365,20 @@ export function mountWorkbench(form: HTMLFormElement): void {
     const loadImportedText = async (file: File) => {
       const targetTextarea = form.querySelector<HTMLTextAreaElement>('textarea[data-wb-field]');
       if (!targetTextarea) return;
+      window.clearTimeout(timer);
+      rerunQueued = false;
+      invalidateOutput();
+      showError('');
       if (stage !== 'workspace') setStage('workspace', true);
-      const id = ++runId;
+      const startEditVersion = editVersion;
       try {
         const text = await file.text();
-        if (id !== runId) return;
+        if (startEditVersion !== editVersion) return;
         targetTextarea.value = text;
+        lastValuesKey = JSON.stringify(collectValues());
         void execute(false);
       } catch {
-        if (id === runId) showError('Could not read this file. Choose another file or paste the text.');
+        if (startEditVersion === editVersion) { invalidateOutput(); showError('Could not read this file. Choose another file or paste the text.', []); }
       }
     };
     importInput.addEventListener('change', async () => {
@@ -337,11 +404,23 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
   form.addEventListener('input', (e) => {
     const target = e.target as HTMLElement | null;
+    if (target?.matches('[data-wb-field]')) {
+      const nextKey = JSON.stringify(collectValues());
+      if (nextKey === lastValuesKey) return;
+      lastValuesKey = nextKey;
+      invalidateOutput(); showError(''); setStatus('');
+    }
     if (stage === 'workspace' && target?.matches('[data-wb-field]') && config.liveRun) scheduleRun(220);
   });
 
   form.addEventListener('change', (e) => {
     const target = e.target as HTMLElement | null;
+    if (target?.matches('[data-wb-field]')) {
+      const nextKey = JSON.stringify(collectValues());
+      if (nextKey === lastValuesKey) return;
+      lastValuesKey = nextKey;
+      invalidateOutput(); showError(''); setStatus('');
+    }
     if (stage === 'workspace' && target?.matches('select[data-wb-field], input[type="checkbox"][data-wb-field], input[type="radio"][data-wb-field]') && config.liveRun) {
       scheduleRun(80);
     }
@@ -362,6 +441,8 @@ export function mountWorkbench(form: HTMLFormElement): void {
     runId += 1;
     rerunQueued = false;
     form.reset();
+    lastValuesKey = JSON.stringify(collectValues());
+    invalidateOutput();
     selectedFiles = [];
     updateFileSelection([]);
     revokeUrls();
@@ -391,7 +472,8 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const hasPrefilledInput = Boolean(
     form.querySelector<HTMLInputElement | HTMLTextAreaElement>('input[data-wb-field][value], textarea[data-wb-field]')?.value,
   );
-  if (stage === 'workspace' && !fileInput && (hasPrefilledInput || !form.querySelector('textarea[data-wb-field]'))) {
+  const sensitiveOrGenerated = new Set(['key-pair-generator','ssh-key-generator','rsa-key-generator','secret-generator','javascript-playground','gitignore-generator','mock-json','nanoid-generator','git-branch-name','semver-calculator']).has(config.slug);
+  if ((!developerTool || config.liveRun) && !sensitiveOrGenerated && stage === 'workspace' && !fileInput && (hasPrefilledInput || !form.querySelector('textarea[data-wb-field]'))) {
     scheduleRun(50);
   }
 }

@@ -66,6 +66,7 @@ const config = {
     data-workbench-tool={JSON.stringify(config)}
     data-wb-stage={initialStage}
     data-wb-app={appMode ? 'true' : undefined}
+    data-wb-category={tool.category}
     novalidate
   >
     <h2 class="sr-heading" tabindex="-1" data-wb-title>{copy.title}</h2>
@@ -76,7 +77,7 @@ const config = {
         <div class="wb-panel-bar">
           <h2><Icon name="pen" size={20} />Input</h2>
           <div class="wb-bar-actions">
-            <button type="button" class="button secondary wb-btn-sm" data-wb-clear>Clear</button>
+            <button type="button" class="button secondary wb-btn-sm" data-wb-clear hidden={!tool.fields.length}>Clear</button>
           </div>
         </div>
 
@@ -276,7 +277,7 @@ const config = {
           })}
         </div>
 
-        <p class="wb-error" data-wb-error role="alert" hidden></p>
+        <p class="wb-error" id="wb-error" data-wb-error role="alert" hidden></p>
 
         <div class="wb-submit-row">
           <button type="submit" class="button wb-run-btn" data-wb-run>
@@ -286,7 +287,7 @@ const config = {
         </div>
       </section>
 
-      <section class="wb-panel wb-output-panel" aria-label="Output">
+      <section class="wb-panel wb-output-panel" aria-label="Output" hidden={tool.category === 'developer'}>
         <div class="wb-panel-bar">
           <h2><Icon name="file-text" size={20} />Output</h2>
           <div class="wb-bar-actions" data-wb-actions></div>
@@ -381,6 +382,10 @@ const config = {
   .wb-shell[data-wb-stage='app-empty'] .wb-input-panel {
     min-block-size: clamp(15rem, 52svh, 32rem);
     align-content: center;
+  }
+  .wb-control[aria-invalid='true'],
+  .wb-textarea[aria-invalid='true'] {
+    border-color: var(--error);
   }
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-input-panel,
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='launch'] .wb-input-panel {
@@ -483,6 +488,12 @@ const config = {
   }
   @media (min-width: 900px) {
     .wb-shell[data-wb-stage='workspace'] .wb-grid { min-block-size: calc(100dvh - 65px); }
+    .wb-shell[data-wb-stage='workspace'] .wb-grid:has(> .wb-output-panel[hidden]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wb-shell[data-wb-stage='workspace'] .wb-grid:has(> .wb-output-panel[hidden]) .wb-input-panel {
+      border-inline-end: 0;
+    }
     .wb-shell[data-wb-stage='workspace'] .wb-input-panel { border-inline-end: 1px solid var(--line); }
     .wb-shell[data-wb-stage='workspace'][data-calculator] .wb-grid { grid-template-columns: minmax(20rem, 40%) minmax(0, 1fr); }
     .wb-shell[data-wb-stage='workspace'][data-wb-hero='text'] :is(.wb-textarea, :global(.wb-pre)) {
@@ -515,6 +526,9 @@ const config = {
     padding: 16px;
   }
   .wb-shell .wb-panel .wb-textarea:is(:focus, :hover) { border-color: var(--primary); }
+  .wb-shell[data-wb-stage='workspace'] .wb-panel :is(.wb-control, .wb-textarea)[aria-invalid='true'] {
+    border-color: var(--error);
+  }
   .wb-shell[data-wb-stage='workspace'] .wb-panel .button:not(.wb-drop-choose) { border-radius: 0; }
   .wb-shell[data-wb-stage='landing'] :is(.wb-run-btn, .wb-drop-choose) { border-radius: 0; }
   .wb-panel .button.secondary:not(.wb-drop-choose) { border-color: var(--line-strong); }

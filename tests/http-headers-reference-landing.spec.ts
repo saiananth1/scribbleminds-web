@@ -22,8 +22,8 @@ import { fileURLToPath } from 'node:url';
 // headers location/Set-Cookie/WWW-Authenticate/
 // Access-Control-Allow-Origin/Accept-Encoding find nothing.
 const ROUTE = '/developer-tools/http-headers-reference/';
-const ACTION = 'HTTP Headers Reference';
-const TITLE = 'HTTP Headers Reference';
+const ACTION = 'Search HTTP headers';
+const TITLE = 'Search HTTP headers';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/http-headers-reference/cases.json', import.meta.url));
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i;
@@ -46,9 +46,9 @@ function byName(cases: HeaderCase[]) {
 }
 
 // Role locators only: the guide text repeats the same words. The single
-// Input text field is the primary field; if it is not visible on
-// arrival, open the stage with HTTP Headers Reference first.
-const queryField = (page: Page) => page.getByRole('textbox', { name: 'Input text', exact: true });
+// Header name or keyword field is the primary field; if it is not visible on
+// arrival, open the stage with Search HTTP headers first.
+const queryField = (page: Page) => page.getByRole('textbox', { name: 'Header name or keyword', exact: true });
 const lookupButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 
 async function lookup(page: Page, query: string) {

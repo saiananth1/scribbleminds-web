@@ -21,8 +21,8 @@ import { fileURLToPath } from 'node:url';
 // tab through its U+0009 decode output, the six-digit cap through the
 // U+1234567 refusal, and surrogates through the U+D83D U+DE00 pair.
 const ROUTE = '/developer-tools/code-point-converter/';
-const ACTION = 'Code Point Converter';
-const FIELD_LABEL = 'Input text';
+const ACTION = 'Convert code points';
+const FIELD_LABEL = 'Text or Unicode code points';
 const casesFile = fileURLToPath(
   new URL('./fixtures/examples/code-point-converter/cases.json', import.meta.url),
 );

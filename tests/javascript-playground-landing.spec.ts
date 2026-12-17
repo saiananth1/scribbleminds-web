@@ -69,7 +69,7 @@ async function expectExactOutput(page: Page, expected: string) {
 }
 
 async function fillAndRun(page: Page, input: string) {
-  await page.getByLabel('Input text').fill(input);
+  await page.getByLabel('JavaScript code').fill(input);
   await page.locator('[data-wb-run]').click();
 }
 

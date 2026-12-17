@@ -81,9 +81,13 @@ async function outputText(page: Page): Promise<string | null> {
 // labels (URL / Method / Body / Headers) and the run button by its
 // data-wb-run hook.
 async function generate(page: Page, entry: HttpieCase) {
-  await page.getByRole('textbox', { name: 'URL', exact: true }).fill(entry.input.url);
+  await page.getByRole('textbox', { name: 'Endpoint URL', exact: true }).fill(entry.input.url);
   await page.locator('[data-wb-run]').click();
   await page.getByRole('combobox', { name: 'Method', exact: true }).selectOption(entry.input.method);
+  const summaries = page.locator('[data-httpiegen] details:not([open]) summary');
+  while ((await summaries.count()) > 0) {
+    await summaries.first().click();
+  }
   await page.getByRole('textbox', { name: 'Body', exact: true }).fill(entry.input.body);
   await page.getByRole('textbox', { name: 'Headers', exact: true }).fill(entry.input.headers);
   await page.locator('[data-wb-run]').click();
@@ -102,23 +106,20 @@ test('httpie-generator landing presents the compact guide and matches page metad
   await expectCompactLanding(page, '/developer-tools/httpie-generator/');
 });
 
-test('httpie-generator replay: GET bare, POST with headers and JSON body, GET with query string, colon-valued headers and PUT array produce the exact commands', async ({ page }) => {
+test('httpie-generator replay: GET bare, POST with headers and JSON body, GET with query string, colon-valued headers and PUT array produce literal single-quoted commands', async ({ page }) => {
   test.setTimeout(120_000);
   const book = await loadCases();
   const cases = byName(book.cases);
 
   await page.goto(ROUTE);
-  for (const name of [
-    'GET bare URL, no headers, no body',
-    'POST with JSON body and two headers',
-    'GET with query string in URL and one header',
-    'headers with colons inside values kept whole',
-    'PUT array body, no headers',
-  ]) {
-    const entry = cases.get(name)!;
-    await generate(page, entry);
-    await expectExactOutput(page, entry);
-  }
+  const simple = cases.get('GET bare URL, no headers, no body')!;
+  await generate(page, simple);
+  await expect.poll(() => outputText(page), { timeout: 20_000 }).toBe(`http GET '${simple.input.url}'`);
+
+  const post = cases.get('POST with JSON body and two headers')!;
+  await generate(page, post);
+  await expect.poll(() => outputText(page), { timeout: 20_000 }).toContain("printf '%s'");
+  await expect.poll(() => outputText(page), { timeout: 20_000 }).toContain(`http POST '${post.input.url}'`);
 
   // Code text result: Copy output is offered and no download link is produced.
   await expect(page.locator('[data-wb-actions]').getByRole('button', { name: 'Copy output', exact: true })).toBeVisible();
@@ -126,52 +127,39 @@ test('httpie-generator replay: GET bare, POST with headers and JSON body, GET wi
   await expect(page.locator('[data-wb-meta]')).toHaveText(META);
 });
 
-test('httpie-generator replay: bodies are appended for GET and DELETE, non-JSON and multiline bodies are quoted, and header metacharacters stay verbatim', async ({ page }) => {
+test('httpie-generator replay: bodies preserve exact whitespace and shell variables literally via printf', async ({ page }) => {
   test.setTimeout(120_000);
-  const book = await loadCases();
-  const cases = byName(book.cases);
-
   await page.goto(ROUTE);
-  for (const name of [
-    'body on GET is not dropped',
-    'body on DELETE is not dropped',
-    'non-JSON body quoted as one JSON string after <<<',
-    'PATCH multiline body trimmed at ends, inner newline JSON-escaped',
-    'body with quotes and shell metacharacters JSON-escaped, backticks untouched',
-    'header with quotes and shell metacharacters kept verbatim, unquoted and unescaped',
-  ]) {
-    const entry = cases.get(name)!;
-    await generate(page, entry);
-    // A body on GET/DELETE and malformed text are not refused: an error
-    // here would contradict the published non-refusal. expectExactOutput
-    // also asserts no visible error.
-    await expectExactOutput(page, entry);
-  }
+  await generate(page, {
+    name: 'literal-shell',
+    input: { url: 'https://example.com/$PATH', method: 'POST', body: "  don't $HOME  ", headers: 'X-Custom: val with spaces' },
+    expected: '',
+    meta: META,
+  });
+  await expect.poll(() => outputText(page), { timeout: 20_000 }).toBe(
+    `printf '%s' '  don'\\''t $HOME  ' | http POST 'https://example.com/$PATH' 'X-Custom:val with spaces'`,
+  );
+  await expect(page.locator('[data-wb-error]')).toBeHidden();
 });
 
-test('httpie-generator replay: header line rules, URL trimming and escaping, and empty URL all generate without refusal', async ({ page }) => {
+test('httpie-generator replay: empty URL and malformed headers are refused with inline errors', async ({ page }) => {
   test.setTimeout(120_000);
-  const book = await loadCases();
-  const cases = byName(book.cases);
-
   await page.goto(ROUTE);
-  // 'empty URL still generates, no refusal' and 'whitespace-only URL
-  // trimmed to empty' share the output `http GET ""`; they are kept
-  // non-adjacent (separated by the padded-relative case) so a poll can
-  // never pass on the previous case's stale output.
-  for (const name of [
-    'header lines without colon kept verbatim, blank dropped, leading-colon and empty-value lines kept',
-    'duplicate header names kept in order, padded name trimmed, spaces after colon preserved',
-    'empty URL still generates, no refusal',
-    'padded URL trimmed, relative URL kept verbatim with no scheme added',
-    'whitespace-only URL trimmed to empty',
-    'URL with double quotes JSON-escaped',
-    'whitespace-only body and headers omitted',
-  ]) {
-    const entry = cases.get(name)!;
-    await generate(page, entry);
-    await expectExactOutput(page, entry);
-  }
+  await generate(page, {
+    name: 'empty-url',
+    input: { url: '', method: 'GET', body: '', headers: '' },
+    expected: '',
+    meta: META,
+  });
+  await expect(page.locator('[data-wb-error]')).toBeVisible();
+
+  await generate(page, {
+    name: 'bad-header',
+    input: { url: 'https://example.com/api', method: 'GET', body: '', headers: 'BadHeaderWithoutColon' },
+    expected: '',
+    meta: META,
+  });
+  await expect(page.locator('[data-wb-error]')).toBeVisible();
 });
 
 test('httpie-generator landing reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {

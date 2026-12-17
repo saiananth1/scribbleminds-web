@@ -21,8 +21,8 @@ import { fileURLToPath } from 'node:url';
 // tests/fixtures/examples/golden-ratio/cases.json, written by replicating
 // that branch verbatim in .scratch/golden-ratio-probe/probe.mjs.
 const ROUTE = '/developer-tools/golden-ratio/';
-const ACTION = 'Golden Ratio Calculator';
-const TITLE = 'Golden Ratio Calculator';
+const ACTION = 'Calculate golden ratio';
+const TITLE = 'Calculate golden ratio';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/golden-ratio/cases.json', import.meta.url));
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i;

@@ -11,11 +11,14 @@ function encodeBase64(text: string, urlSafe: boolean): string {
 
 function decodeBase64(b64: string): string {
   const norm = b64.trim().replace(/-/g, '+').replace(/_/g, '/');
+  if (!norm || !/^[A-Za-z0-9+/]*={0,2}$/.test(norm) || /=/.test(norm.slice(0, -2)) || norm.length % 4 === 1) {
+    throw new Error('Enter valid Base64 text; check the alphabet and padding, then try again.');
+  }
   const padded = norm + '='.repeat((4 - (norm.length % 4)) % 4);
   const bin = atob(padded);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
 function uuidv4(): string {
@@ -114,14 +117,15 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
 
   if (slug === 'url-codec') {
     const action = String(values.action || 'encode');
+    if (!input) throw new Error('Enter text or a percent-encoded value to convert.');
     if (action === 'decode') {
       try {
-        return { text: decodeURIComponent(input) };
+        return { text: decodeURIComponent(input), status: 'done' };
       } catch {
         throw new Error('Malformed percent-encoded URL string.');
       }
     }
-    return { text: encodeURIComponent(input) };
+    return { text: encodeURIComponent(input), status: 'done' };
   }
 
   if (slug === 'url-parser') {
@@ -144,7 +148,8 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
     for (const [k, v] of url.searchParams.entries()) {
       rows.push([`Param: ${k}`, v]);
     }
-    return { meta: `${url.hostname} · ${url.searchParams.size} query param(s)`, rows, text: clean.href };
+    const paramCount = url.searchParams.size;
+    return { meta: `${url.hostname} · ${paramCount} ${paramCount === 1 ? 'query parameter' : 'query parameters'}`, rows, text: clean.href };
   }
 
   if (slug === 'html-entities') {
@@ -173,7 +178,7 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
       if (format === 'compact') id = id.replace(/-/g, '');
       return id;
     });
-    return { meta: `Generated ${count} UUID ${version} value(s).`, text: out.join('\n') };
+    return { meta: `Generated ${count} UUID ${version} ${count === 1 ? 'value' : 'values'}.`, text: out.join('\n') };
   }
 
   if (slug === 'jwt-decoder') {
@@ -217,8 +222,9 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
     const replace = String(values.replace || '');
     const replaced = replace !== '' ? `\n\n--- Replaced Output ---\n${input.replace(rx, replace)}` : '';
     return {
-      meta: `${matches.length} match(es) for /${pattern}/${flags}.`,
+      meta: `${matches.length} ${matches.length === 1 ? 'match' : 'matches'} for /${pattern}/${flags}.`,
       text: (matches.length ? matches.join('\n') : '(No matches)') + replaced,
+      status: matches.length ? 'done' : 'empty',
     };
   }
 
@@ -261,7 +267,27 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
   if (slug === 'cron-helper') {
     const expr = input.trim().split(/\s+/);
     if (expr.length !== 5) throw new Error('Enter a 5-field cron expression (minute hour day month weekday).');
-    const labels = ['Minute (0-59)', 'Hour (0-23)', 'Day of Month (1-31)', 'Month (1-12)', 'Day of Week (0-6)'];
+    const labels = ['Minute (0-59)', 'Hour (0-23)', 'Day of Month (1-31)', 'Month (1-12)', 'Day of Week (0-7)'];
+    const limits: [number, number][] = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+    const names: Record<number, string[]> = { 3: ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'], 4: ['sun','mon','tue','wed','thu','fri','sat'] };
+    expr.forEach((field, index) => {
+      const validAtom = (atom: string): boolean => {
+        const [range, stepText] = atom.split('/');
+        if (atom.split('/').length > 2 || (stepText !== undefined && (!/^\d+$/.test(stepText) || Number(stepText) < 1))) return false;
+        if (range === '*') return true;
+        const parts = range.split('-');
+        if (parts.length > 2) return false;
+        const value = (part: string): number | null => {
+          if (names[index]) { const found = names[index].indexOf(part.toLowerCase()); if (found >= 0) return index === 4 ? found : found + 1; }
+          return /^\d+$/.test(part) ? Number(part) : null;
+        };
+        const start = value(parts[0]); const end = parts.length === 2 ? value(parts[1]) : start;
+        return start !== null && end !== null && start >= limits[index][0] && start <= limits[index][1] && end >= limits[index][0] && end <= limits[index][1] && start <= end;
+      };
+      if (!field.split(',').every((atom) => atom.length > 0 && validAtom(atom))) {
+        throw new Error(`Invalid cron ${labels[index]} field "${field}". Use values in range (for example, ${index === 0 ? '*/5' : '*'}), comma lists, ranges, or steps.`);
+      }
+    });
     const describe = (field: string) =>
       field === '*' ? 'Every' : field.startsWith('*/') ? `Every ${field.slice(2)}` : field;
     return {
@@ -276,11 +302,14 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
   if (slug === 'number-base-converter') {
     const raw = input.trim().toLowerCase();
     const base = Number(values.fromBase || 10);
-    const cleaned = raw.replace(/^0x/, '').replace(/^0b/, '').replace(/^0o/, '');
-    const num = parseInt(cleaned, base);
-    if (!Number.isFinite(num) || Number.isNaN(num)) throw new Error(`Invalid base-${base} integer.`);
+    const prefixes: Record<number, string> = { 2: '0b', 8: '0o', 16: '0x' };
+    const prefix = prefixes[base];
+    const cleaned = prefix && raw.startsWith(prefix) ? raw.slice(2) : raw;
+    const digits: Record<number, RegExp> = { 2: /^[01]+$/, 8: /^[0-7]+$/, 10: /^\d+$/, 16: /^[0-9a-f]+$/ };
+    if (!digits[base] || !cleaned || !digits[base].test(cleaned)) throw new Error(`Enter a whole base-${base} integer${prefix ? ` (optional ${prefix} prefix)` : ''}; remove any invalid digits and try again.`);
+    const num = BigInt(`${base === 2 ? '0b' : base === 8 ? '0o' : base === 16 ? '0x' : ''}${cleaned}`);
     return {
-      meta: `Decimal ${num.toLocaleString()}`,
+      meta: `Decimal ${num.toString()}`,
       rows: [
         ['Base', 'Representation'],
         ['Binary (base 2)', num.toString(2)],
@@ -330,11 +359,15 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
   }
 
   if (slug === 'hex-decoder') {
-    const clean = input.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
-    if (clean.length % 2 !== 0) throw new Error('Hex string must have an even number of hex digits.');
+    const tokens = input.trim().split(/[\s:_-]+/).filter(Boolean);
+    if (!tokens.length || tokens.some((token) => !/^(?:0x)?[0-9a-f]+$/i.test(token))) throw new Error('Enter hexadecimal bytes only (spaces and : _ - separators are allowed); remove invalid characters and try again.');
+    const clean = tokens.map((token) => token.replace(/^0x/i, '')).join('');
+    if (!clean || !/^[0-9a-f]+$/i.test(clean)) throw new Error('Enter hexadecimal bytes only (spaces and : _ - separators are allowed); remove invalid characters and try again.');
+    if (clean.length % 2 !== 0) throw new Error('Hex input has an odd number of digits; add the missing nibble or remove the extra digit.');
     const bytes = new Uint8Array(clean.length / 2);
     for (let i = 0; i < clean.length; i += 2) bytes[i / 2] = parseInt(clean.slice(i, i + 2), 16);
-    return { text: new TextDecoder().decode(bytes) };
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes) }; }
+    catch { throw new Error('These hex bytes are not valid UTF-8. Check the byte values or use a byte viewer.'); }
   }
 
   if (slug === 'binary-converter') {
@@ -447,7 +480,7 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
     const total = 2 ** (32 - prefix);
     const usable = prefix >= 31 ? total : Math.max(0, total - 2);
     return {
-      meta: `${toIp(network)}/${prefix} · ${usable.toLocaleString()} usable host(s)`,
+      meta: `${toIp(network)}/${prefix} · ${usable.toLocaleString()} usable ${usable === 1 ? 'host' : 'hosts'}`,
       rows: [
         ['Field', 'Value'],
         ['Network Address', toIp(network)],
@@ -565,7 +598,7 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
       crypto.getRandomValues(rand);
       return Array.from(rand, (v) => alph[v % alph.length]).join('');
     });
-    return { meta: `Generated ${count} ID(s) (${len} chars).`, text: out.join('\n') };
+    return { meta: `Generated ${count} ${count === 1 ? 'ID' : 'IDs'} (${len} ${len === 1 ? 'character' : 'characters'} each).`, text: out.join('\n') };
   }
 
   if (slug === 'hmac-generator') {
@@ -663,7 +696,7 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
     ];
     const q = input.trim().toLowerCase();
     const filtered = q ? CODES.filter(([c, t, d]) => `${c} ${t} ${d}`.toLowerCase().includes(q)) : CODES;
-    return { meta: `${filtered.length} matching status code(s)`, rows: [['Code', 'Status', 'Meaning'], ...filtered] };
+    return { meta: `${filtered.length} matching ${filtered.length === 1 ? 'status code' : 'status codes'}`, rows: [['Code', 'Status', 'Meaning'], ...filtered] };
   }
 
   if (slug === 'mime-lookup') {
@@ -676,7 +709,7 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
     ];
     const q = input.trim().toLowerCase();
     const filtered = q ? MIMES.filter(([ext, mime]) => `${ext} ${mime}`.toLowerCase().includes(q)) : MIMES;
-    return { meta: `${filtered.length} MIME type(s)`, rows: [['Extension', 'MIME Type'], ...filtered] };
+    return { meta: `${filtered.length} ${filtered.length === 1 ? 'MIME type' : 'MIME types'}`, rows: [['Extension', 'MIME Type'], ...filtered] };
   }
 
   if (slug === 'gitignore-generator') {

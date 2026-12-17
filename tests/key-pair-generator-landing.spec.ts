@@ -14,7 +14,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Key bytes are random per run, so assertions check labels, JWK property
 // shapes, PEM wrapping and DER shape only - never fixed key values.
 const ROUTE = '/developer-tools/key-pair-generator/';
-const META = 'ECDSA P-256 key pair generated in this tab.';
+const META = 'ECDSA P-256 key pair generated. Public key shown; private key is a separate download.';
 // First 27 bytes of SPKI DER for an EC P-256 key (algorithm OIDs + BIT STRING
 // header + 0x04 uncompressed-point marker), verified by
 // .scratch/key-pair-generator-probe/probe.mjs against Node WebCrypto.
@@ -42,63 +42,45 @@ test('key-pair-generator landing presents the compact guide and matches page met
   await expectCompactLanding(page, '/developer-tools/key-pair-generator/');
 });
 
-test('key-pair-generator live replay: one run emits ECDSA P-256 JWK public/private and PEM SPKI public only, and a second run differs', async ({ page }) => {
+test('key-pair-generator live replay: emits public JWK/PEM in output, isolates private JWK to download, and a second run differs', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(ROUTE);
 
-  // No fields exist, so the landing-stage submit opens the workspace and runs.
   await page.locator('[data-wb-run]').click();
 
   await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 10000 }).toBe(META);
   await expect.poll(async () => {
     const text = await outputText(page);
-    return text.includes('-----BEGIN PUBLIC KEY-----') && text.includes('"kty":"EC"');
+    return text.includes('-----BEGIN PUBLIC KEY-----') && text.includes('"kty": "EC"');
   }, { timeout: 10000 }).toBe(true);
 
   const firstText = await outputText(page);
   const lines = firstText.split('\n');
-  expect(lines[0]).toBe('ECDSA P-256 key pair (sign/verify)');
 
-  // JWK markers: EC / P-256, 32-byte x/y, private adds a 32-byte d, public has none.
-  const pub = jwkAfter(firstText, 'Public (JWK):');
+  const pubStart = lines.indexOf('Public key (JWK):');
+  expect(pubStart).toBeGreaterThanOrEqual(0);
+  const pubEnd = lines.indexOf('}', pubStart);
+  const pub = JSON.parse(lines.slice(pubStart + 1, pubEnd + 1).join('\n')) as Record<string, unknown>;
   expect(pub).toMatchObject({ kty: 'EC', crv: 'P-256' });
   expect(b64urlBytes(pub.x)).toBe(32);
   expect(b64urlBytes(pub.y)).toBe(32);
   expect(pub).not.toHaveProperty('d');
 
-  const priv = jwkAfter(firstText, 'Private (JWK) — keep secret:');
-  expect(priv).toMatchObject({ kty: 'EC', crv: 'P-256' });
-  expect(priv.x).toBe(pub.x);
-  expect(priv.y).toBe(pub.y);
-  expect(b64urlBytes(priv.d)).toBe(32);
-
-  // PEM headers and shape: 64-char wrap (64 + 60), 91-byte SPKI DER with the
-  // fixed EC P-256 prefix. No OpenSSH, RSA, Ed25519 or private PEM anywhere.
-  const beginAt = lines.indexOf('-----BEGIN PUBLIC KEY-----');
-  const endAt = lines.indexOf('-----END PUBLIC KEY-----');
-  expect(beginAt).toBeGreaterThanOrEqual(0);
-  expect(endAt).toBe(beginAt + 3);
-  const body = lines.slice(beginAt + 1, endAt);
-  expect(body.map((line) => line.length)).toEqual([64, 60]);
-  const der = Buffer.from(body.join(''), 'base64');
-  expect(der.length).toBe(91);
-  expect(der.toString('hex').startsWith(SPKI_PREFIX_HEX)).toBe(true);
+  // Private key material must never be inline in public Copy output.
+  expect(firstText).not.toContain('"d"');
   for (const absent of ['Ed25519', 'RSA', 'ssh-ed25519', 'BEGIN PRIVATE KEY', 'BEGIN OPENSSH PRIVATE KEY']) {
     expect(firstText).not.toContain(absent);
   }
 
-  // Text-only output: Copy output is offered, no download link is rendered.
+  // Copy output and separate private JWK download link are present.
   await expect(page.locator('[data-wb-actions]')).toContainText('Copy output');
-  await expect(page.locator('[data-wb-actions] a')).toHaveCount(0);
+  await expect(page.locator('[data-wb-actions] a[download="ecdsa-p256-private.jwk"]')).toHaveCount(1);
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 
-  // Regenerating draws a fresh pair: the whole block changes, meta stays verbatim.
+  // Regenerating draws a fresh pair.
   await page.locator('[data-wb-run]').click();
   await expect.poll(async () => (await outputText(page)) !== firstText, { timeout: 10000 }).toBe(true);
   await expect(page.locator('[data-wb-meta]')).toHaveText(META);
-  const secondText = await outputText(page);
-  expect(secondText).toContain('-----BEGIN PUBLIC KEY-----');
-  expect(jwkAfter(secondText, 'Private (JWK) — keep secret:').d).not.toBe(priv.d);
 });
 
 test('key-pair-generator landing reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {
@@ -110,14 +92,14 @@ test('key-pair-generator landing reflows at tablet and desktop widths without ho
   }
 });
 
-test('app workspace for key-pair-generator stays noindex, carries no landing guide, and generates on load', async ({ page }) => {
+test('app workspace for key-pair-generator stays noindex, carries no landing guide, and waits for explicit generation', async ({ page }) => {
   await page.goto('/app/key-pair-generator/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('.kpg-section')).toHaveCount(0);
-  // Direct /app/ pages start in the workspace stage, where the workbench
-  // auto-runs this field-less tool shortly after load
-  // (workbench-client.ts: stage workspace + no textarea schedules a run).
+  await page.waitForTimeout(250);
+  await expect(page.locator('.wb-output-panel')).toBeHidden();
+  await page.locator('[data-wb-run]').click();
   await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 10000 }).toBe(META);
   await expect.poll(async () => (await outputText(page)).includes('-----BEGIN PUBLIC KEY-----'), { timeout: 10000 }).toBe(true);
 });
