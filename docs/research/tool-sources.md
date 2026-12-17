@@ -6,11 +6,11 @@ catalog; the [README](../../README.md), [design system](../../DESIGN.md), the
 [V1 spec](../../.scratch/scribbleminds-file-tools-v1/spec.md), and the research
 notes link here instead of repeating the mapping.
 
-The definition catalog lists **145 tools** (the original 126 PDF/image tools —
-41 PDF and 85 image — plus 19 interactive studio tools added for Jellykit
+The definition catalog lists **142 tools** (123 PDF/image tools —
+38 PDF and 85 image — plus 19 interactive studio tools added for Jellykit
 parity). A further **467 declarative workbench tools** are registered in
 [`src/tools/suite/registry.ts`](../../src/tools/suite/registry.ts), for a
-combined catalog of **612 tools** across 13 categories. This source map covers
+combined catalog of **609 tools** across 13 categories. This source map covers
 the definition tools; workbench tools are catalogued in the
 [Jellykit analysis](jellykit-analysis.md).
 Each definition tool has one public catalog page (`/pdf-tools/<slug>/` or
@@ -33,8 +33,6 @@ tool with two routes, not two tools.
   work. Reference sites were used for feature scope and interaction patterns
   only; their trademarks, marketing claims, and assets are not reproduced.
 - Browser-local conversion directions are listed after fixture verification.
-  The three editable Office export pages depend on a configured conversion
-  service. Their production output still needs verification.
 
 ## Reference catalogs
 
@@ -104,20 +102,6 @@ OCR text layers; PDF.js rendering for page exports.
 | Convert PDF to PNG | `pdf-to-png` | PDF ↔ Image result list |
 | Extract Images from PDF | `extract-pdf-images` | PDF asset extraction |
 | Make PDF Searchable | `pdf-ocr` | PDF OCR result workspace |
-
-### PDF to editable Office (server-backed)
-
-Implementation: disclosed-upload async job (`/api/office-jobs` accept,
-enqueue, poll, retry) with validation, file/job/spending caps, and scheduled
-temp-file cleanup (`scripts/cleanup-office-jobs.mjs`); managed-provider
-adapter. Without a configured service these pages show an unavailable conversion.
-Local provider fixtures cover the job lifecycle and editable response handling.
-
-| Scribbleminds tool | Slug | Smallpdf pattern |
-| --- | --- | --- |
-| Convert PDF to Word | `pdf-to-word` | PDF ↔ Office export tiles |
-| Convert PDF to Excel | `pdf-to-excel` | PDF ↔ Office export tiles |
-| Convert PDF to PowerPoint | `pdf-to-powerpoint` | PDF ↔ Office export tiles |
 
 ### Document-to-PDF and the universal converter
 

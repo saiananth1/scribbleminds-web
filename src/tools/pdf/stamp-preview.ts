@@ -1,14 +1,14 @@
 /**
- * Live stamp previews for Number PDF Pages and Watermark PDF.
+ * Live previews for PDF stamps.
  *
- * Both tools share the generic browser workspace preview (PDF.js page
+ * The tools share the browser workspace preview (PDF.js page
  * canvases). This module layers a lightweight, absolutely-positioned
  * overlay over each rendered preview page so guests see placement before
  * running the tool. Overlays are decorative (`aria-hidden`); the form
  * controls remain the source of truth. All processing stays browser-local.
  */
 
-import { marginPresets, stampLayout } from './page-layout';
+import { headerFooterLabels, headerFooterPositions, headerFooterStampGrey, headerFooterStampLayout, marginPresets, stampLayout } from './page-layout';
 import { textLayer, addLine } from './preview-text';
 
 function pageFrames(form: HTMLFormElement): HTMLElement[] {
@@ -87,6 +87,51 @@ function paintNumberPreview(form: HTMLFormElement) {
 function paintWatermarkPreview(form: HTMLFormElement) {
   const text = readWatermark(form);
   for (const frame of pageFrames(form)) paintStamp(frame, text);
+}
+
+function paintHeaderFooter(paper: HTMLElement, labels: ReturnType<typeof headerFooterLabels>) {
+  const pageSize = { width: Number(paper.dataset.width), height: Number(paper.dataset.height) };
+  const grey = `${headerFooterStampGrey * 100}%`;
+  for (const position of headerFooterPositions) {
+    const text = labels[position];
+    const attribute = `data-${position}-stamp-preview`;
+    const existing = paper.querySelector<SVGSVGElement>(`[${attribute}]`);
+    if (!text) {
+      existing?.remove();
+      continue;
+    }
+    if (existing?.textContent === text) continue;
+    const svg = existing ?? textLayer(pageSize);
+    const { x, y, size, length } = headerFooterStampLayout(pageSize, text, position);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute(attribute, '');
+    svg.replaceChildren();
+    const label = addLine(svg, text, x, pageSize.height - y, size, length);
+    label.setAttribute('fill', `rgb(${grey}, ${grey}, ${grey})`);
+    if (!existing) paper.append(svg);
+  }
+}
+
+export function attachHeaderFooterPreview(stage: HTMLElement, header: HTMLInputElement, footer: HTMLInputElement) {
+  const repaint = () => {
+    const labels = headerFooterLabels(header.value, footer.value);
+    for (const paper of stage.querySelectorAll<HTMLElement>('.preview-paper')) paintHeaderFooter(paper, labels);
+  };
+  header.addEventListener('input', repaint);
+  footer.addEventListener('input', repaint);
+
+  // File replacement and zoom create fresh page canvases, one sheet at a time.
+  new MutationObserver(records => {
+    const labels = headerFooterLabels(header.value, footer.value);
+    for (const { target, addedNodes } of records) {
+      if (!(target instanceof Element) || !target.matches('.preview-pages')) continue;
+      for (const node of addedNodes) {
+        const paper = node instanceof Element ? node.querySelector<HTMLElement>('.preview-paper') : null;
+        if (paper) paintHeaderFooter(paper, labels);
+      }
+    }
+  }).observe(stage, { childList: true, subtree: true });
+  repaint();
 }
 
 function currentCounterId(form: HTMLFormElement): string {

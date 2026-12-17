@@ -1,5 +1,11 @@
-body:is(.tool-workspace-active, .app-shell) .utility-heading,
-body:is(.tool-workspace-active, .app-shell) .tool-marketing-stack,
+body.tool-workspace-active :is(.tool-landing-stack, .tool-landing-stack .category-hero, .tool-landing-cta) {
+  display: contents;
+  color: inherit;
+  text-align: inherit;
+}
+
+body.tool-workspace-active .tool-landing-stack::before,
+body:is(.tool-workspace-active, .app-shell) :is(.tool-landing-stack :is(.category-title, .catalog-lead), .tool-marketing-stack),
 body:is(.tool-workspace-active, .app-shell):not(.app-empty) .tool-hero-shell .hero-controls {
   display: none !important;
 }
@@ -62,7 +68,7 @@ body.tool-workspace-active .converter-workspace:has(.converter-preview > :is(.co
 /* App screen empty state after clicking Reset or on /app/<tool>/: stay inside the app shell with a clean upload canvas. */
 body.tool-workspace-active.app-empty :is(.workflow, .pdf-workspace) {
   padding: var(--gutter);
-  background: var(--canvas);
+  background: var(--page-bg);
   display: grid;
   align-content: start;
 }
@@ -247,7 +253,7 @@ body.tool-workspace-active.app-empty .hero-controls:has(.file-group + .file-grou
 .preview-page {
   display: grid;
   gap: 8px;
-  justify-items: center;
+  justify-items: safe center;
   inline-size: 100%;
   margin: 0;
 }
@@ -257,6 +263,9 @@ body.tool-workspace-active.app-empty .hero-controls:has(.file-group + .file-grou
   overflow: hidden;
   box-shadow: 0 0 0 1px var(--line-strong), 0 8px 24px rgb(5 28 44 / 8%);
 }
+
+.preview-pages[data-pan-x] .preview-paper { cursor: grab; user-select: none; }
+.preview-pages[data-panning] .preview-paper { cursor: grabbing; }
 
 .preview-paper > svg {
   position: absolute;
@@ -454,7 +463,7 @@ body.tool-workspace-active.app-empty .hero-controls:has(.file-group + .file-grou
     border: 1px solid var(--line-strong);
   }
 
-  .converter-preview:has(.converter-preview-stage) + .converter-panel {
+  body.tool-workspace-active:not(.app-empty) .converter-preview:has(.converter-preview-stage) + .converter-panel {
     position: sticky;
     inset-block-start: 65px;
     min-block-size: calc(100dvh - 65px);

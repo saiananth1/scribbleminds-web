@@ -94,6 +94,11 @@ export const en = {
     popular: 'Popular tools',
     results: 'Search results',
     noResults: 'No tools match your search.',
+    noResultsTitle: 'No matching tools',
+    noResultsHint: 'Try a shorter keyword or a task like merge, compress, or convert.',
+    noResultsFor: (query: string) => `Nothing matched “${query}”.`,
+    noResultsSuggestions: 'Close matches',
+    clearSearch: 'Clear search',
   },
   imagePreview: {
     original: 'Original image',

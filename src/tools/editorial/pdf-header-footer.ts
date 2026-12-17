@@ -4,47 +4,47 @@ import type { ToolCopy } from '../types';
 const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = {
   en: {
     seo: {
-      title: 'PDF Header Stamp — Label Every Page',
-      description: 'Stamp one header label at the top left of every PDF page locally. The CONFIDENTIAL default, custom drafts, and DOC fallback sit at 48 pt.',
+      title: 'Add a Header or Footer to Every PDF Page',
+      description: 'Add custom header and footer text to every PDF page. Preview both labels as you type and download the stamped PDF.',
     },
     marketing: {
-      subtitle: 'Stamp one header line at the top left of every page, from CONFIDENTIAL to a custom draft label.',
-      howToHeading: 'Stamp a header on every page',
+      subtitle: 'Stamp a header at the top left, a footer at the bottom left, or both on every PDF page.',
+      howToHeading: 'Add a header or footer to every page',
       howToSteps: [
         'Choose a PDF with Choose PDF.',
-        'Type the header line in Header label, keeping it to 64 characters or less. An empty field stamps DOC.',
-        'Select Add Header/Footer, then download the file and check the top left corner.',
+        'Enter up to 64 characters per label. Clear Header label for a footer-only stamp, or leave Footer label empty for a header only.',
+        'Check the top and bottom margins in the live preview, then select Add Header/Footer and download the PDF.',
       ],
       features: [
         {
           icon: 'pen',
-          title: 'Same label, every page, one spot',
-          body: 'CONFIDENTIAL — or any line up to 64 characters — lands 48 pt from the left and 28 pt below the top edge of every page.',
+          title: 'Fixed header and footer positions',
+          body: 'The header sits near the top left, and the footer near the bottom left. Both repeat on every page.',
         },
         {
           icon: 'sliders',
-          title: 'Empty field falls back to DOC',
-          body: 'Clearing Header label still stamps every page, falling back to DOC. Non-Latin characters are replaced with spaces before drawing.',
+          title: 'Use either label on its own',
+          body: 'Leave one field blank to stamp only the other label. With both fields empty, the tool adds DOC as the header.',
         },
         {
           icon: 'eye',
           title: 'Check overlap before sharing',
-          body: 'The stamp sits over existing content near the top margin. Open the download and confirm it misses letterheads on every page.',
+          body: 'The stamps sit over the existing pages. Use the preview to check for overlap with letterheads or existing footers.',
         },
       ],
       faqsHeading: 'PDF header and footer questions',
       faqs: [
         {
-          question: 'Where exactly does the label land?',
-          answer: 'At 48 pt from the left edge and 28 pt below the top of each page, in bold Helvetica sized up to 10 pt. The same fixed spot repeats on every page of the document.',
+          question: 'Where do the labels land?',
+          answer: 'On standard pages, the text starts 48 pt from the left edge. The header baseline sits 28 pt below the top and the footer baseline 28 pt above the bottom. The tool uses bold Helvetica up to 10 pt and reduces the margins and type size on small pages.',
         },
         {
           question: 'What happens when Header label is empty?',
-          answer: 'The processor falls back to DOC rather than stamping nothing. To leave pages unmarked, skip this tool rather than clearing the field.',
+          answer: 'If you enter a footer, only the footer is stamped. If both fields are empty, the tool adds DOC as the header.',
         },
         {
           question: 'Can each page carry a different number?',
-          answer: 'No — this stamp repeats one fixed label. For sequential codes like DOC-0001, use the Bates numbering stamp; for page counts, use Number PDF Pages.',
+          answer: 'The same labels repeat on every page. For sequential codes like DOC-0001, use Bates Numbering. For page numbers, use Number PDF Pages.',
         },
         {
           question: 'Which files are refused?',

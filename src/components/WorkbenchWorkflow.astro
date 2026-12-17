@@ -1,6 +1,7 @@
 ---
 import UploadArt from './UploadArt.astro';
 import Icon from './Icon.astro';
+import PreviewToolbar from './PreviewToolbar.astro';
 import ToolGlyph from './ToolGlyph.astro';
 import type { Locale } from '../i18n';
 import type { WorkbenchTool } from '../tools/types';
@@ -9,10 +10,12 @@ interface Props {
   tool: WorkbenchTool;
   locale: Locale;
   appMode?: boolean;
+  appEmpty?: boolean;
 }
 
-const { tool, locale, appMode = false } = Astro.props;
+const { tool, locale, appMode = false, appEmpty = false } = Astro.props;
 const copy = tool.copy[locale] ?? tool.copy.en;
+const pdfPreview = tool.slug === 'pdf-header-footer';
 // A file or the source data belongs on entry. Keep transformation options,
 // credentials and output settings in the workspace. Paired inputs share a step.
 const sourceFields: Record<string, string[]> = {
@@ -45,13 +48,14 @@ const isCalculator =
   (!file && !textareas.length && tool.fields.length > 0 && (
     tool.category === 'utilities' || tool.category === 'business' || tool.slug.endsWith('-converter')
   ));
-const initialStage = appMode ? 'workspace' : 'landing';
+const initialStage = appMode ? (appEmpty ? 'app-empty' : 'workspace') : 'landing';
 const config = {
   slug: tool.slug,
   suite: tool.suite,
   action: copy.action,
   liveRun: tool.liveRun !== false,
   heroMode,
+  locale,
 };
 ---
 <section
@@ -78,8 +82,25 @@ const config = {
           <h2><Icon name="pen" size={20} />Input</h2>
           <div class="wb-bar-actions">
             <button type="button" class="button secondary wb-btn-sm" data-wb-clear hidden={!tool.fields.length}>Clear</button>
+    <div class={pdfPreview ? 'converter-workspace-grid' : 'wb-grid'}>
+      {pdfPreview && (
+        <div class="converter-preview wb-pdf-preview" role="region" aria-label="PDF preview">
+          <div class="converter-preview-stage" data-wb-preview>
+            <PreviewToolbar variant="generic" />
           </div>
         </div>
+      )}
+      <section class:list={['wb-input-panel', pdfPreview ? 'converter-panel' : 'wb-panel']} aria-label="Input controls">
+        {pdfPreview ? (
+          <h2 class="wb-workspace-label" data-title><ToolGlyph slug={tool.slug} size={28} />{copy.title}</h2>
+        ) : (
+          <div class="wb-panel-bar">
+            <h2><Icon name="pen" size={20} />Input</h2>
+            <div class="wb-bar-actions">
+              <button type="button" class="button secondary wb-btn-sm" data-wb-clear>Clear</button>
+            </div>
+          </div>
+        )}
 
         {heroMode === 'file' && (
           <div class="hero-drop-icon wb-hero-only" aria-hidden="true">
@@ -285,6 +306,13 @@ const config = {
             <span class="wb-workspace-label">{copy.action}</span><Icon name="arrow" size={18} /></button>
           <span class="wb-status" data-wb-status aria-live="polite"></span>
         </div>
+        {pdfPreview && (
+          <div class="wb-pdf-result">
+            <p class="wb-meta" data-wb-meta hidden></p>
+            <div class="wb-bar-actions" data-wb-actions></div>
+            <div class="wb-output-stage" data-wb-output></div>
+          </div>
+        )}
       </section>
 
       <section class="wb-panel wb-output-panel" aria-label="Output" hidden={tool.category === 'developer'}>
@@ -295,6 +323,16 @@ const config = {
         <p class="wb-meta" data-wb-meta hidden></p>
         <div class="wb-output-stage" data-wb-output></div>
       </section>
+      {!pdfPreview && (
+        <section class="wb-panel wb-output-panel" aria-label="Output">
+          <div class="wb-panel-bar">
+            <h2><Icon name="file-text" size={20} />Output</h2>
+            <div class="wb-bar-actions" data-wb-actions></div>
+          </div>
+          <p class="wb-meta" data-wb-meta hidden></p>
+          <div class="wb-output-stage" data-wb-output></div>
+        </section>
+      )}
     </div>
   </form>
   <slot name="after-hero" />
@@ -317,9 +355,21 @@ const config = {
     max-inline-size: none;
     margin-inline: auto;
   }
-  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-grid {
+  .wb-shell:not([data-wb-stage='workspace']) :is(.wb-grid, .converter-workspace-grid) {
     grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+    border: 0;
     gap: 0;
+  }
+  .wb-shell:not([data-wb-stage='workspace']) .wb-pdf-preview,
+  .wb-shell[data-wb-stage='workspace'] .converter-panel [data-wb-primary],
+  .wb-pdf-result:not(:has([data-wb-meta]:not([hidden]), [data-wb-actions]:not(:empty), [data-wb-output]:not(:empty))),
+  .wb-pdf-result .wb-output-stage:empty { display: none; }
+  .wb-pdf-result { display: grid; gap: 12px; }
+  .converter-panel .wb-run-btn,
+  .wb-pdf-result :global(.wb-action-btn) { inline-size: 100%; }
+  @media (max-width: 899px) {
+    .wb-pdf-preview :global(.preview-pages) { max-block-size: 60svh; overflow: auto; }
   }
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-output-panel,
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-panel-bar,
@@ -336,14 +386,14 @@ const config = {
     padding: 36px 16px;
     background-color: var(--hero-drop-bg);
     border: 1.5px dashed var(--hero-drop-border);
-    border-radius: 0;
+    border-radius: var(--hero-drop-radius, 16px);
     gap: 16px;
   }
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='text'] .wb-input-panel {
     background-color: var(--hero-drop-bg);
     border: 1.5px dashed var(--hero-drop-border);
     padding: 28px 16px;
-    border-radius: 0;
+    border-radius: var(--hero-drop-radius, 16px);
     align-content: center;
   }
   @media (min-width: 768px) {
@@ -368,13 +418,13 @@ const config = {
     .wb-import-row:first-child + .wb-field:last-child:has(> textarea) { display: contents; }
     .wb-import-row:first-child + .wb-field:last-child > textarea { grid-column: 1 / -1; }
   }
-  :global(.utility:not([data-landing-category])) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
+  :global(:is(.utility:not([data-landing-category]), .app-empty .utility)) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
     background-color: var(--primary-tint);
     border-color: var(--primary);
     border-style: solid;
     box-shadow: inset 0 0 0 2px var(--primary);
   }
-  :global(.utility[data-landing-category]) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
+  :global(.utility[data-landing-category]) .wb-shell[data-wb-stage='landing'] .wb-input-panel.is-dragging {
     background-color: var(--hero-drop-bg);
     border: none;
     box-shadow: none;
@@ -406,23 +456,30 @@ const config = {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--canvas);
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:not(:disabled) {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #212121;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgb(18 29 57 / 8%);
     min-block-size: 52px;
     min-inline-size: min(13rem, 100%);
     padding: 12px 24px;
     font-size: 1.0625rem;
     font-weight: 600;
-    transition: none;
+    transition: background-color var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease);
   }
-  :global(.utility[data-landing-category]) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:not(:disabled) {
-    transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:not(:disabled):hover {
+    background: #f3f3f3;
+    border-color: #f3f3f3;
+    color: #212121;
+    box-shadow: 0 1px 3px rgb(18 29 57 / 8%);
   }
-  :global(.utility:not([data-landing-category])) .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:hover {
-    background: var(--primary-pressed);
-    border-color: var(--primary-pressed);
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:not(:disabled):active {
+    background: #e8e8e8;
+    border-color: #e8e8e8;
+    color: #212121;
+    box-shadow: 0 1px 2px rgb(18 29 57 / 6%);
   }
   .wb-shell[data-wb-stage='workspace'] .wb-drop-choose {
     transition: none;
@@ -461,7 +518,7 @@ const config = {
   }
   :global(body.tool-workspace-active) .wb-shell[data-wb-stage='app-empty'] {
     padding: var(--gutter);
-    background: var(--canvas);
+    background: var(--page-bg);
   }
   .wb-shell[data-wb-stage='workspace'] .wb-panel {
     border: 0;
@@ -495,6 +552,7 @@ const config = {
       border-inline-end: 0;
     }
     .wb-shell[data-wb-stage='workspace'] .wb-input-panel { border-inline-end: 1px solid var(--line); }
+    .wb-shell[data-wb-stage='workspace'] .wb-input-panel.wb-panel { border-inline-end: 1px solid var(--line); }
     .wb-shell[data-wb-stage='workspace'][data-calculator] .wb-grid { grid-template-columns: minmax(20rem, 40%) minmax(0, 1fr); }
     .wb-shell[data-wb-stage='workspace'][data-wb-hero='text'] :is(.wb-textarea, :global(.wb-pre)) {
       min-block-size: clamp(16rem, 40svh, 36rem);
@@ -530,7 +588,7 @@ const config = {
     border-color: var(--error);
   }
   .wb-shell[data-wb-stage='workspace'] .wb-panel .button:not(.wb-drop-choose) { border-radius: 0; }
-  .wb-shell[data-wb-stage='landing'] :is(.wb-run-btn, .wb-drop-choose) { border-radius: 0; }
+  .wb-shell[data-wb-stage='landing'] .wb-run-btn { border-radius: 0; }
   .wb-panel .button.secondary:not(.wb-drop-choose) { border-color: var(--line-strong); }
   .wb-panel .wb-field > label:not(.button, .wb-check) { font-weight: 600; font-size: .9375rem; }
   .wb-panel .wb-field.wb-import-row .wb-import-label { background: transparent; border-color: transparent; }

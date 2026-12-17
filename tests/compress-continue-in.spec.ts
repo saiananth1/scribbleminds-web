@@ -53,9 +53,10 @@ const OMITTED = [
   'PDF/A',
 ] as const;
 
-test('continue list shows five tools then expands to every implemented PDF tool', async ({ page }) => {
+test('upload from the landing page opens the app and the continue list expands', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page);
+  await expect(page).toHaveURL('/app/compress-pdf/');
   const nav = page.locator('[data-compress-continue]');
   await expect(nav).toBeVisible();
   await expect(nav).toContainText(/Or continue in/);
@@ -70,7 +71,7 @@ test('continue list shows five tools then expands to every implemented PDF tool'
     const box = await row.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     const href = await row.getAttribute('href');
-    expect(href).toMatch(/^\/pdf-tools\/.+\/$/);
+    expect(href).toMatch(/^\/app\/.+\/$/);
     expect(href).not.toContain('blob:');
   }
   // First-five order and destinations.
@@ -99,9 +100,9 @@ test('continue list shows five tools then expands to every implemented PDF tool'
   }
   // Expanded rows navigate to real tool pages with no blob carry.
   const mergeHref = await nav.locator('li a', { hasText: 'Merge' }).first().getAttribute('href');
-  expect(mergeHref).toBe('/pdf-tools/merge-pdf/');
+  expect(mergeHref).toBe('/app/merge-pdf/');
   await nav.locator('li a', { hasText: 'Merge' }).first().click();
-  await expect(page).toHaveURL(/\/pdf-tools\/merge-pdf\//);
+  await expect(page).toHaveURL('/app/merge-pdf/');
 
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page, 'again.pdf');

@@ -1,4 +1,5 @@
 ---
+import CatalogNoResults from '../components/CatalogNoResults.astro';
 import ToolFilter from '../components/ToolFilter.astro';
 import ToolGlyph from '../components/ToolGlyph.astro';
 import Icon from '../components/Icon.astro';
@@ -56,11 +57,11 @@ const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' '
   <div class="container workspace utility app-home">
     <header class="app-directory-heading">
       <h1>Tool workspace</h1>
-      <ToolFilter label={text.homepage.search} controls={searchableGrids} />
+      <ToolFilter label={text.homepage.search} controls={searchableGrids} showLabel={false} />
       <a class="app-category-jump" href="#app-more-heading">Browse by category <Icon name="arrow" size={18} /></a>
     </header>
     <p role="status" data-filter-status></p>
-    <p data-no-results hidden>{text.homepage.noResults}</p>
+    <CatalogNoResults />
     {directorySections.map(({ id, heading, items }, index) => (
       <>
         {index === 1 && (
@@ -106,7 +107,7 @@ const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' '
   }
   .app-directory-heading h1 { font-size: var(--tool-title); font-weight: 650; letter-spacing: -.045em; line-height: 1.15; }
   .app-home :global(.catalog-search-wrap) { margin: 0; }
-  .app-home :global(.search-field) { background: var(--canvas); }
+  .app-home :global(.search-field--catalog) { background: var(--canvas); }
   .app-category-jump {
     display: inline-flex;
     align-items: center;
@@ -119,7 +120,7 @@ const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' '
   .app-category-jump svg { transform: rotate(90deg); }
   .app-home:has([data-filter-status]:not(:empty)) .app-category-jump { display: none; }
   .app-home [data-filter-status]:not(:empty) { margin-block-start: 12px; color: var(--muted); }
-  .app-home section, .app-directory-categories, .app-home [data-no-results] { margin-block-start: 32px; }
+  .app-home section, .app-directory-categories, .app-home .catalog-no-results { margin-block-start: 32px; }
   .app-home [data-filter-status]:not(:empty) ~ .app-directory-categories { display: none; }
   .app-home [data-filter-status]:not(:empty) ~ section h2 { font-size: 1.125rem; }
   .app-home h2 {

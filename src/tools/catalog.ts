@@ -67,10 +67,9 @@ export function listTools(locale: Locale = defaultLocale, category?: ToolCategor
 
 /** Slugs with explicit SSR pages (they need response headers, so they are not
  * prerendered by the [category]/[slug] and app/[slug] dynamic routes). */
-export const ssrPageSlugs = new Set(['word-to-pdf', 'odt-to-pdf', 'pdf-to-word',
+export const ssrPageSlugs = new Set(['word-to-pdf', 'odt-to-pdf',
   'excel-to-pdf', 'powerpoint-to-pdf', 'ods-to-pdf', 'odp-to-pdf',
-  'pdf-to-excel', 'pdf-to-powerpoint', 'pdf-to-pdfa',
-  'rtf-to-pdf', 'zip-to-pdf']);
+  'pdf-to-pdfa', 'rtf-to-pdf', 'zip-to-pdf']);
 
 /** Direct lookup for explicitly routed pages (for example SSR office tools). */
 export function toolBySlug(slug: string, locale: Locale = defaultLocale): ToolDefinition {

@@ -1,17 +1,12 @@
 ---
-import Icon from './Icon.astro';
-interface Props { label: string; controls: string }
-const { label, controls } = Astro.props;
+import CatalogSearchBar from './CatalogSearchBar.astro';
+
+interface Props { label: string; controls: string; showLabel?: boolean }
+const { label, controls, showLabel = true } = Astro.props;
+const inputId = `tool-filter-${controls.split(/\s+/)[0]}`;
 ---
 <search class="catalog-search-wrap" data-tool-filter hidden>
-  <div class="search-label">
-    <label for="category-search">{label}</label>
-  </div>
-  <div class="search-field">
-    <Icon name="search" />
-    <input id="category-search" type="search" placeholder="Tool name or task" autocomplete="off" aria-controls={controls} />
-    <button type="button" hidden>Clear</button>
-  </div>
+  <CatalogSearchBar {inputId} {controls} {label} {showLabel} />
 </search>
 <script>
   import { defaultLocale, messages } from '../i18n';
@@ -19,10 +14,15 @@ const { label, controls } = Astro.props;
   const search = document.querySelector<HTMLElement>('[data-tool-filter]');
   if (search) {
     const input = search.querySelector('input')!;
-    const clear = search.querySelector('button')!;
-    const status = document.querySelector<HTMLElement>('[data-filter-status]')!;
-    const empty = document.querySelector<HTMLElement>('[data-no-results]')!;
-    const heading = document.querySelector<HTMLElement>('[data-filter-heading]');
+    const clear = search.querySelector<HTMLButtonElement>('.search-clear')!;
+    const root = search.closest<HTMLElement>('.catalog-page, .app-home') ?? document.body;
+    const status = root.querySelector<HTMLElement>('[data-filter-status]');
+    const empty = root.querySelector<HTMLElement>('[data-no-results]');
+    const queryLine = empty?.querySelector<HTMLElement>('[data-no-results-query]');
+    const suggestLabel = empty?.querySelector<HTMLElement>('[data-no-results-suggest-label]');
+    const suggestions = empty?.querySelector<HTMLUListElement>('[data-no-results-suggestions]');
+    const clearEmpty = empty?.querySelector<HTMLButtonElement>('[data-no-results-clear]');
+    const heading = root.querySelector<HTMLElement>('[data-filter-heading]');
     const all = heading?.textContent ?? '';
     const text = messages().homepage;
     const normalize = (value: string) => value.toLocaleLowerCase(defaultLocale).normalize('NFKD').replace(/\p{M}+/gu, '');
@@ -30,15 +30,25 @@ const { label, controls } = Astro.props;
       const grid = document.getElementById(id)!;
       return {
         section: grid.closest<HTMLElement>('[data-filter-section]'),
+        grid,
         items: [...grid.querySelectorAll<HTMLLIElement>(':scope > li')].map((item) => ({
           item,
           keywords: normalize(`${item.textContent} ${item.dataset.keywords}`),
         })),
       };
     });
+    const allItems = groups.flatMap((group) => group.items);
+    const catalogSection = groups[0]?.grid.closest<HTMLElement>('.catalog-section');
+
+    function clearSearch() {
+      input.value = '';
+      input.focus();
+      filter();
+    }
 
     function filter() {
       const terms = normalize(input.value).match(/[\p{L}\p{N}]+/gu) ?? [];
+      const searching = terms.length > 0;
       let matches = 0;
       for (const { items, section } of groups) {
         let found = 0;
@@ -46,20 +56,62 @@ const { label, controls } = Astro.props;
           item.hidden = !terms.every((term) => keywords.includes(term));
           if (!item.hidden) found++;
         }
-        if (section) section.hidden = !found;
+        if (section) section.hidden = searching && !found;
         matches += found;
       }
       clear.hidden = !input.value;
-      empty.hidden = matches > 0;
-      status.textContent = '';
-      if (heading) heading.textContent = terms.length ? text.results : all;
+      const noMatches = searching && matches === 0;
+      if (empty) {
+        empty.hidden = !noMatches;
+        if (queryLine) {
+          const raw = input.value.trim();
+          queryLine.textContent = raw ? text.noResultsFor(raw) : text.noResultsTitle;
+        }
+        if (suggestions) {
+          suggestions.replaceChildren();
+          let showSuggestions = false;
+          if (noMatches && terms.length) {
+            const ranked = allItems
+              .map(({ item, keywords }) => ({
+                item,
+                score: terms.filter((term) => keywords.includes(term)).length,
+              }))
+              .filter((row) => row.score > 0)
+              .sort((a, b) => b.score - a.score)
+              .slice(0, 4);
+            for (const { item } of ranked) {
+              const link = item.querySelector('a');
+              const img = item.querySelector('img');
+              if (!link || !img) continue;
+              const li = document.createElement('li');
+              const a = document.createElement('a');
+              a.className = 'catalog-no-results__suggestion';
+              a.href = link.href;
+              a.append(img.cloneNode(true), document.createTextNode(link.textContent ?? ''));
+              li.append(a);
+              suggestions.append(li);
+              showSuggestions = true;
+            }
+          }
+          suggestions.hidden = !showSuggestions;
+          if (suggestLabel) suggestLabel.hidden = !showSuggestions;
+        }
+      }
+      catalogSection?.classList.toggle('is-filter-empty', noMatches);
+      root.classList.toggle('is-filter-empty', noMatches);
+      status && (status.textContent = '');
+      if (heading) heading.textContent = searching ? text.results : all;
     }
 
     input.addEventListener('input', filter);
-    clear.addEventListener('click', () => {
-      input.value = '';
+    clear.addEventListener('click', clearSearch);
+    clearEmpty?.addEventListener('click', clearSearch);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.activeElement === input) clearSearch();
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      if ((event.target as Element).closest('input, textarea, select, [contenteditable]')) return;
+      event.preventDefault();
       input.focus();
-      filter();
     });
     search.hidden = false;
     filter();

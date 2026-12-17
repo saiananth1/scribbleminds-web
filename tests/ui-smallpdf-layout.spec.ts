@@ -248,7 +248,7 @@ test('PDF previews paginate, zoom, and scroll with the document', async ({ page 
   )).toBe(true);
 });
 
-test('workspace rail groups every tool by category with hover previews and click-to-pin lists', async ({ page, isMobile }) => {
+test('workspace rail expands tool lists on click and closes with the panel button', async ({ page, isMobile }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   const sourcePdf = await PDFDocument.create();
   sourcePdf.addPage([200, 200]);
@@ -278,36 +278,83 @@ test('workspace rail groups every tool by category with hover previews and click
   await expect(pdfSummary).toHaveAttribute('aria-expanded', 'false');
   await expect(rail.getByRole('link', { name: 'More', exact: true })).toHaveCount(0);
 
-  // Hover opens the actual tool list without pinning it; moving away closes it.
+  const pdfPanel = pdfGroup.locator('.rail-panel');
   await pdfSummary.hover();
-  await expect(pdfGroup.locator('details')).toHaveAttribute('open', '');
-  await expect(pdfSummary).toHaveAttribute('aria-expanded', 'true');
-  await expect(pdfGroup.getByRole('link', { name: 'Compress PDF', exact: true })).toBeVisible();
-  await page.locator('.site-header .app-header-title').hover();
-  await expect(pdfGroup.locator('details')).not.toHaveAttribute('open', '');
+  await expect(pdfPanel).toBeHidden();
+  await pdfSummary.focus();
+  await expect(pdfPanel).toBeHidden();
 
-  // Click pins the list open; another group replaces it and stays open on mouse leave.
   await pdfSummary.click();
-  await expect(pdfGroup.locator('details')).toHaveAttribute('open', '');
-  const imageSummary = rail.locator('[data-category="image"] summary');
-  await imageSummary.click();
-  await expect(pdfGroup.locator('details')).not.toHaveAttribute('open', '');
+  await expect(pdfSummary).toHaveAttribute('aria-expanded', 'true');
+  await expect(pdfPanel).toBeVisible();
+  await expect(pdfPanel).toHaveCSS('background-color', await rail.evaluate(el => getComputedStyle(el).backgroundColor));
+  expect((await pdfPanel.boundingBox())!.x).toBe(railBox!.x + railBox!.width);
+  const currentTool = pdfPanel.getByRole('link', { name: 'Compress PDF', exact: true });
+  await expect(currentTool).toHaveAttribute('aria-current', 'page');
+  const currentIcon = currentTool.locator('img');
+  await expect(currentIcon).toHaveAttribute('src', /\/icons\/tools\/compress-pdf\.svg/);
+  await expect.poll(() => currentIcon.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(pdfPanel.locator('ul a > img')).toHaveCount(await pdfPanel.locator('ul a').count());
+  for (const item of [pdfSummary, currentTool]) {
+    await expect(item).toHaveCSS('background-color', 'rgb(38, 84, 236)');
+    await expect(item).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(item).toHaveCSS('font-weight', '700');
+    await expect(item).toHaveCSS('border-radius', '10px');
+    await expect(item).toHaveCSS('box-shadow', 'none');
+  }
+  await expect(pdfSummary.locator('svg')).toHaveCSS('stroke', 'rgb(255, 255, 255)');
+  const close = pdfPanel.getByRole('button', { name: /Close PDF tools/i });
+  await close.scrollIntoViewIfNeeded();
+  const tools = pdfPanel.getByRole('list');
+  await tools.evaluate(list => { list.scrollTop = list.scrollHeight; });
+  expect(await tools.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
+  await expect(close).toBeInViewport();
+
   const imageGroup = rail.locator('[data-category="image"]');
-  await expect(imageGroup.locator('details')).toHaveAttribute('open', '');
-  await expect(imageGroup.getByRole('link', { name: 'Resize image', exact: true })).toBeVisible();
+  const imageSummary = imageGroup.locator('summary');
+  const imagePanel = imageGroup.locator('.rail-panel');
+  await imageSummary.hover();
+  await expect(imagePanel).toBeHidden();
+  await expect(pdfPanel).toBeVisible();
+  await expect(imageSummary).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.08)');
+  await expect(imageSummary).toHaveCSS('border-radius', '10px');
+  await imageSummary.click();
+  await expect(pdfPanel).toBeHidden();
+  const resizeTool = imagePanel.getByRole('link', { name: 'Resize image', exact: true });
+  await expect(resizeTool).toBeVisible();
+  await expect(imageSummary).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.1)');
+  await expect(imageSummary).toHaveCSS('border-radius', '10px');
+  await expect(pdfSummary).toHaveCSS('background-color', 'rgb(38, 84, 236)');
+  await expect(resizeTool.locator('img')).toHaveAttribute('src', /\/icons\/tools\/resize-image\.svg/);
   await page.locator('.site-header .app-header-title').hover();
-  await expect(imageGroup.locator('details')).toHaveAttribute('open', '');
+  await expect(imagePanel).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(imageGroup.locator('details')).not.toHaveAttribute('open', '');
+  await expect(imagePanel).toBeHidden();
   await expect(imageSummary).toBeFocused();
 
-  // The current tool remains identifiable inside its category list.
+  await pdfSummary.press('Enter');
+  await expect(pdfPanel).toBeVisible();
+  await close.click();
+  await expect(pdfPanel).toBeHidden();
+  await expect(pdfSummary).toHaveAttribute('aria-expanded', 'false');
+  await expect(pdfSummary).toBeFocused();
+
+  await pdfSummary.press('Space');
+  await expect(pdfPanel).toBeVisible();
+  await pdfPanel.getByRole('link', { name: 'PDF Header & Footer Stamp', exact: false }).click();
+  await expect(page).toHaveURL('/app/pdf-header-footer/');
+
+  await page.goto('/app/');
   await pdfSummary.click();
-  await expect(pdfGroup.getByRole('link', { name: 'Compress PDF', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(pdfPanel).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search tools' }).click();
+  await expect(pdfPanel).toBeHidden();
 });
 
 test('app workspace lists every tool in card grids inside the app shell', async ({ page, isMobile }) => {
   await page.goto('/app/');
+  const openAppAction = page.locator('.site-header .header-action');
+  await expect(openAppAction).toHaveCount(0);
   await expect(page.locator('.site-header [data-tools-menu]')).toBeHidden();
   await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Upload again' })).toHaveCount(0);
@@ -363,6 +410,7 @@ test('app workspace lists every tool in card grids inside the app shell', async 
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('.site-footer')).toBeHidden();
   await expect(page.locator('.site-header .app-header-title')).toHaveText('Merge PDFs');
+  await expect(openAppAction).toHaveCount(0);
   await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
 
   const firstPdf = await PDFDocument.create();
@@ -376,6 +424,7 @@ test('app workspace lists every tool in card grids inside the app shell', async 
     { name: 'two.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await secondPdf.save()) },
   ]);
   await expect(page.locator('body')).not.toHaveClass(/app-empty/);
+  await expect(openAppAction).toHaveCount(0);
   await expect(page.locator('.site-header').getByRole('button', { name: 'Reset tool' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add more files' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset tool' }).click();
@@ -586,12 +635,20 @@ test('all select dropdowns and header dropdown triggers render at consistent 44p
   }
 
   await page.goto('/pdf-tools/pdf-converter/');
-  const heroRadii = await page.evaluate(() => ({
-    drop: getComputedStyle(document.querySelector('.tool-hero-drop')!).borderRadius,
-    choose: getComputedStyle(document.querySelector('.hero-choose')!).borderRadius,
-  }));
+  await expect(page.locator('.hero-choose').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const heroRadii = await page.evaluate(() => {
+    const choose = getComputedStyle(document.querySelector('.hero-choose')!);
+    return {
+      drop: getComputedStyle(document.querySelector('.tool-hero-drop')!).borderRadius,
+      choose: choose.borderRadius,
+      chooseBackground: choose.backgroundColor,
+      chooseShadow: choose.boxShadow,
+    };
+  });
   expect(heroRadii.drop).toBe('0px');
-  expect(heroRadii.choose).toBe('0px');
+  expect(heroRadii.choose).toBe('12px');
+  expect(heroRadii.chooseBackground).toBe('rgb(255, 255, 255)');
+  expect(heroRadii.chooseShadow).toContain('rgba(18, 29, 57, 0.08) 0px 1px 3px');
 
   await page.goto('/pdf-tools/images-to-pdf/');
   await page.locator('input[type=file]').first().setInputFiles(pngFixture);
@@ -776,12 +833,43 @@ test('workbench tools and interactive studios follow strict two-screen flow with
   await expect(page.locator('.tool-marketing-stack')).toBeHidden();
 });
 
-test('each input type fills one row before the description and guide', async ({ page, isMobile }) => {
-  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+test('category and tool landing banners share an inset frame and centered controls', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 320, height: 844 } : { width: 1440, height: 900 });
+  await page.goto('/pdf-tools/');
+  const getFrame = (hero: Element) => ({
+    top: Math.round(hero.getBoundingClientRect().top),
+    left: Math.round(hero.getBoundingClientRect().left),
+    width: Math.round(hero.getBoundingClientRect().width),
+    background: getComputedStyle(hero).backgroundColor,
+    padding: getComputedStyle(hero).padding,
+    radius: getComputedStyle(hero).borderRadius,
+    frameRadius: getComputedStyle(hero, '::before').borderRadius,
+    frameStyle: getComputedStyle(hero, '::before').borderStyle,
+  });
+  const listingFrame = await page.locator('.category-heading').evaluate(getFrame);
+  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  const headerBottom = await page.locator('.site-header').evaluate((header) => Math.round(header.getBoundingClientRect().bottom));
+  expect(listingFrame).toMatchObject({ frameStyle: 'dashed', frameRadius: '10px', radius: '16px' });
+  expect(listingFrame.top).toBeGreaterThan(headerBottom);
+  expect(listingFrame.left).toBeGreaterThan(0);
+  expect(listingFrame.left * 2 + listingFrame.width).toBe(pageWidth);
+  const listingIcon = await page.locator('.category-heading .category-title > svg').boundingBox();
+  const iconSize = isMobile ? 40 : 54;
+  expect(listingIcon).toMatchObject({ width: iconSize, height: iconSize });
+  const search = page.getByRole('searchbox', { name: 'Search this category' });
+  await expect(search).toBeVisible();
+  const searchBox = (await page.locator('.category-heading .search-field').boundingBox())!;
+  expect(searchBox.x).toBeGreaterThan(0);
+  expect(searchBox.x + searchBox.width / 2).toBeCloseTo(pageWidth / 2);
+  await search.fill('merge pdf');
+  const grid = page.locator('#category-grid');
+  await expect(grid.getByRole('link', { name: /Merge PDFs/ })).toBeVisible();
+  await expect(grid.getByRole('link', { name: /Compress PDF/ })).toBeHidden();
+
   const routes = [
     '/image-tools/compress-image/',
     '/pdf-tools/pdf-converter/',
-    '/pdf-tools/merge-pdf/',
+    '/pdf-tools/pdf-header-footer/',
     '/text-tools/word-count/',
     '/text-tools/markdown-preview/',
     '/utilities-tools/stopwatch/',
@@ -789,32 +877,42 @@ test('each input type fills one row before the description and guide', async ({ 
   ];
   for (const path of routes) {
     await page.goto(path);
-    const metrics = await page.evaluate(() => {
-      const container = document.querySelector<HTMLElement>('.utility')!;
-      const heading = document.querySelector<HTMLElement>('.utility-heading')!;
-      const hero = document.querySelector<HTMLElement>('.tool-hero-drop, .wb-shell[data-wb-stage="landing"] .wb-input-panel, .studio label.studio-drop')!;
-      const subLead = document.querySelector<HTMLElement>('.sub-lead')!;
-      const containerBox = container.getBoundingClientRect();
-      const headingBox = heading.getBoundingClientRect();
-      const heroBox = hero.getBoundingClientRect();
-      const subLeadBox = subLead.getBoundingClientRect();
+    const hero = page.locator('.tool-landing-stack');
+    expect(await hero.locator('.tool-landing-glyph').boundingBox(), path).toMatchObject({ width: iconSize, height: iconSize });
+    await expect(hero.locator('.catalog-lead'), path).toHaveText(/\S/);
+    if (path === '/pdf-tools/pdf-header-footer/') {
+      await expect(hero.locator('.wb-file-status')).toHaveText('Or drop a file here');
+      await expect(hero.locator('.wb-file-status')).toBeVisible();
+    }
+    const action = hero.locator(':is(.hero-choose, .wb-drop-choose, .wb-run-btn):visible').first();
+    await expect(action, path).toBeVisible();
+    await expect(action, path).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const frame = await hero.evaluate(getFrame);
+    expect(frame, path).toEqual({ ...listingFrame, background: path.startsWith('/pdf-tools/') ? listingFrame.background : frame.background });
+    const metrics = await action.evaluate((cta) => {
+      const hero = cta.closest('.tool-landing-stack')!;
+      const icon = hero.querySelector('.tool-landing-glyph')!.getBoundingClientRect();
+      const heading = hero.querySelector('h1')!;
+      const title = heading.getBoundingClientRect();
+      const lead = hero.querySelector('.catalog-lead')!.getBoundingClientRect();
+      const button = cta.getBoundingClientRect();
+      const banner = hero.getBoundingClientRect();
+      const frameBottom = banner.bottom - parseFloat(getComputedStyle(hero, '::before').bottom);
+      const hints = [...hero.querySelectorAll('.drag-hint, .wb-file-status')]
+        .map((hint) => hint.getBoundingClientRect())
+        .filter((hint) => hint.width && hint.height);
+      const range = document.createRange();
+      range.selectNodeContents(heading);
+      const center = (rect: DOMRect) => rect.left + rect.width / 2;
       return {
-        headingHasSubLead: Boolean(heading.querySelector('.sub-lead')),
-        containerWidth: Math.round(containerBox.width),
-        heroWidth: Math.round(heroBox.width),
-        heroHeight: Math.round(heroBox.height),
-        heroTop: Math.round(heroBox.top),
-        headingBottom: Math.round(headingBox.bottom),
-        subLeadTop: Math.round(subLeadBox.top),
-        heroBottom: Math.round(heroBox.bottom),
-        heroRadius: getComputedStyle(hero).borderRadius,
+        centered: [icon, title, lead, button].every((box) => Math.abs(center(box) - center(banner)) < 2),
+        stacked: icon.bottom <= title.top && title.bottom <= lead.top && lead.bottom <= button.top,
+        hintInsideFrame: hints.every((hint) => hint.top >= button.bottom && frameBottom - hint.bottom >= 12),
+        titleLines: range.getClientRects().length,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
-    expect(metrics.headingHasSubLead, `${path} should not explain before upload`).toBe(false);
-    expect(metrics.heroWidth, `${path} hero should span full row`).toBeGreaterThanOrEqual(metrics.containerWidth - 2);
-    expect(metrics.heroHeight, `${path} hero height`).toBeGreaterThanOrEqual(isMobile ? 260 : 320);
-    expect(metrics.heroTop, `${path} hero sits below heading`).toBeGreaterThanOrEqual(metrics.headingBottom - 2);
-    expect(metrics.subLeadTop, `${path} sub-lead sits below hero`).toBeGreaterThanOrEqual(metrics.heroBottom - 2);
-    expect(metrics.heroRadius, `${path} hero border-radius`).toBe('0px');
+    expect(metrics, path).toMatchObject({ centered: true, stacked: true, hintInsideFrame: true, overflow: false });
+    if (!isMobile) expect(metrics.titleLines, path).toBe(1);
   }
 });

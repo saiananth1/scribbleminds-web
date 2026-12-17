@@ -2,9 +2,10 @@
 import '@fontsource-variable/inter/wght.css';
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
+import ToolGlyph from '../components/ToolGlyph.astro';
 import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
 import { categoryPath, listTools, toolPath } from '../tools/catalog';
-import { toolCategories } from '../tools/types';
+import { toolCategories, type IconName } from '../tools/types';
 
 interface Props {
   title: string;
@@ -43,15 +44,16 @@ const allTools = new Map(listTools(locale).map((t) => [t.slug, t]));
 
 const pickLinks = (slugs: readonly string[]) =>
   slugs.map((slug) => allTools.get(slug)).filter((t): t is NonNullable<typeof t> => Boolean(t)).map((t) => ({
+    slug: t.slug,
     label: t.copy[locale].title,
     href: toolPath(t, locale),
   }));
 
-const megaGroups = [
-  { title: 'Compress & Convert', items: pickLinks(['pdf-converter', 'compress-pdf', 'pdf-to-jpg', 'pdf-to-png', 'images-to-pdf', 'scan-to-pdf']) },
-  { title: 'Organize & Pages', items: pickLinks(['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf-pages', 'crop-pdf-pages', 'extract-pdf-pages', 'delete-pdf-pages']) },
-  { title: 'Edit, Sign & Protect', items: pickLinks(['pdf-viewer', 'number-pdf-pages', 'watermark-pdf', 'sign-pdf', 'protect-pdf', 'unlock-pdf']) },
-  { title: 'Documents & Image Edit', items: pickLinks(['txt-to-pdf', 'csv-to-pdf', 'html-to-pdf', 'compress-image', 'resize-image', 'crop-image', 'remove-image-background']) },
+const megaGroups: { title: string; icon: IconName; items: ReturnType<typeof pickLinks> }[] = [
+  { title: 'Compress & Convert', icon: 'compress', items: pickLinks(['pdf-converter', 'compress-pdf', 'pdf-to-jpg', 'pdf-to-png', 'images-to-pdf', 'scan-to-pdf']) },
+  { title: 'Organize & Pages', icon: 'layers', items: pickLinks(['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf-pages', 'crop-pdf-pages', 'extract-pdf-pages', 'delete-pdf-pages']) },
+  { title: 'Edit, Sign & Protect', icon: 'signature', items: pickLinks(['pdf-viewer', 'number-pdf-pages', 'watermark-pdf', 'sign-pdf', 'protect-pdf', 'unlock-pdf']) },
+  { title: 'Documents & Image Edit', icon: 'convert', items: pickLinks(['txt-to-pdf', 'csv-to-pdf', 'html-to-pdf', 'compress-image', 'resize-image', 'crop-image', 'remove-image-background']) },
 ];
 
 const guideLink = { label: text.guides, href: localizedPath('/guides/', locale) };
@@ -127,10 +129,18 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
               <div class="mega-grid">
                 {megaGroups.map((group) => (
                   <div class="mega-col">
-                    <p class="mega-heading">{group.title}</p>
+                    <p class="mega-heading">
+                      <Icon name={group.icon} size={16} />
+                      {group.title}
+                    </p>
                     <ul>
                       {group.items.map((item) => (
-                        <li><a href={item.href} aria-current={current(item.href)}>{item.label}</a></li>
+                        <li>
+                          <a href={item.href} class="mega-tool-link" aria-current={current(item.href)}>
+                            <ToolGlyph slug={item.slug} size={22} className="mega-tool-icon" loading="lazy" />
+                            {item.label}
+                          </a>
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -151,6 +161,11 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             {appShell ? 'All tools' : 'Open app'}
           </a>
         </div>
+        {!appShell && (
+          <div class="header-right">
+            <a href={appHome} class="header-action button">Open app</a>
+          </div>
+        )}
         <details class="app-nav">
           <summary aria-label="Workspace menu"><Icon name="menu" size={20} /></summary>
           <nav aria-label="Workspace navigation">
@@ -173,7 +188,12 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
               ))}
             </div>
             <div class="mobile-links">
-              {mobileShortcuts.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+              {mobileShortcuts.map((item) => (
+                <a href={item.href} class="mega-tool-link" aria-current={current(item.href)}>
+                  <ToolGlyph slug={item.slug} size={22} className="mega-tool-icon" loading="lazy" />
+                  {item.label}
+                </a>
+              ))}
             </div>
           </nav>
         </details>
@@ -306,7 +326,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     text-decoration-thickness: 2px;
   }
   .header-action.button { border-radius: 9px; font-weight: 600; padding-inline: 22px; font-size: 0.9375rem; }
-  .header-action.button[aria-current] { background: var(--deep-blue); border-color: var(--deep-blue); text-decoration: underline; }
   .tools-trigger {
     padding-inline: 12px;
     border-radius: 8px;
@@ -350,9 +369,30 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  .mega-heading { color: var(--muted); padding-inline: 8px; margin-block-end: 8px; }
+  .mega-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    padding-inline: 8px;
+    margin-block-end: 8px;
+  }
+  .mega-heading :global(svg) { flex-shrink: 0; color: var(--primary); }
   .mega-col ul, .footer-columns ul { list-style: none; padding: 0; }
-  .mega-col a { font-weight: 400; }
+  .mega-col a, .mega-tool-link { font-weight: 400; }
+  .mega-tool-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-radius: 8px;
+  }
+  .mega-tool-link :global(.mega-tool-icon) {
+    flex-shrink: 0;
+    inline-size: 22px;
+    block-size: 22px;
+    object-fit: contain;
+  }
   .mega-footer { display: flex; gap: 24px; }
   .mega-footer a { padding-inline: 8px; color: var(--primary); }
   .mobile-nav nav { inset-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter); border-inline: 0; }
@@ -414,9 +454,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
 
   /* The editing screen shares its header and rail with the app. */
-  body.app-shell {
-    background: var(--canvas-soft);
-  }
   body:is(.tool-workspace-active, .app-shell) {
     --workspace-inset: 12px;
     --workspace-leading: calc(var(--workspace-inset) + var(--touch) + 6px);
@@ -442,26 +479,22 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   body:is(.tool-workspace-active, .app-shell) .desktop-nav,
   body:is(.tool-workspace-active, .app-shell) .mobile-nav,
   body:is(.tool-workspace-active, .app-shell) .mobile-nav[open],
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:not(:last-child),
   body:is(.tool-workspace-active, .app-shell) .site-footer {
     display: none !important;
   }
-  body:is(.tool-workspace-active, .app-shell) .header-right {
+  body.tool-workspace-active .header-right {
     display: flex;
     flex-shrink: 0;
   }
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action {
+  body.tool-workspace-active .header-right .header-action {
     background: var(--canvas);
     color: var(--ink);
     border: 1px solid var(--line-strong);
   }
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:hover {
+  body.tool-workspace-active .header-right .header-action:hover {
     border-color: var(--primary);
     background: var(--hover);
     color: var(--primary);
-  }
-  body.app-shell .header-right:has(.header-action[aria-current='page']) {
-    display: none;
   }
   body:is(.tool-workspace-active, .app-shell) .app-mobile-brand {
     display: inline-grid;
@@ -512,7 +545,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   @media (max-width: 767.98px) {
     body:is(.tool-workspace-active, .app-shell) .header-left { margin-inline-end: auto; gap: 6px; }
-    body:is(.tool-workspace-active, .app-shell) .header-action.button { padding-inline: 10px; }
+    body.tool-workspace-active .header-action.button { padding-inline: 10px; }
     body:is(.tool-workspace-active, .app-shell) .app-header-title { font-size: 1rem; }
     body:is(.tool-workspace-active, .app-shell) .app-nav { display: block; flex-shrink: 0; }
     .app-nav summary {

@@ -69,7 +69,9 @@ test('picker comes first, followed by format choices, recovery guidance and acce
   await expect(page.locator('.utility-heading .sub-lead')).toHaveCount(0);
   await expect(page.locator('.tool-marketing-stack .sub-lead')).toBeVisible();
   await expect(page.locator('.tool-hero-drop')).toHaveCSS('border-radius', '0px');
-  await expect(page.locator('.hero-choose')).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.hero-choose')).toHaveCSS('border-radius', '12px');
+  await expect(page.locator('.hero-choose')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.hero-choose')).toHaveCSS('box-shadow', 'rgba(18, 29, 57, 0.08) 0px 1px 3px 0px');
   await expect(page.locator('.steps li')).toHaveCount(3);
   await expect(page.locator('.choices')).toContainText('Transparent areas turn white');
   await expect(page.locator('.checks')).toContainText('Allow smaller dimensions');

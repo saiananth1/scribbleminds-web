@@ -1,4 +1,4 @@
-import { messages, type Locale } from '../i18n';
+import { localizedPath, messages, type Locale } from '../i18n';
 
 type PreviewSession = { release(): void };
 
@@ -179,6 +179,47 @@ function buildCompareBar(onChange: (mode: 'before' | 'after') => void) {
   return group;
 }
 
+function attachPdfPanning(pages: HTMLElement) {
+  let drag: { pointer: number; x: number; scrollLeft: number } | undefined;
+  const update = () => {
+    const canPan = pages.scrollWidth > pages.clientWidth;
+    pages.toggleAttribute('data-pan-x', canPan);
+    pages.tabIndex = canPan ? 0 : -1;
+  };
+  pages.setAttribute('role', 'group');
+  pages.setAttribute('aria-label', 'PDF pages');
+  const observer = new ResizeObserver(update);
+  observer.observe(pages);
+
+  pages.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !pages.hasAttribute('data-pan-x')) return;
+    if (!(event.target instanceof Element) || !event.target.closest('.preview-paper')) return;
+    event.preventDefault();
+    pages.focus({ preventScroll: true });
+    drag = { pointer: event.pointerId, x: event.clientX, scrollLeft: pages.scrollLeft };
+    pages.setPointerCapture(event.pointerId);
+    pages.setAttribute('data-panning', '');
+  });
+  pages.addEventListener('pointermove', event => {
+    if (drag?.pointer === event.pointerId) pages.scrollLeft = drag.scrollLeft + drag.x - event.clientX;
+  });
+  pages.addEventListener('lostpointercapture', event => {
+    if (drag?.pointer !== event.pointerId) return;
+    drag = undefined;
+    pages.removeAttribute('data-panning');
+  });
+
+  pages.addEventListener('wheel', event => {
+    if (!event.shiftKey || event.ctrlKey || event.deltaX || !event.deltaY || !pages.hasAttribute('data-pan-x')) return;
+    event.preventDefault();
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? pages.clientWidth : 1;
+    pages.scrollLeft += event.deltaY * unit;
+  }, { passive: false });
+
+  return { update, release: () => observer.disconnect() };
+}
+
 export async function renderFilePreview(
   stage: HTMLElement, meta: HTMLElement, files: readonly File[], locale: Locale,
 ) {
@@ -244,9 +285,11 @@ export async function renderFilePreview(
         return;
       }
       pages.dataset.pageCount = String(pdf.pageCount);
+      const panning = attachPdfPanning(pages);
       let rendered: { release(): void }[] = [];
       session = {
         release() {
+          panning.release();
           for (const page of rendered) page.release();
           rendered = [];
           void pdf.close().catch(() => {});
@@ -291,6 +334,7 @@ export async function renderFilePreview(
           pages.append(frame);
           rendered.push(output);
         }
+        panning.update();
         syncControls();
       };
       const repaint = () => paintPdfPages(fitScale * ZOOM_STEPS[zoomIndex]);
@@ -406,17 +450,23 @@ export function releaseFilePreview(stage: HTMLElement) {
   clearPreview(stage);
 }
 
+export function showAppWorkspaceUrl(slug: string, locale: Locale) {
+  const path = localizedPath(`/app/${slug}/`, locale);
+  if (window.location.pathname !== path) window.history.replaceState(window.history.state, '', path);
+}
+
 export function showGenericWorkspace(form: HTMLFormElement, files: readonly File[]) {
   const shell = form.querySelector<HTMLElement>('[data-generic-workspace]');
   const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
   const meta = form.querySelector<HTMLElement>('[data-generic-meta]');
   const title = form.querySelector<HTMLElement>('[data-generic-title]');
   if (!shell || !stage || !meta || !files.length) return;
-  const locale = (JSON.parse(form.dataset.browserTool!) as { locale: Locale }).locale;
+  const { slug, locale } = JSON.parse(form.dataset.browserTool!) as { slug: string; locale: Locale };
 
   shell.hidden = false;
   document.body.classList.remove('app-empty');
   document.body.classList.add('tool-workspace-active');
+  if (slug === 'compress-pdf') showAppWorkspaceUrl(slug, locale);
   void renderFilePreview(stage, meta, files, locale);
   title?.focus({ preventScroll: true });
 }

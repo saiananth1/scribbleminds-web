@@ -15,10 +15,7 @@ export default defineConfig({
   site: siteOrigin?.origin,
   // The development toolbar covers the PDF viewer's zoom controls in Playwright.
   devToolbar: { enabled: process.env.NODE_ENV !== 'test' },
-  // Astro's built-in cross-site POST check is off: the Office job API does
-  // its own Host-based same-origin validation (see office/server/origin.ts).
-  // Prerendered pages are unaffected (the check only gates on-demand POST routes).
-  security: { allowedDomains, checkOrigin: false },
+  security: { allowedDomains },
   output: 'static',
   integrations: [pdfAssets(), officeAssets()],
   adapter: node({ mode: 'standalone' }),

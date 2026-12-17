@@ -63,7 +63,8 @@ export type IconName =
   | 'social'
   | 'media'
   | 'career'
-  | 'copy';
+  | 'copy'
+  | 'close';
 
 export type ArtworkVariant =
   | 'convert-pdf'

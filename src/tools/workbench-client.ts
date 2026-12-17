@@ -1,4 +1,6 @@
+import type { Locale } from '../i18n';
 import { loadWorkbenchSuite } from './suite/loader';
+import { releaseFilePreview, renderFilePreview, showAppWorkspaceUrl } from './tool-workspace';
 import type { WorkbenchOutput, WorkbenchSuiteId } from './types';
 
 interface WorkbenchConfig {
@@ -7,6 +9,7 @@ interface WorkbenchConfig {
   action: string;
   liveRun: boolean;
   heroMode?: 'file' | 'text' | 'launch';
+  locale: Locale;
 }
 
 type WorkbenchStage = 'landing' | 'app-empty' | 'workspace';
@@ -22,7 +25,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const statusEl = form.querySelector<HTMLElement>('[data-wb-status]')!;
   const errorEl = form.querySelector<HTMLElement>('[data-wb-error]')!;
   const runBtn = form.querySelector<HTMLButtonElement>('[data-wb-run]')!;
-  const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]')!;
+  const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
   const outputMetaEl = form.querySelector<HTMLElement>('[data-wb-meta]')!;
   const outputStageEl = form.querySelector<HTMLElement>('[data-wb-output]')!;
   const outputActionsEl = form.querySelector<HTMLElement>('[data-wb-actions]')!;
@@ -30,12 +33,16 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
   const fileDrop = form.querySelector<HTMLElement>('[data-wb-drop]');
   const fileLabel = form.querySelector<HTMLElement>('[data-wb-file-label]');
+  const pdfPreview = form.querySelector<HTMLElement>('[data-wb-preview]');
+  const previewMeta = pdfPreview?.querySelector<HTMLElement>('[data-generic-meta]');
+  const headerLabel = pdfPreview && form.querySelector<HTMLInputElement>('input[name="text"][data-wb-field]');
+  const footerLabel = pdfPreview && form.querySelector<HTMLInputElement>('input[name="footer"][data-wb-field]');
   const importInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-import]');
   const shell = form.closest<HTMLElement>('.wb-shell');
   const appMode = form.dataset.wbApp === 'true';
   const developerTool = form.dataset.wbCategory === 'developer';
 
-  let stage: WorkbenchStage = appMode ? 'workspace' : 'landing';
+  let stage: WorkbenchStage = appMode ? (form.dataset.wbStage === 'app-empty' ? 'app-empty' : 'workspace') : 'landing';
   let selectedFiles: File[] = [];
   let objectUrls: string[] = [];
   let timer = 0;
@@ -44,6 +51,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
   let queuedSilent = true;
   let runId = 0;
   let editVersion = 0;
+  let stampPreviewReady: Promise<void> | undefined;
 
   const setStage = (next: WorkbenchStage, focusWorkspace = false) => {
     stage = next;
@@ -52,7 +60,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     if (next === 'workspace') {
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');
-      if (focusWorkspace && !appMode) {
+      if (focusWorkspace) {
         form.querySelector<HTMLElement>('[data-wb-title]')?.focus();
       }
     } else if (next === 'app-empty') {
@@ -328,35 +336,77 @@ export function mountWorkbench(form: HTMLFormElement): void {
     timer = window.setTimeout(() => { void execute(true); }, delay);
   };
 
+  const invalidateResult = () => {
+    runId += 1;
+    rerunQueued = false;
+    showError('');
+    renderOutput({});
+    setStatus('');
+  };
+
+  headerLabel?.addEventListener('input', invalidateResult);
+  footerLabel?.addEventListener('input', invalidateResult);
+
+  const selectFiles = (files: File[]) => {
+    selectedFiles = files;
+    updateFileSelection(files);
+    if (pdfPreview) invalidateResult();
+    if (!files.length) return;
+    const entering = stage !== 'workspace';
+    if (entering) setStage('workspace', stage === 'app-empty' || Boolean(pdfPreview));
+    if (pdfPreview && previewMeta) {
+      showAppWorkspaceUrl(config.slug, config.locale);
+      if (headerLabel && footerLabel) {
+        stampPreviewReady ??= import('./pdf/stamp-preview')
+          .then(({ attachHeaderFooterPreview }) => attachHeaderFooterPreview(pdfPreview, headerLabel, footerLabel))
+          .catch(() => {
+            stampPreviewReady = undefined;
+            if (stage === 'workspace' && !running) setStatus('Could not load the live stamp preview.');
+          });
+      }
+      void renderFilePreview(pdfPreview, previewMeta, files, config.locale);
+    }
+    if (config.liveRun) scheduleRun(entering ? 0 : 60);
+    else setStatus('');
+  };
+
   if (fileInput) {
     fileInput.addEventListener('change', () => {
-      selectedFiles = fileInput.files ? [...fileInput.files] : [];
-      updateFileSelection(selectedFiles);
-      if (selectedFiles.length) {
-        const entering = stage !== 'workspace';
-        if (entering) setStage('workspace', false);
-        if (config.liveRun) scheduleRun(entering ? 0 : 60);
-        else setStatus('');
-      }
+      const files = fileInput.files ? [...fileInput.files] : [];
+      // Cancelling a replacement should leave the existing document open.
+      if (pdfPreview && !files.length) return;
+      selectFiles(files);
+    });
+    pdfPreview?.querySelector('[data-upload-again]')?.addEventListener('click', () => {
+      fileInput.value = '';
+      fileInput.click();
     });
   }
 
-  if (fileDrop && fileInput) {
-    fileDrop.addEventListener('dragover', (e) => {
+  if (fileDrop && fileInput && inputPanel) {
+    const dropTarget = (event: DragEvent) => {
+      if (stage === 'app-empty') return inputPanel;
+      return event.target instanceof Node && fileDrop.contains(event.target) ? fileDrop : null;
+    };
+    inputPanel.addEventListener('dragover', (e) => {
+      const target = dropTarget(e);
+      if (!target || !e.dataTransfer?.types.includes('Files')) return;
       e.preventDefault();
-      fileDrop.classList.add('is-dragging');
+      target.classList.add('is-dragging');
     });
-    fileDrop.addEventListener('dragleave', () => fileDrop.classList.remove('is-dragging'));
-    fileDrop.addEventListener('drop', (e) => {
+    inputPanel.addEventListener('dragleave', (e) => {
+      const target = dropTarget(e);
+      if (target && !(e.relatedTarget instanceof Node && target.contains(e.relatedTarget))) {
+        target.classList.remove('is-dragging');
+      }
+    });
+    inputPanel.addEventListener('drop', (e) => {
+      const target = dropTarget(e);
+      if (!target) return;
       e.preventDefault();
-      fileDrop.classList.remove('is-dragging');
+      target.classList.remove('is-dragging');
       if (e.dataTransfer?.files?.length) {
-        selectedFiles = fileInput.multiple ? [...e.dataTransfer.files] : [e.dataTransfer.files[0]];
-        updateFileSelection(selectedFiles);
-        const entering = stage !== 'workspace';
-        if (entering) setStage('workspace', false);
-        if (config.liveRun) scheduleRun(entering ? 0 : 60);
-        else setStatus('');
+        selectFiles(fileInput.multiple ? [...e.dataTransfer.files] : [e.dataTransfer.files[0]]);
       }
     });
   }
@@ -438,23 +488,16 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
   const resetFormState = () => {
     window.clearTimeout(timer);
-    runId += 1;
-    rerunQueued = false;
     form.reset();
     lastValuesKey = JSON.stringify(collectValues());
     invalidateOutput();
     selectedFiles = [];
     updateFileSelection([]);
-    revokeUrls();
-    showError('');
-    outputMetaEl.textContent = '';
-    outputMetaEl.hidden = true;
-    outputActionsEl.replaceChildren();
-    renderOutput({});
-    setStatus('');
+    if (pdfPreview) releaseFilePreview(pdfPreview);
+    invalidateResult();
   };
 
-  clearBtn.addEventListener('click', resetFormState);
+  clearBtn?.addEventListener('click', resetFormState);
 
   document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
     resetFormState();
@@ -463,10 +506,13 @@ export function mountWorkbench(form: HTMLFormElement): void {
     firstInput?.focus();
   });
 
-  window.addEventListener('pagehide', revokeUrls, { once: true });
+  window.addEventListener('pagehide', () => {
+    revokeUrls();
+    if (pdfPreview) releaseFilePreview(pdfPreview);
+  }, { once: true });
 
   // Direct /app/ pages need the active workspace header and Reset button, too.
-  if (appMode) setStage('workspace');
+  if (appMode) setStage(stage);
 
   // Auto-run only inside the active Screen 2 workspace (never inline on SEO landing pages).
   const hasPrefilledInput = Boolean(

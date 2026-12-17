@@ -1,5 +1,5 @@
 import { beginVisiblePage } from '../pdf/edit-pdf';
-import { textUnits, wrapText } from '../pdf/page-layout';
+import { headerFooterLabels, headerFooterPositions, headerFooterStampGrey, headerFooterStampLayout, stampLabelText, textUnits, wrapText } from '../pdf/page-layout';
 import { PDFDocument, StandardFonts, popGraphicsState, rgb } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -228,19 +228,29 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
 
   if (slug === 'pdf-bates' || slug === 'pdf-header-footer' || slug === 'pdf-add-date') {
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
-    const prefix = String(values.text || (slug === 'pdf-add-date' ? new Date().toISOString().slice(0, 10) : 'DOC')).replace(/[^\x20-\x7e]/g, ' ');
+    const bates = slug === 'pdf-bates';
+    const labels = slug === 'pdf-header-footer' ? headerFooterLabels(values.text, values.footer) : undefined;
+    const prefix = stampLabelText(values.text || (slug === 'pdf-add-date' ? new Date().toISOString().slice(0, 10) : 'DOC'));
     doc.getPages().forEach((page, idx) => {
       const { width, height } = beginVisiblePage(page);
-      const bates = slug === 'pdf-bates';
-      const header = slug === 'pdf-header-footer';
-      const text = bates ? `${prefix}-${String(idx + 1).padStart(5, '0')}` : prefix;
-      const inset = Math.min(header ? 48 : 20, width * 0.1);
-      const units = textUnits(text, StandardFonts.HelveticaBold);
-      const size = Math.min(10, (width - 2 * inset) / units, height * 0.15);
-      const x = header ? inset : Math.max(inset, Math.min(width - (bates ? 160 : 120), width - inset - units * size));
-      const y = bates ? Math.min(20, height * 0.2) : height - Math.min(28, height * 0.3);
-      const grey = header ? 0.3 : bates ? 0.15 : 0.2;
-      page.drawText(text, { x, y, size, font, color: rgb(grey, grey, grey) });
+      if (labels) {
+        const grey = headerFooterStampGrey;
+        for (const position of headerFooterPositions) {
+          const text = labels[position];
+          if (!text) continue;
+          const { x, y, size } = headerFooterStampLayout({ width, height }, text, position);
+          page.drawText(text, { x, y, size, font, color: rgb(grey, grey, grey) });
+        }
+      } else {
+        const text = bates ? `${prefix}-${String(idx + 1).padStart(5, '0')}` : prefix;
+        const inset = Math.min(20, width * 0.1);
+        const units = textUnits(text, StandardFonts.HelveticaBold);
+        const size = Math.min(10, (width - 2 * inset) / units, height * 0.15);
+        const x = Math.max(inset, Math.min(width - (bates ? 160 : 120), width - inset - units * size));
+        const y = bates ? Math.min(20, height * 0.2) : height - Math.min(28, height * 0.3);
+        const grey = bates ? 0.15 : 0.2;
+        page.drawText(text, { x, y, size, font, color: rgb(grey, grey, grey) });
+      }
       page.pushOperators(popGraphicsState());
     });
     const out = await doc.save();
