@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 // tests/fixtures/examples/random-string/cases.json, verified by replicating
 // that branch in .scratch/random-string-probe/probe.mjs.
 const ROUTE = '/developer-tools/random-string/';
-const ACTION = 'Generate Strings';
+const ACTION = 'Generate strings';
 const TITLE = 'Cryptographic Random String Generator';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/random-string/cases.json', import.meta.url));
 
@@ -45,7 +45,7 @@ function byName(cases: RsCase[]) {
 
 // Role locators only: the guide text repeats the same words. On the landing
 // stage only String length (the first number field) shows; How many and
-// Charset are secondary fields hidden until the first Generate Strings
+// Charset are secondary fields hidden until the first Generate strings
 // click opens the workspace, so open the stage first and wait for the
 // spinbutton signal before touching them.
 const lengthField = (page: Page) => page.getByRole('spinbutton', { name: 'String length', exact: true });

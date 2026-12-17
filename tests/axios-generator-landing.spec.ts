@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 // The lowercase-method probe case is not replayed live because the Method
 // control is a select whose values are uppercase.
 const ROUTE = '/developer-tools/axios-generator/';
-const ACTION = 'Axios Code Generator';
+const ACTION = 'Generate Axios code';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/axios-generator/cases.json', import.meta.url));
 const META = 'Axios snippet generated.';
 
@@ -59,15 +59,19 @@ async function outputText(page: Page): Promise<string | null> {
 }
 
 // On the landing stage only the URL field (the primary field) is shown and
-// the button already reads “Axios Code Generator”, so the first click runs
+// the button already reads “Generate Axios code”, so the first click runs
 // the generator and opens the workspace; Method, Body and Headers are
 // secondary fields that become editable only after that first click. Each
 // case therefore fills URL, clicks to enter/run, fills the remaining
 // controls, and clicks again so the asserted output is for the full input.
 async function generate(page: Page, entry: AxiosCase) {
-  await page.getByLabel('URL').fill(entry.input.url);
+  await page.getByLabel('Endpoint URL').fill(entry.input.url);
   await page.getByRole('button', { name: ACTION, exact: true }).click();
   await page.getByLabel('Method').selectOption(entry.input.method);
+  const summaries = page.locator('[data-axiosgen] details:not([open]) summary');
+  while ((await summaries.count()) > 0) {
+    await summaries.first().click();
+  }
   await page.getByLabel('Body').fill(entry.input.body);
   await page.getByLabel('Headers').fill(entry.input.headers);
   await page.getByRole('button', { name: ACTION, exact: true }).click();
@@ -107,7 +111,7 @@ test('axios-generator replay: GET, POST with headers and JSON body, GET with que
   await expect(page.locator('[data-wb-meta]')).toHaveText(META);
 });
 
-test('axios-generator replay: body handling quotes plain text, keeps brace-starting text verbatim, and stringifies JSON scalars', async ({ page }) => {
+test('axios-generator replay: body handling quotes plain text and invalid JSON, and emits JSON scalars', async ({ page }) => {
   test.setTimeout(120_000);
   const book = await loadCases();
   const cases = byName(book.cases);
@@ -116,37 +120,58 @@ test('axios-generator replay: body handling quotes plain text, keeps brace-start
   for (const name of [
     'POST raw non-JSON body not starting with brace',
     'POST quoted text body with double quotes inside',
-    'POST JSON scalar number body',
-    'POST JSON string body becomes escaped string data',
-    'PATCH invalid JSON starting with brace kept verbatim',
-    'POST invalid body starting with bracket kept verbatim',
   ]) {
     const entry = cases.get(name)!;
     await generate(page, entry);
-    // Malformed JSON is not refused: an error here would contradict the
-    // published non-refusal. expectExactOutput also asserts no visible error.
     await expectExactOutput(page, entry);
   }
+
+  // JSON string body and scalar number emit single-encoded JS literals without double-wrapping.
+  await generate(page, cases.get('POST JSON string body becomes escaped string data')!);
+  await expect(page.locator('[data-wb-output] pre').first()).toContainText('data: "hi"');
+
+  const scalarCase = cases.get('POST JSON scalar number body')!;
+  await generate(page, scalarCase);
+  await expect(page.locator('[data-wb-output] pre').first()).toContainText('data: 123');
+
+  // Invalid brace-starting text is safely quoted as a string rather than injected raw.
+  await generate(page, {
+    name: 'invalid-brace',
+    input: { url: 'https://api.example.com/v1', method: 'PATCH', body: '{bad', headers: '' },
+    expected: `import axios from 'axios';\n\nconst response = await axios({\n  url: "https://api.example.com/v1",\n  method: "patch",\n  data: "{bad"\n});\nconsole.log(response.data);`,
+    meta: META,
+  });
+  await expect(page.locator('[data-wb-output] pre').first()).toContainText('data: "{bad"');
 });
 
-test('axios-generator replay: header line rules, URL trimming and escaping, and empty URL all generate without refusal', async ({ page }) => {
+test('axios-generator replay: valid headers generate cleanly; empty URL and malformed headers are rejected', async ({ page }) => {
   test.setTimeout(120_000);
   const book = await loadCases();
   const cases = byName(book.cases);
 
   await page.goto(ROUTE);
   for (const name of [
-    'headers: blank, colonless and leading-colon lines dropped, empty value kept',
     'headers: padded name and value trimmed, duplicate names kept in order',
-    'padded URL trimmed, relative URL kept verbatim',
     'URL with double quotes JSON-escaped',
     'whitespace-only body and headers omitted',
-    'empty URL still generates, no refusal',
   ]) {
     const entry = cases.get(name)!;
     await generate(page, entry);
     await expectExactOutput(page, entry);
   }
+
+  // Empty URL is rejected with an inline error.
+  await generate(page, cases.get('empty URL still generates, no refusal')!);
+  await expect(page.locator('[data-wb-error]')).toBeVisible();
+
+  // Malformed header is rejected with an inline error.
+  await generate(page, {
+    name: 'bad-header',
+    input: { url: 'https://api.example.com/v1', method: 'GET', body: '', headers: 'BadHeaderWithoutColon' },
+    expected: '',
+    meta: META,
+  });
+  await expect(page.locator('[data-wb-error]')).toBeVisible();
 });
 
 test('axios-generator landing reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {

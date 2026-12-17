@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 // The processor (src/tools/suite/dev-extras.ts, github-url-parser branch at
-// lines 487-509) trims the single Input text textarea, matches it against
+// lines 487-509) trims the single GitHub URL textarea, matches it against
 // /^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/(.*))?$/, splits
 // the rest on '/' dropping empty pieces, labels Kind from the first piece
 // ('file (blob)' / 'tree' / 'commit' / 'repository root'), takes the second
@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 // tests/fixtures/examples/github-url-parser/cases.json, written by
 // replicating that branch in .scratch/github-url-parser-probe/probe.mjs.
 const ROUTE = '/developer-tools/github-url-parser/';
-const ACTION = 'GitHub URL Parser';
-const TITLE = 'GitHub URL Parser';
+const ACTION = 'Parse GitHub URL';
+const TITLE = 'Parse GitHub URL';
 const ERROR_TEXT = 'Enter a github.com repository, blob, or tree URL.';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/github-url-parser/cases.json', import.meta.url));
 
@@ -46,10 +46,10 @@ function byName(cases: GhCase[]) {
   return new Map(cases.map((entry) => [entry.name, entry]));
 }
 
-// Role locators only: the guide text repeats the same words. Input text is
+// Role locators only: the guide text repeats the same words. GitHub URL is
 // the sole, primary field, so it is visible on the landing stage; the first
-// GitHub URL Parser click opens the workspace and parses the pasted URL.
-const inputField = (page: Page) => page.getByRole('textbox', { name: 'Input text', exact: true });
+// Parse GitHub URL click opens the workspace and parses the pasted URL.
+const inputField = (page: Page) => page.getByRole('textbox', { name: 'GitHub URL', exact: true });
 const parseButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 
 async function parse(page: Page, url: string) {

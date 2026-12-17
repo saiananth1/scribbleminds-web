@@ -23,8 +23,8 @@ import { fileURLToPath } from 'node:url';
 // from tests/fixtures/examples/css-formatter/cases.json, written by
 // replicating that branch verbatim in .scratch/css-formatter-probe/probe.mjs.
 const ROUTE = '/developer-tools/css-formatter/';
-const ACTION = 'CSS Formatter';
-const TITLE = 'CSS Formatter';
+const ACTION = 'Format CSS';
+const TITLE = 'Format CSS';
 const META = 'Formatted CSS (one declaration per line).';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/css-formatter/cases.json', import.meta.url));
 
@@ -60,10 +60,10 @@ function byName(cases: CssCase[]) {
   return new Map(cases.map((entry) => [entry.name, entry]));
 }
 
-// Role locators only: the guide text repeats the same words. Input text is
+// Role locators only: the guide text repeats the same words. CSS input is
 // the only field; if it is hidden behind the landing stage, the first
-// CSS Formatter click opens the workspace before filling it.
-const inputField = (page: Page) => page.getByRole('textbox', { name: 'Input text', exact: true });
+// Format CSS click opens the workspace before filling it.
+const inputField = (page: Page) => page.getByRole('textbox', { name: 'CSS input', exact: true });
 const formatButton = (page: Page) => page.getByRole('button', { name: ACTION, exact: true });
 
 async function format(page: Page, input: string) {

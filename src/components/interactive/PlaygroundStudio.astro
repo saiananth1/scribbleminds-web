@@ -12,7 +12,7 @@ const isHtml = slug === 'html-playground';
 <StudioHeroShell {tool} {locale}>
   <label slot="input">{isHtml ? 'HTML' : 'CSS'}<textarea rows="6" data-entry-for={isHtml ? 'html' : 'css'} spellcheck="false" placeholder="Paste your code"></textarea></label>
 <section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
-  <span class="visually-hidden" data-status role="status"></span>
+  <span class="studio-status" data-status role="status"></span>
   <div class="studio-grid">
     <div class="studio-editors">
       {isHtml ? (
@@ -25,7 +25,7 @@ const isHtml = slug === 'html-playground';
       )}
       <div class="studio-actions">
         <button type="button" class="button primary" data-action="run">Run Preview</button>
-        <button type="button" class="button secondary" data-action="download">Download HTML</button>
+        <button type="button" class="button secondary" data-action="download" disabled>Download HTML</button>
       </div>
     </div>
     <div class="studio-preview-wrap"><span class="studio-preview-label">Preview</span>
@@ -43,21 +43,37 @@ const isHtml = slug === 'html-playground';
     const cssEl = root.querySelector('[data-css]');
     const frame = root.querySelector('[data-preview]');
     const statusEl = root.querySelector('[data-status]');
+    const downloadButton = root.querySelector('[data-action="download"]');
     const buildDoc = () => {
       const html = htmlEl?.value ?? '';
       if (slug === 'css-playground') return `<!doctype html><style>\n${cssEl?.value ?? ''}\n</style>\n${html}`;
       return html;
     };
+    const hasContent = () => Boolean((htmlEl?.value ?? '').trim() || (slug === 'css-playground' && (cssEl?.value ?? '').trim()));
+    const updateDownloadState = () => { if (downloadButton) downloadButton.disabled = !hasContent(); };
     let timer = 0;
-    const render = () => {
+    const render = (announce = false) => {
+      updateDownloadState();
+      if (!hasContent()) {
+        frame?.removeAttribute('srcdoc');
+        if (announce && statusEl) statusEl.textContent = 'Add code to see a preview.';
+        return;
+      }
       if (frame) frame.srcdoc = buildDoc();
-      if (statusEl) statusEl.textContent = 'Preview updated just now.';
+      if (announce && statusEl) statusEl.textContent = 'Preview updated.';
     };
-    const schedule = () => { clearTimeout(timer); timer = setTimeout(render, 250); };
+    const schedule = () => {
+      updateDownloadState();
+      if (statusEl) statusEl.textContent = '';
+      clearTimeout(timer);
+      timer = setTimeout(() => render(false), 250);
+    };
     htmlEl?.addEventListener('input', schedule);
     cssEl?.addEventListener('input', schedule);
-    root.querySelector('[data-action="run"]')?.addEventListener('click', render);
+    updateDownloadState();
+    root.querySelector('[data-action="run"]')?.addEventListener('click', () => render(true));
     root.querySelector('[data-action="download"]')?.addEventListener('click', () => {
+      if (!hasContent()) { updateDownloadState(); return; }
       const blob = new Blob([buildDoc()], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -66,12 +82,14 @@ const isHtml = slug === 'html-playground';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     });
-    root.addEventListener('studio-open', () => { clearTimeout(timer); render(); });
+    root.addEventListener('studio-open', () => { clearTimeout(timer); render(false); });
     root.addEventListener('studio-reset', () => {
       clearTimeout(timer);
       frame?.removeAttribute('srcdoc');
       if (htmlEl) htmlEl.value = '';
       if (cssEl) cssEl.value = '';
+      updateDownloadState();
+      if (statusEl) statusEl.textContent = '';
     });
   }
 </script>

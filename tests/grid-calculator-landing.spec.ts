@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 // processor returns for the defaults (1200px / 12 columns / 24px gap); it is a
 // test asset, not a published example download.
 const ROUTE = '/developer-tools/grid-calculator/';
-const ACTION = '8px Grid Calculator';
+const ACTION = 'Calculate fluid columns';
 const defaultCss = fileURLToPath(
   new URL('./fixtures/examples/grid-calculator/default.css', import.meta.url),
 );
@@ -25,11 +25,11 @@ async function calculate(
 ) {
   // On the landing stage only the container field shows; Columns and Gap are
   // workspace fields, so open the workspace first when they are hidden.
-  const gapField = page.getByLabel('Gap (px)');
+  const gapField = page.getByLabel('Gap');
   if (!(await gapField.isVisible())) {
     await page.getByRole('button', { name: ACTION, exact: true }).click();
   }
-  await page.getByLabel('Container width (px)').fill(values.container);
+  await page.getByLabel('Container').fill(values.container);
   await page.getByLabel(/Columns/).fill(values.columns);
   await gapField.fill(values.gap);
   await page.getByRole('button', { name: ACTION, exact: true }).click();

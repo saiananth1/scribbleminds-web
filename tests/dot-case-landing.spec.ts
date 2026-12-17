@@ -12,7 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 // .scratch/dot-case-probe/probe.mjs, including the acronym, digit,
 // punctuation, Unicode, multiline, whitespace and empty-input cases.
 const ROUTE = '/developer-tools/dot-case/';
-const ACTION = 'Dot Case';
+const ACTION = 'Convert to dot.case';
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i;
 
@@ -37,7 +37,7 @@ async function expectExactOutput(page: Page, expected: string) {
 }
 
 async function fillAndRun(page: Page, input: string) {
-  await page.getByLabel('Input text').fill(input);
+  await page.getByLabel('Text to convert').fill(input);
   await page.getByRole('button', { name: ACTION, exact: true }).click();
 }
 

@@ -10,7 +10,7 @@
 <div class="b32enc" data-b32enc>
   
   <slot />
-<section class="tool-interface-prehero b32enc-helper" aria-labelledby="b32enc-title">
+<section class="tool-interface-prehero b32enc-helper" aria-labelledby="b32enc-title" hidden>
     <h2 class="b32enc-title" id="b32enc-title">Key check before you convert</h2>
     <p class="b32enc-cover">Base32 uses A&#8211;Z and 2&#8211;7 only, padded out to 8-character blocks. Decoding ignores letter case and spaces inside the key and tolerates missing or extra padding, but 0, 1, 8 and 9 are never valid, and = padding must be the final run with nothing &#8212; not even a space &#8212; after it.</p>
     <dl class="b32enc-facts">
@@ -83,6 +83,8 @@
 
     const refresh = (): void => {
       const raw = field.value;
+      const helper = root.querySelector<HTMLElement>('.b32enc-helper');
+      if (helper !== null) helper.hidden = raw.trim() === '';
       const action = mode.value === 'decode' ? 'decode' : 'encode';
 
       if (action === 'encode') {
@@ -206,6 +208,7 @@
   });
 </script>
 <style>
+  .b32enc-helper[hidden] { display: none; }
   .b32enc {
     display: grid;
     gap: 16px;

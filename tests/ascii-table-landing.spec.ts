@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 // asset holding the processor's own unfiltered rows, not a published
 // example download.
 const ROUTE = '/developer-tools/ascii-table/';
-const ACTION = 'ASCII Table';
+const ACTION = 'Search ASCII';
 const fullTable = fileURLToPath(
   new URL('./fixtures/examples/ascii-table/full-table.json', import.meta.url),
 );
@@ -32,7 +32,7 @@ async function outputRows(page: Page) {
 }
 
 async function runSearch(page: Page, input: string) {
-  await page.getByLabel('Input text').fill(input);
+  await page.getByLabel('Search pattern or keyword').fill(input);
   await page.getByRole('button', { name: ACTION, exact: true }).click();
 }
 
@@ -51,7 +51,7 @@ test('ascii-table replay: empty search prints the full 128-row table from the fi
   const expected = JSON.parse(await readFile(fullTable, 'utf8')) as string[][];
   expect(expected).toHaveLength(129);
   expect(expected[0]).toEqual(headerRow);
-  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('128 ASCII character(s).');
+  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('128 ASCII characters.');
   await expectRows(page, expected);
   const rows = await outputRows(page);
   expect(rows).toContainEqual(rowSpace);
@@ -63,20 +63,18 @@ test('ascii-table replay: empty search prints the full 128-row table from the fi
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 });
 
-test('ascii-table replay: decimal search isolates one row; hex and control-name searches find none', async ({ page }) => {
+test('ascii-table replay: decimal and hex searches match across columns; unknown terms return empty recovery', async ({ page }) => {
   await page.goto(ROUTE);
 
   await runSearch(page, '65');
-  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('1 ASCII character(s).');
+  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('4 ASCII characters.');
+
+  await runSearch(page, '0x41');
+  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('1 ASCII character.');
   await expectRows(page, [headerRow, rowA]);
 
-  // The printed hex/octal/binary strings are not searchable text.
-  await runSearch(page, '0x41');
-  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('0 ASCII character(s).');
-  await expectRows(page, [headerRow]);
-
   await runSearch(page, 'LF');
-  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('0 ASCII character(s).');
+  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toContain('No ASCII rows match.');
   await expectRows(page, [headerRow]);
 
   await expect(page.locator('[data-wb-error]')).toBeHidden();
@@ -86,11 +84,11 @@ test('ascii-table replay: category searches return their full groups (SPACE 1, C
   await page.goto(ROUTE);
 
   await runSearch(page, 'SPACE');
-  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('1 ASCII character(s).');
+  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('1 ASCII character.');
   await expectRows(page, [headerRow, rowSpace]);
 
   await runSearch(page, 'CONTROL');
-  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('33 ASCII character(s).');
+  await expect.poll(async () => page.locator('[data-wb-meta]').textContent(), { timeout: 20_000 }).toBe('33 ASCII characters.');
   await expect.poll(async () => (await outputRows(page)).length, { timeout: 20_000 }).toBe(34);
   const rows = await outputRows(page);
   expect(rows).toContainEqual(rowLineFeed);

@@ -1,0 +1,110 @@
+---
+---
+<div class="httpiegen" data-httpiegen>
+  <slot />
+</div>
+<script>
+  (() => {
+    const root = document.querySelector<HTMLElement>('[data-httpiegen]');
+    if (!root || root.dataset.httpiegenReady === 'true') return;
+    const form = root.querySelector<HTMLFormElement>('form[data-workbench-tool]');
+    if (!form) return;
+    let slug = '';
+    try {
+      slug = (JSON.parse(form.getAttribute('data-workbench-tool') || '{}') as { slug?: string }).slug ?? '';
+    } catch {
+      slug = '';
+    }
+    if (slug !== 'httpie-generator') return;
+    root.dataset.httpiegenReady = 'true';
+
+    const urlEl = form.querySelector<HTMLInputElement>('input[name="url"]');
+    const methodEl = form.querySelector<HTMLSelectElement>('select[name="method"]');
+    const bodyEl = form.querySelector<HTMLTextAreaElement>('textarea[name="body"]');
+    const headersEl = form.querySelector<HTMLTextAreaElement>('textarea[name="headers"]');
+    const submitRow = form.querySelector<HTMLElement>('.wb-submit-row');
+    const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]');
+    if (!urlEl || !methodEl || !bodyEl || !headersEl || !submitRow) return;
+
+    // Collapse optional Body and Headers so Build HTTPie command stays above the fold.
+    const bodyField = bodyEl.closest<HTMLElement>('.wb-field');
+    const headersField = headersEl.closest<HTMLElement>('.wb-field');
+    const makeOptionalSection = (field: HTMLElement | null, summaryText: string) => {
+      if (!field || !field.parentElement) return;
+      const details = document.createElement('details');
+      details.className = 'httpie-optional';
+      const summary = document.createElement('summary');
+      summary.textContent = summaryText;
+      details.append(summary);
+      field.parentElement.insertBefore(details, field);
+      details.append(field);
+    };
+    bodyEl.rows = 2;
+    headersEl.rows = 2;
+    makeOptionalSection(bodyField, 'Body (optional)');
+    makeOptionalSection(headersField, 'Headers (optional) · Name: value');
+
+    const hint = document.createElement('p');
+    hint.className = 'httpie-hint';
+    hint.setAttribute('aria-live', 'polite');
+    submitRow.parentElement?.insertBefore(hint, submitRow);
+
+    const update = () => {
+      const method = (methodEl.value || 'GET').toUpperCase();
+      const url = urlEl.value.trim();
+      const lines = headersEl.value.split(/\r?\n/);
+      let valid = 0;
+      let dropped = 0;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        const colon = trimmed.indexOf(':');
+        const name = colon > 0 ? trimmed.slice(0, colon).trim() : '';
+        if (colon > 0 && /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name)) valid += 1;
+        else dropped += 1;
+      }
+      const parts = [`method ${method}`, valid > 0 ? `headers (${valid})` : 'no headers', bodyEl.value.trim() ? 'body included' : 'no body'];
+      if (dropped > 0) parts.push(`${dropped} invalid header ${dropped === 1 ? 'line' : 'lines'} (use Name: value)`);
+      if (!/^https?:\/\//i.test(url)) parts.push('enter an http:// or https:// URL before building');
+      hint.textContent = `Command will include ${parts.join(' · ')}.`;
+      if (dropped > 0 || !/^https?:\/\//i.test(url)) hint.setAttribute('data-warn', '');
+      else hint.removeAttribute('data-warn');
+    };
+
+    for (const el of [urlEl, methodEl, bodyEl, headersEl]) {
+      el.addEventListener('input', update);
+      el.addEventListener('change', update);
+    }
+    clearBtn?.addEventListener('click', () => window.setTimeout(update, 0));
+    update();
+  })();
+</script>
+<style>
+  .httpiegen :global(.httpie-optional) {
+    border-top: 1px solid var(--line, #e6e6e6);
+    padding-top: 8px;
+  }
+  .httpiegen :global(.httpie-optional > summary) {
+    cursor: pointer;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--text, #333333);
+    padding: 4px 0;
+  }
+  .httpiegen :global(.httpie-optional[open] > summary) {
+    margin-bottom: 8px;
+  }
+  .httpiegen :global(.httpie-hint) {
+    margin: 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--primary, #2251ff);
+    background: var(--canvas-soft, #f7f7f7);
+    color: var(--text, #333333);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .httpiegen :global(.httpie-hint[data-warn]) {
+    border-left-color: var(--error, #d51f31);
+    background: var(--error-surface, #fff2f3);
+  }
+</style>

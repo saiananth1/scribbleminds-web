@@ -24,11 +24,11 @@ import { fileURLToPath } from 'node:url';
 // Registry (src/tools/suite/registry.ts line 3955) defines two text
 // fields, start and end, with no liveRun flag; makeJellyTool defaults
 // liveRun to true (line 118). FIELD_LABELS_JELLY (line 77) labels them
-// 'Start' and 'End', and WorkbenchWorkflow lists both as primary landing
+// 'First IPv4 address' and 'Last IPv4 address', and WorkbenchWorkflow lists both as primary landing
 // fields, so both text boxes are visible before the first run click.
 const ROUTE = '/developer-tools/ip-range-to-cidr/';
-const ACTION = 'IP Range to CIDR';
-const TITLE = 'IP Range to CIDR';
+const ACTION = 'Convert IP range to CIDR';
+const TITLE = 'Convert IP range to CIDR';
 const casesFile = fileURLToPath(new URL('./fixtures/examples/ip-range-to-cidr/cases.json', import.meta.url));
 
 const BANNED_PHRASES = /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i;
@@ -60,8 +60,8 @@ function byName(cases: RangeCase[]) {
 // is the workbench submit selector and avoids the action name the guide
 // steps also quote. Both fields are primary on the landing stage, so
 // fill first, then submit once to open the workspace and convert.
-const startField = (page: Page) => page.getByRole('textbox', { name: 'Start', exact: true });
-const endField = (page: Page) => page.getByRole('textbox', { name: 'End', exact: true });
+const startField = (page: Page) => page.getByRole('textbox', { name: 'First IPv4 address', exact: true });
+const endField = (page: Page) => page.getByRole('textbox', { name: 'Last IPv4 address', exact: true });
 
 async function convert(page: Page, input: RangeInput) {
   await startField(page).fill(input.start);

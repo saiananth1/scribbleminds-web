@@ -101,7 +101,7 @@ export async function processDevExtras(
   if (slug === 'browser-info') {
     const nav = navigator as Navigator & { userAgentData?: { brands?: { brand: string; version: string }[]; platform?: string; mobile?: boolean } };
     return {
-      meta: `${nav.userAgent}`,
+      meta: `Current browser information · user agent: ${nav.userAgent}`,
       rows: [
         ['Property', 'Value'],
         ['User agent', nav.userAgent],
@@ -146,7 +146,8 @@ export async function processDevExtras(
   }
 
   if (slug === 'user-agent') {
-    const ua = input.trim() || navigator.userAgent;
+    const pasted = input.trim();
+    const ua = pasted || navigator.userAgent;
     const os = /Windows NT ([^;]+)/.exec(ua)?.[1]
       ? `Windows NT ${/Windows NT ([^;]+)/.exec(ua)![1]}`
       : /Android ([\d.]+)/.exec(ua)?.[1] ? `Android ${/Android ([\d.]+)/.exec(ua)![1]}`
@@ -160,13 +161,15 @@ export async function processDevExtras(
       : /Version\/([\d.]+).*Safari/.exec(ua)?.[1] ? `Safari ${/Version\/([\d.]+).*Safari/.exec(ua)![1]}` : 'Unknown';
     const device = /iPad/.test(ua) ? 'Tablet (iPad)' : /Android/.test(ua) && !/Mobile/.test(ua) ? 'Tablet (Android)' : /Mobile|iPhone/.test(ua) ? 'Mobile' : 'Desktop';
     return {
-      meta: `${browser} on ${os} (${device})`,
-      rows: [['Property', 'Value'], ['Browser', browser], ['Operating system', os], ['Device class', device], ['Raw user agent', ua]],
+      meta: `${browser} on ${os} (${device}) · ${pasted ? 'parsed pasted user agent' : 'showing current browser user agent (paste a UA to inspect another)'}`,
+      rows: [['Property', 'Value'], ['Source', pasted ? 'Pasted user agent' : 'Current browser fallback'], ['Browser', browser], ['Operating system', os], ['Device class', device], ['Raw user agent', ua]],
     };
   }
 
   if (slug === 'secret-generator') {
-    const bytes = Math.max(8, Math.min(256, Math.round(num('bytes', 32))));
+    const rawBytes = num('bytes', 32);
+    if (!Number.isInteger(rawBytes) || rawBytes < 8 || rawBytes > 256) throw new Error('Choose a whole number of bytes from 8 to 256.');
+    const bytes = rawBytes;
     const count = Math.max(1, Math.min(25, Math.round(num('count', 5))));
     const encoding = String(values.encoding || 'hex');
     const out: string[] = [];
@@ -174,7 +177,7 @@ export async function processDevExtras(
       const buf = crypto.getRandomValues(new Uint8Array(bytes));
       out.push(encoding === 'base64' ? b64EncodeBytes(buf) : encoding === 'base64url' ? b64EncodeBytes(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join(''));
     }
-    return { meta: `${count} secret(s), ${bytes} bytes each (${encoding}).`, text: out.join('\n') };
+    return { meta: `${count} ${count === 1 ? 'secret' : 'secrets'}, ${bytes} bytes each (${encoding}).`, text: out.join('\n') };
   }
 
   if (slug === 'key-pair-generator') {
@@ -182,22 +185,13 @@ export async function processDevExtras(
     const jwkPub = await crypto.subtle.exportKey('jwk', kp.publicKey);
     const jwkPriv = await crypto.subtle.exportKey('jwk', kp.privateKey);
     const spki = await crypto.subtle.exportKey('spki', kp.publicKey).catch(() => null);
-    const text = [
-      'ECDSA P-256 key pair (sign/verify)',
-      '',
-      'Public (JWK):',
-      JSON.stringify(jwkPub),
-      '',
-      'Private (JWK) — keep secret:',
-      JSON.stringify(jwkPriv),
-      '',
-      ... (spki ? ['Public (PEM SPKI):', pem('PUBLIC KEY', spki)] : []),
-    ].join('\n');
-    return { meta: 'ECDSA P-256 key pair generated in this tab.', text, format: 'code' };
+    const privateText = JSON.stringify(jwkPriv, null, 2);
+    return { meta: 'ECDSA P-256 key pair generated. Public key shown; private key is a separate download.', text: `Public key (JWK):\n${JSON.stringify(jwkPub, null, 2)}${spki ? `\n\nPublic key (PEM):\n${pem('PUBLIC KEY', spki)}` : ''}`, format: 'code', downloads: [{ filename: 'ecdsa-p256-private.jwk', blob: new Blob([privateText], { type: 'application/json' }) }] };
   }
 
   if (slug === 'rsa-key-generator') {
-    const bits = [2048, 3072, 4096].includes(Math.round(num('bits', 2048))) ? Math.round(num('bits', 2048)) : 2048;
+    const bits = Math.round(num('bits', 2048));
+    if (![2048, 3072, 4096].includes(bits)) throw new Error('RSA key size must be 2048, 3072, or 4096 bits.');
     const kp = await crypto.subtle.generateKey(
       { name: 'RSA-OAEP', modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
       true,
@@ -205,8 +199,9 @@ export async function processDevExtras(
     );
     const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
     const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
-    const text = [`RSA-${bits} OAEP (SHA-256) key pair`, '', 'Public key:', pem('PUBLIC KEY', spki), '', 'Private key — keep secret:', pem('PRIVATE KEY', pkcs8)].join('\n');
-    return { meta: `RSA-${bits} key pair generated in this tab.`, text, format: 'code', downloads: [{ filename: `rsa-${bits}.pem`, blob: new Blob([text], { type: 'text/plain' }) }] };
+    const publicPem = pem('PUBLIC KEY', spki);
+    const privatePem = pem('PRIVATE KEY', pkcs8);
+    return { meta: `RSA-${bits} key pair generated. Public key shown; private key is a separate download.`, text: publicPem, format: 'code', downloads: [{ filename: `rsa-${bits}-private.pem`, blob: new Blob([privatePem], { type: 'application/x-pem-file' }) }] };
   }
 
   if (slug === 'ssh-key-generator') {
@@ -227,32 +222,66 @@ export async function processDevExtras(
     for (const part of encoders) { blob.set(part, off); off += part.length; }
     const comment = String(values.comment || 'scribbleminds-browser').replace(/\s+/g, '-');
     const clean = `ecdsa-sha2-nistp256 ${b64EncodeBytes(blob)} ${comment}`;
-    return { meta: 'OpenSSH ECDSA (nistp256) public key. Private JWK below — store it in a password manager; this tab keeps nothing.', text: `${clean}\n\nPrivate key material (JWK):\n${JSON.stringify(await crypto.subtle.exportKey('jwk', kp.privateKey))}`, format: 'code' };
+    return { meta: 'OpenSSH ECDSA P-256 public key. Private JWK is provided as a separate download.', text: clean, format: 'code', downloads: [{ filename: 'openssh-ecdsa-p256-private.jwk', blob: new Blob([JSON.stringify(await crypto.subtle.exportKey('jwk', kp.privateKey), null, 2)], { type: 'application/json' }) }] };
   }
 
   if (slug === 'javascript-playground') {
     const code = input;
     const logs: string[] = [];
-    const fmtVal = (v: unknown): string => {
-      if (typeof v === 'string') return v;
-      try { return JSON.stringify(v, null, 2) ?? String(v); } catch { return String(v); }
-    };
-    const fakeConsole = {
-      log: (...args: unknown[]) => logs.push(args.map(fmtVal).join(' ')),
-      info: (...args: unknown[]) => logs.push(args.map(fmtVal).join(' ')),
-      warn: (...args: unknown[]) => logs.push(`warn: ${args.map(fmtVal).join(' ')}`),
-      error: (...args: unknown[]) => logs.push(`error: ${args.map(fmtVal).join(' ')}`),
-      table: (v: unknown) => logs.push(fmtVal(v)),
-    };
+    const workerSource = `
+      const fmtVal = (v) => {
+        if (typeof v === 'string') return v;
+        try { return JSON.stringify(v, null, 2) ?? String(v); } catch { return String(v); }
+      };
+      const logs = [];
+      const fakeConsole = {
+        log: (...args) => logs.push(args.map(fmtVal).join(' ')),
+        info: (...args) => logs.push(args.map(fmtVal).join(' ')),
+        warn: (...args) => logs.push('warn: ' + args.map(fmtVal).join(' ')),
+        error: (...args) => logs.push('error: ' + args.map(fmtVal).join(' ')),
+        table: (v) => logs.push(fmtVal(v)),
+      };
+      self.onmessage = async (ev) => {
+        try {
+          const fn = new Function('console', 'return (async () => {\\n' + ev.data + '\\n})();');
+          const result = await fn(fakeConsole);
+          if (result !== undefined) logs.push('=> ' + fmtVal(result));
+          self.postMessage({ ok: true, logs });
+        } catch (err) {
+          self.postMessage({ ok: false, error: err && err.message ? err.message : String(err) });
+        }
+      };
+    `;
+    const blobUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
     try {
-      // eslint-disable-next-line no-new-func
-      const fn = new Function('console', `return (async () => {\n${code}\n})();`) as (c: typeof fakeConsole) => Promise<unknown>;
-      const result = await Promise.race([fn(fakeConsole), new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out after 3 seconds.')), 3000))]);
-      if (result !== undefined) logs.push(`=> ${fmtVal(result)}`);
+      const workerLogs = await new Promise<string[]>((resolve, reject) => {
+        const worker = new Worker(blobUrl);
+        let settled = false;
+        const finish = (fn: () => void) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          worker.terminate();
+          URL.revokeObjectURL(blobUrl);
+          fn();
+        };
+        const timer = setTimeout(() => {
+          finish(() => reject(new Error('Timed out after 3 seconds.')));
+        }, 3000);
+        worker.onmessage = (ev: MessageEvent<{ ok: boolean; logs?: string[]; error?: string }>) => {
+          if (ev.data?.ok) finish(() => resolve(ev.data.logs ?? []));
+          else finish(() => reject(new Error(ev.data?.error || 'Execution failed.')));
+        };
+        worker.onerror = (ev) => {
+          finish(() => reject(new Error(ev.message || 'Syntax or runtime error.')));
+        };
+        worker.postMessage(code);
+      });
+      logs.push(...workerLogs);
     } catch (err) {
-      logs.push(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`JavaScript execution failed: ${err instanceof Error ? err.message : String(err)}`);
     }
-    return { meta: 'JavaScript executed locally in this tab (sync + top-level await supported).', text: logs.join('\n') || '(No output — use console.log(...).)', format: 'code' };
+    return { meta: 'JavaScript executed in an isolated worker (sync + top-level await supported).', text: logs.join('\n') || '(No output — use console.log(...).)', format: 'code' };
   }
 
   if (slug === 'code-to-image') {
@@ -283,7 +312,7 @@ export async function processDevExtras(
       ctx.fillText(line.slice(0, 95), 56, y);
     });
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed.'))), 'image/png'));
-    return { meta: `Rendered ${lines.length} line(s) to a ${width}×${height} PNG.`, downloads: [{ filename: 'code.png', blob, previewKind: 'img' }] };
+    return { meta: `Rendered ${lines.length} ${lines.length === 1 ? 'line' : 'lines'} to a ${width}×${height} PNG.`, downloads: [{ filename: 'code.png', blob, previewKind: 'img' }] };
   }
 
   if (slug === 'octal-converter') {
@@ -316,7 +345,8 @@ export async function processDevExtras(
       const cls = /\s/.test(ch) ? 'whitespace' : /\p{L}/u.test(ch) ? 'letter' : /\p{N}/u.test(ch) ? 'number' : /\p{P}/u.test(ch) ? 'punctuation' : /\p{S}/u.test(ch) ? 'symbol' : 'other';
       rows.push([ch === ' ' ? '␣' : ch, `U+${cp.toString(16).toUpperCase().padStart(4, '0')}`, String(utf8), String(ch.length), cls]);
     }
-    return { meta: `${rows.length - 1} character(s) inspected.`, rows };
+    const count = rows.length - 1;
+    return { meta: `${count} ${count === 1 ? 'character' : 'characters'} inspected.`, rows };
   }
 
   if (slug === 'whitespace-visualizer') {
@@ -344,7 +374,7 @@ export async function processDevExtras(
           url.searchParams.delete(key);
         }
       }
-      return { meta: removed.length ? `Removed ${removed.length} tracking parameter(s): ${[...new Set(removed)].join(', ')}.` : 'No tracking parameters found.', text: url.toString() };
+      return { meta: removed.length ? `Removed ${removed.length} tracking ${removed.length === 1 ? 'parameter' : 'parameters'}: ${[...new Set(removed)].join(', ')}.` : 'No tracking parameters found.', text: url.toString() };
     } catch {
       throw new Error('Enter a valid absolute URL (including https://).');
     }
@@ -353,7 +383,8 @@ export async function processDevExtras(
   if (slug === 'utm-builder') {
     const base = String(values.url || '').trim();
     if (!base) throw new Error('Enter the base URL.');
-    const url = new URL(base);
+    let url: URL;
+    try { url = new URL(base); } catch { throw new Error('Enter a valid absolute URL including https://, then try again.'); }
     const set = (k: string, v: unknown) => { const s = String(v ?? '').trim(); if (s) url.searchParams.set(k, s); };
     set('utm_source', values.source);
     set('utm_medium', values.medium);
@@ -370,7 +401,7 @@ export async function processDevExtras(
     const rows: string[][] = [['Parameter', 'Value']];
     let count = 0;
     for (const [k, v] of params.entries()) { rows.push([k, v]); count += 1; }
-    return { meta: `${count} parameter(s).`, rows, text: rows.slice(1).map(([k, v]) => `${k}=${v}`).join('\n') };
+    return { meta: `${count} ${count === 1 ? 'parameter' : 'parameters'}.`, rows, text: rows.slice(1).map(([k, v]) => `${k}=${v}`).join('\n') };
   }
 
   if (slug === 'query-string-builder') {
@@ -379,14 +410,14 @@ export async function processDevExtras(
       return eq >= 0 ? [line.slice(0, eq).trim(), line.slice(eq + 1).trim()] as [string, string] : [line, ''] as [string, string];
     });
     const params = new URLSearchParams(pairs);
-    return { meta: `${pairs.length} pair(s) encoded.`, text: params.toString() };
+    return { meta: `${pairs.length} ${pairs.length === 1 ? 'pair' : 'pairs'} encoded.`, text: params.toString() };
   }
 
   if (slug === 'regex-library') {
     const q = input.toLowerCase();
     const filtered = REGEX_LIBRARY.filter(([name, , desc]) => !q || `${name} ${desc}`.toLowerCase().includes(q));
     return {
-      meta: `${filtered.length} pattern(s).`,
+      meta: `${filtered.length} ${filtered.length === 1 ? 'pattern' : 'patterns'}.`,
       rows: [['Name', 'Pattern', 'Use'], ...filtered.map(([n, p, d]) => [n, p, d])],
       text: filtered.map(([n, p, d]) => `${n}: ${p} — ${d}`).join('\n'),
     };
@@ -401,7 +432,7 @@ export async function processDevExtras(
     if (!pattern) throw new Error('Enter a pattern to split on.');
     const rx = new RegExp(pattern, String(values.flags || 'g').includes('g') ? String(values.flags || 'g') : `${values.flags || ''}g`);
     const parts = input.split(rx);
-    return { meta: `Split into ${parts.length} part(s).`, text: parts.join('\n---\n') };
+    return { meta: `Split into ${parts.length} ${parts.length === 1 ? 'part' : 'parts'}.`, text: parts.join('\n---\n') };
   }
 
   if (slug === 'regex-match-extractor') {
@@ -412,22 +443,23 @@ export async function processDevExtras(
     const matches = [...input.matchAll(rx)];
     const group = Math.max(0, Math.round(num('group', 0)));
     const out = matches.map((m) => m[group] ?? m[0]);
-    return { meta: `${matches.length} match(es)${group ? ` (group ${group})` : ''}.`, text: out.join('\n') || '(No matches)' };
+    return { meta: `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}${group ? ` (group ${group})` : ''}.`, text: out.join('\n') || '(No matches)', status: matches.length ? 'done' : 'empty' };
   }
 
   if (slug === 'http-headers-reference') {
     const q = input.toLowerCase();
     const filtered = HTTP_HEADERS.filter(([n, d]) => !q || `${n} ${d}`.toLowerCase().includes(q));
-    return { meta: `${filtered.length} header(s).`, rows: [['Header', 'Purpose'], ...filtered], text: filtered.map(([n, d]) => `${n}: ${d}`).join('\n') };
+    return { meta: `${filtered.length} ${filtered.length === 1 ? 'header' : 'headers'}.`, rows: [['Header', 'Purpose'], ...filtered], text: filtered.map(([n, d]) => `${n}: ${d}`).join('\n') || 'No headers match. Clear the search to see all headers.', status: filtered.length ? 'done' : 'empty' };
   }
 
   if (slug === 'git-commands') {
     const q = input.toLowerCase();
     const filtered = GIT_COMMANDS.filter(([c, d]) => !q || `${c} ${d}`.toLowerCase().includes(q));
     return {
-      meta: `${filtered.length} command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.`,
+      meta: `${filtered.length} ${filtered.length === 1 ? 'command' : 'commands'}. Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.`,
       rows: [['Command', 'What it does'], ...filtered],
-      text: filtered.map(([c, d]) => `${c}  — ${d}`).join('\n'),
+      text: filtered.map(([c, d]) => `${c}  — ${d}`).join('\n') || 'No commands match. Clear the search or try a term such as status, branch, or commit.',
+      status: filtered.length ? 'done' : 'empty',
     };
   }
 
@@ -437,10 +469,12 @@ export async function processDevExtras(
     for (let i = 0; i < 128; i += 1) {
       const ch = String.fromCharCode(i);
       const name = i === 32 ? 'SPACE' : i < 32 || i === 127 ? 'CONTROL' : /\p{L}/u.test(ch) ? 'letter' : /\p{N}/u.test(ch) ? 'digit' : 'punctuation/symbol';
-      if (q && !`${ch} ${i} ${name}`.toLowerCase().includes(q)) continue;
+      const hex = `0x${i.toString(16).padStart(2, '0')}`;
+      if (q && !`${ch} ${i} ${i.toString(16)} ${hex} ${i.toString(8)} 0${i.toString(8)} ${i.toString(2).padStart(8, '0')} ${name}`.toLowerCase().includes(q)) continue;
       rows.push([i < 32 || i === 127 ? '␣' : ch, String(i), `0x${i.toString(16).toUpperCase().padStart(2, '0')}`, `0${i.toString(8)}`, i.toString(2).padStart(8, '0'), name]);
     }
-    return { meta: `${rows.length - 1} ASCII character(s).`, rows };
+    const count = rows.length - 1;
+    return { meta: count ? `${count} ASCII ${count === 1 ? 'character' : 'characters'}.` : 'No ASCII rows match. Try a character, decimal, hex (for example 0x41), octal, binary, or name such as SPACE.', rows, status: count ? 'done' : 'empty' };
   }
 
   if (slug === 'git-branch-name') {
@@ -457,7 +491,8 @@ export async function processDevExtras(
       if (!m) throw new Error(`Invalid version: ${raw}`);
       return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] ?? '', build: m[5] ?? '' };
     };
-    const v = parse(input || '0.0.0');
+    if (!input.trim()) throw new Error('Enter a semantic version such as 1.2.3 before calculating a bump.');
+    const v = parse(input);
     const bump = String(values.bump || 'patch');
     const next = bump === 'major' ? [v.major + 1, 0, 0] : bump === 'minor' ? [v.major, v.minor + 1, 0] : [v.major, v.minor, v.patch + 1];
     const otherRaw = String(values.compare || '').trim();
@@ -486,25 +521,36 @@ export async function processDevExtras(
 
   if (slug === 'github-url-parser') {
     const raw = input.trim();
-    const m = /^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/(.*))?$/.exec(raw);
+    let parsedUrl: URL;
+    try { parsedUrl = new URL(raw); } catch { throw new Error('Enter a valid github.com repository URL.'); }
+    if (parsedUrl.hostname.toLowerCase() !== 'github.com') throw new Error('URL must use github.com.');
+    const m = /^\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/(.*))?$/.exec(parsedUrl.pathname);
     if (!m) throw new Error('Enter a github.com repository, blob, or tree URL.');
     const [, owner, repo, rest = ''] = m;
     const parts = rest.split('/').filter(Boolean);
-    const kind = parts[0] === 'blob' ? 'file (blob)' : parts[0] === 'tree' ? 'tree' : parts[0] === 'commit' ? 'commit' : 'repository root';
+    const routeKinds: Record<string, string> = { issues: 'issues', pull: 'pull request', releases: 'releases', actions: 'actions', projects: 'projects', wiki: 'wiki', security: 'security', settings: 'settings', discussions: 'discussions', pulse: 'activity' };
+    const routeKind = parts.length ? routeKinds[parts[0]] : undefined;
+    if (parts.length && !['blob', 'tree', 'commit'].includes(parts[0]) && !routeKind) throw new Error(`Unsupported GitHub path "/${parts[0]}". Use a repository, blob, tree, commit, issues, pull, releases, or actions URL.`);
+    const kind = parts[0] === 'blob' ? 'file (blob)' : parts[0] === 'tree' ? 'tree' : parts[0] === 'commit' ? 'commit' : routeKind || 'repository root';
     const branch = parts[1] ?? '';
     const path = parts.slice(2).join('/');
+    const isRefRoute = ['blob', 'tree', 'commit'].includes(parts[0]);
+    if (isRefRoute && !branch) throw new Error(`Add a ${parts[0] === 'commit' ? 'commit ref' : 'branch'} after /${parts[0]}/.`);
+    const routePath = isRefRoute ? path : '';
     const rows: string[][] = [
       ['Field', 'Value'],
       ['Owner', owner],
       ['Repository', repo],
       ['Kind', kind],
-      ['Branch/ref', branch || '—'],
-      ['Path', path || '—'],
+      ['Branch/ref', isRefRoute ? branch : '—'],
+      ['Path', routePath || '—'],
+      ['Query', parsedUrl.search || '—'],
+      ['Fragment', parsedUrl.hash || '—'],
       ['Clone (HTTPS)', `https://github.com/${owner}/${repo}.git`],
       ['Clone (SSH)', `git@github.com:${owner}/${repo}.git`],
-      ['ZIP archive', `https://github.com/${owner}/${repo}/archive/refs/heads/${branch || 'main'}.zip`],
+      ...(parts[0] === 'tree' && branch ? [['ZIP archive', `https://github.com/${owner}/${repo}/archive/refs/heads/${branch}.zip`] as string[]] : []),
     ];
-    if (branch && path) rows.push(['Raw file', `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`]);
+    if (parts[0] === 'blob' && branch && routePath) rows.push(['Raw file', `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${routePath}`]);
     return { meta: `${owner}/${repo} — ${kind}.`, rows, text: rows.slice(1).map(([k, v]) => `${k}: ${v}`).join('\n') };
   }
 
@@ -535,14 +581,14 @@ export async function processDevExtras(
       }).join(', ')})`).join(',\n  ');
       statements.push(`INSERT INTO ${table} (${cols.join(', ')}) VALUES\n  ${valuesSql};`);
     }
-    return { meta: `${records.length} record(s) -> ${statements.length} INSERT statement(s).`, text: statements.join('\n\n'), format: 'code' };
+    return { meta: `${records.length} ${records.length === 1 ? 'record' : 'records'} -> ${statements.length} INSERT ${statements.length === 1 ? 'statement' : 'statements'}.`, text: statements.join('\n\n'), format: 'code' };
   }
 
   if (slug === 'sql-in-clause') {
     const items = input.split(/[\r\n,]+/).map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
     const quoted = values.quote !== false;
     const body = items.map((item) => (quoted && Number.isNaN(Number(item)) ? `'${item.replace(/'/g, "''")}'` : item)).join(', ');
-    return { meta: `${items.length} value(s).`, text: `IN (${body})`, format: 'code' };
+    return { meta: `${items.length} ${items.length === 1 ? 'value' : 'values'}.`, text: `IN (${body})`, format: 'code' };
   }
 
   if (slug === 'mock-json') {
@@ -556,7 +602,7 @@ export async function processDevExtras(
       created_at: new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10),
     }));
     const text = JSON.stringify(out, null, 2);
-    return { meta: `Generated ${count} mock record(s).`, text, format: 'json' };
+    return { meta: `Generated ${count} mock ${count === 1 ? 'record' : 'records'}.`, text, format: 'json' };
   }
 
   if (slug === 'curl-converter') {
@@ -572,19 +618,25 @@ export async function processDevExtras(
       else if (t === '-H' || t === '--header') {
         const h = tokens[++i] ?? '';
         const c = h.indexOf(':');
-        if (c > 0) headers.push([h.slice(0, c).trim(), h.slice(c + 1).trim()]);
+        if (c > 0 && /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(h.slice(0, c).trim())) headers.push([h.slice(0, c).trim(), h.slice(c + 1).trim()]);
+        else throw new Error(`Malformed cURL header: "${h}". Use -H "Name: value".`);
       } else if (['-d', '--data', '--data-raw', '--data-binary'].includes(t)) { data = tokens[++i] ?? ''; if (method === 'GET') method = 'POST'; }
       else if (!t.startsWith('-') && /^https?:\/\//.test(t)) url = t;
       else if (t.startsWith('http')) url = t;
     }
+    try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) throw new Error(); } catch { throw new Error('Include a valid absolute http:// or https:// URL in the cURL command.'); }
     const headerObj = headers.length ? `{\n${headers.map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n  }` : '{}';
     let text = '';
     if (target === 'fetch') {
       text = `fetch(${JSON.stringify(url)}, {\n  method: ${JSON.stringify(method)},\n  headers: ${headerObj}${data ? `,\n  body: ${JSON.stringify(data)}` : ''}\n});`;
     } else if (target === 'axios') {
-      text = `await axios({\n  url: ${JSON.stringify(url)},\n  method: ${JSON.stringify(method.toLowerCase())},\n  headers: ${headerObj}${data ? `,\n  data: ${data}` : ''}\n});`;
+      let axiosData = '';
+      if (data) {
+        try { axiosData = JSON.stringify(JSON.parse(data), null, 2); } catch { axiosData = JSON.stringify(data); }
+      }
+      text = `await axios({\n  url: ${JSON.stringify(url)},\n  method: ${JSON.stringify(method.toLowerCase())},\n  headers: ${headerObj}${axiosData ? `,\n  data: ${axiosData}` : ''}\n});`;
     } else if (target === 'python') {
-      text = `import requests\n\nresp = requests.request(${JSON.stringify(method)}, ${JSON.stringify(url)}, headers={${headers.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ')}${data ? `, data=${JSON.stringify(data)}` : ''}})\nprint(resp.status_code)`;
+      text = `import requests\n\nresp = requests.request(${JSON.stringify(method)}, ${JSON.stringify(url)}, headers={${headers.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ')}}${data ? `, data=${JSON.stringify(data)}` : ''})\nprint(resp.status_code)`;
     } else if (target === 'go') {
       text = `req, _ := http.NewRequest(${JSON.stringify(method)}, ${JSON.stringify(url)}, ${data ? `strings.NewReader(${JSON.stringify(data)})` : 'nil'})\n${headers.map(([k, v]) => `req.Header.Set(${JSON.stringify(k)}, ${JSON.stringify(v)})`).join('\n')}\nresp, err := http.DefaultClient.Do(req)`;
     } else {
@@ -598,20 +650,28 @@ export async function processDevExtras(
     const method = String(values.method || 'GET').toUpperCase();
     const body = String(values.body || '');
     const headersRaw = String(values.headers || '');
-    if (slug === 'httpie-generator') {
-      const headerArgs = headersRaw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((h) => ` ${h.includes(':') ? h.split(':')[0].trim() + ':' + h.split(':').slice(1).join(':') : h}`).join('');
-      const bodyArg = body.trim() ? ` <<< ${JSON.stringify(body.trim())}` : '';
-      return { meta: 'HTTPie command generated.', text: `http ${method} ${JSON.stringify(url)}${headerArgs ? ` ${headerArgs}` : ''}${bodyArg}`, format: 'code' };
-    }
-    const headerPairs = headersRaw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
+    try { const u = new URL(url); if (!['http:', 'https:'].includes(u.protocol)) throw new Error(); } catch { throw new Error('Enter a valid absolute http:// or https:// request URL.'); }
+    const headerEntries = headersRaw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
       const c = line.indexOf(':');
-      return c > 0 ? `${JSON.stringify(line.slice(0, c).trim())}: ${JSON.stringify(line.slice(c + 1).trim())}` : null;
-    }).filter(Boolean).join(',\n    ');
-    let parsedBody = body.trim();
-    try { parsedBody = JSON.stringify(JSON.parse(parsedBody), null, 2); } catch { /* keep raw */ }
+      if (c <= 0 || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(line.slice(0, c).trim())) throw new Error(`Malformed header: "${line}". Use "Name: value".`);
+      return [line.slice(0, c).trim(), line.slice(c + 1).trim()] as [string, string];
+    });
+    if (slug === 'httpie-generator') {
+      const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+      const headerArgs = headerEntries.map(([k, v]) => ` ${quote(`${k}:${v}`)}`).join('');
+      const cmd = `http ${method} ${quote(url)}${headerArgs}`;
+      const text = body.length > 0 && body.trim().length > 0 ? `printf '%s' ${quote(body)} | ${cmd}` : cmd;
+      return { meta: 'HTTPie command generated.', text, format: 'code' };
+    }
+    const headerPairs = headerEntries.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n    ');
+    let dataExpr = '';
+    if (body.trim()) {
+      try { dataExpr = JSON.stringify(JSON.parse(body.trim()), null, 2); }
+      catch { dataExpr = JSON.stringify(body.trim()); }
+    }
     return {
       meta: 'Axios snippet generated.',
-      text: `import axios from 'axios';\n\nconst response = await axios({\n  url: ${JSON.stringify(url)},\n  method: ${JSON.stringify(method.toLowerCase())}${headerPairs ? `,\n  headers: {\n    ${headerPairs}\n  }` : ''}${body.trim() ? `,\n  data: ${parsedBody.startsWith('{') || parsedBody.startsWith('[') ? parsedBody : JSON.stringify(parsedBody)}` : ''}\n});\nconsole.log(response.data);`,
+      text: `import axios from 'axios';\n\nconst response = await axios({\n  url: ${JSON.stringify(url)},\n  method: ${JSON.stringify(method.toLowerCase())}${headerPairs ? `,\n  headers: {\n    ${headerPairs}\n  }` : ''}${dataExpr ? `,\n  data: ${dataExpr}` : ''}\n});\nconsole.log(response.data);`,
       format: 'code',
     };
   }
@@ -627,7 +687,7 @@ export async function processDevExtras(
       const net = ip + i * size;
       rows.push([`${intToIp(net)}/${newPrefix}`, intToIp(net), intToIp(net + size - 1), size >= 2 ? String(size - 2) : '0']);
     }
-    return { meta: `Split /${prefix} into ${count} × /${newPrefix} subnet(s).`, rows, text: rows.slice(1).map((r) => r.join('  ')).join('\n') };
+    return { meta: `Split /${prefix} into ${count} × /${newPrefix} ${count === 1 ? 'subnet' : 'subnets'}.`, rows, text: rows.slice(1).map((r) => r.join('  ')).join('\n') };
   }
 
   if (slug === 'ip-range-to-cidr') {
@@ -643,7 +703,7 @@ export async function processDevExtras(
       out.push(`${intToIp(start)}/${prefix}`);
       start += maxSize;
     }
-    return { meta: `${out.length} CIDR block(s) cover the range.`, text: out.join('\n') };
+    return { meta: `${out.length} CIDR ${out.length === 1 ? 'block' : 'blocks'} cover the range.`, text: out.join('\n') };
   }
 
   if (slug === 'ipv6-calculator') {
@@ -720,18 +780,19 @@ export async function processDevExtras(
       outLines.push(`${i.toString(16).padStart(8, '0')}  ${hex.padEnd(47, ' ')}  ${ascii}`);
     }
     return {
-      meta: `${bytes.length.toLocaleString()} byte(s)${bytes.length > limit ? ` (first ${limit} shown)` : ''}.`,
+      meta: `${bytes.length.toLocaleString()} ${bytes.length === 1 ? 'byte' : 'bytes'}${bytes.length > limit ? ` (first ${limit} shown)` : ''}.`,
       text: outLines.join('\n') || '(empty input)',
       format: 'code',
     };
   }
 
   if (slug === 'grid-calculator') {
-    const container = Math.max(100, num('container', 1200));
-    const cols = Math.max(1, Math.min(24, Math.round(num('columns', 12))));
-    const gap = Math.max(0, num('gap', 24));
+    const container = num('container', 1200);
+    const cols = Math.round(num('columns', 12));
+    const gap = num('gap', 24);
+    if (cols <= 0 || container <= 0 || gap < 0 || (cols - 1) * gap >= container) throw new Error('Use columns > 0, width > 0, gap ≥ 0, and total column gaps smaller than the container width.');
     const colW = (container - gap * (cols - 1)) / cols;
-    const css = `.grid {\n  display: grid;\n  grid-template-columns: repeat(${cols}, 1fr);\n  gap: ${gap}px;\n  max-width: ${container}px;\n}\n/* column width at ${container}px: ${colW.toFixed(2)}px */`;
+    const css = `.grid {\n  display: grid;\n  grid-template-columns: repeat(${cols}, 1fr);\n  gap: ${gap}px;\n  max-width: ${container}px;\n}\n/* fluid columns; at ${container}px, each column is ${colW.toFixed(2)}px */`;
     return {
       meta: `Column width ${colW.toFixed(2)}px at ${container}px container.`,
       rows: [['Metric', 'Value'], ['Container', `${container}px`], ['Columns', String(cols)], ['Gap', `${gap}px`], ['Column width', `${colW.toFixed(2)}px`]],
@@ -796,6 +857,40 @@ export async function processDevExtras(
   }
 
   if (slug === 'yaml-formatter') {
+    let squareDepth = 0;
+    let braceDepth = 0;
+    let quote: 'single' | 'double' | null = null;
+    let escaped = false;
+    for (let i = 0; i < input.length; i += 1) {
+      const char = input[i];
+      const prev = i > 0 ? input[i - 1] : '\n';
+      if (quote === 'double') {
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') quote = null;
+        continue;
+      }
+      if (quote === 'single') {
+        if (char === "'" && input[i + 1] === "'") i += 1;
+        else if (char === "'") quote = null;
+        continue;
+      }
+      if (char === '#' && (prev === '\n' || prev === '\r' || prev === ' ' || prev === '\t')) {
+        const nl = input.indexOf('\n', i);
+        if (nl === -1) break;
+        i = nl;
+        continue;
+      }
+      const canStartQuote = i === 0 || /[\s:,\-\[\{]/.test(prev);
+      if (char === '"' && canStartQuote) quote = 'double';
+      else if (char === "'" && canStartQuote) quote = 'single';
+      else if (char === '[') squareDepth += 1;
+      else if (char === ']') squareDepth -= 1;
+      else if (char === '{') braceDepth += 1;
+      else if (char === '}') braceDepth -= 1;
+      if (squareDepth < 0 || braceDepth < 0) throw new Error('YAML syntax appears incomplete (for example, an unclosed flow collection). Check brackets, braces, and block scalars, then try again. This formatter supports a YAML subset.');
+    }
+    if (squareDepth || braceDepth || /(^|:\s*)[|>][+-]?\s*(?:#.*)?$/.test(input)) throw new Error('YAML syntax appears incomplete (for example, an unclosed flow collection). Check brackets, braces, and block scalars, then try again. This formatter supports a YAML subset.');
     const mode = String(values.mode || 'format');
     if (mode === 'to-json') {
       const parsed = parseSimpleYaml(input);
@@ -823,7 +918,7 @@ export async function processDevExtras(
       if (prevIndent >= 0 && indent > prevIndent + 2 && /^\s*[^-\s]/.test(line)) problems.push('Indentation jumps by more than 2 spaces.');
       prevIndent = indent;
     }
-    return { meta: problems.length ? `Formatted with warnings: ${problems.slice(0, 3).join(' ')}` : 'YAML formatted (2-space indents).', text: formatted };
+    return { meta: problems.length ? `Formatted with warnings: ${problems.slice(0, 3).join(' ')}` : 'YAML formatted (2-space indents).', text: formatted, status: problems.length ? 'warning' : 'done' };
   }
 
   return null;
