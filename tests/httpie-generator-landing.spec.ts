@@ -135,6 +135,8 @@ test('httpie-generator replay: bodies preserve exact whitespace and shell variab
     input: { url: 'https://example.com/$PATH', method: 'POST', body: "  don't $HOME  ", headers: 'X-Custom: val with spaces' },
     expected: '',
     meta: META,
+    format: 'code',
+    live: true,
   });
   await expect.poll(() => outputText(page), { timeout: 20_000 }).toBe(
     `printf '%s' '  don'\\''t $HOME  ' | http POST 'https://example.com/$PATH' 'X-Custom:val with spaces'`,
@@ -150,6 +152,8 @@ test('httpie-generator replay: empty URL and malformed headers are refused with 
     input: { url: '', method: 'GET', body: '', headers: '' },
     expected: '',
     meta: META,
+    format: 'code',
+    live: false,
   });
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 
@@ -158,6 +162,8 @@ test('httpie-generator replay: empty URL and malformed headers are refused with 
     input: { url: 'https://example.com/api', method: 'GET', body: '', headers: 'BadHeaderWithoutColon' },
     expected: '',
     meta: META,
+    format: 'code',
+    live: false,
   });
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 });

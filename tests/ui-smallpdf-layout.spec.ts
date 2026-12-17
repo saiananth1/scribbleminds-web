@@ -145,7 +145,7 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   expect(zoomOutBox!.x).toBe(resetBox!.x);
   expect(zoomOutBox!.width).toBe(resetBox!.width);
 
-  // App-style header: reset button + tool title + Open app action, with no Tools menu or footer.
+  // App-style header: reset button + tool title, with no Open app action, Tools menu, or footer.
   await expect(page.locator('.site-header .desktop-nav')).toBeHidden();
   await expect(page.locator('.site-header .mobile-nav')).toBeHidden();
   await expect(page.locator('.site-header [data-tools-menu]')).toBeHidden();
@@ -157,7 +157,7 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   await expect(page.locator('.site-header').getByRole('button', { name: 'Reset tool' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upload again' })).toBeVisible();
   await expect(page.locator('.site-header .app-header-title')).toHaveText('Convert PNG to JPG');
-  await expect(page.locator('.site-header').getByRole('link', { name: 'Open app' })).toBeVisible();
+  await expect(page.locator('.site-header .header-action')).toHaveCount(0);
 
   // Upload again replaces the file right inside the second screen.
   const uploadAgainPicker = page.waitForEvent('filechooser');

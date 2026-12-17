@@ -140,6 +140,7 @@ test('axios-generator replay: body handling quotes plain text and invalid JSON, 
     input: { url: 'https://api.example.com/v1', method: 'PATCH', body: '{bad', headers: '' },
     expected: `import axios from 'axios';\n\nconst response = await axios({\n  url: "https://api.example.com/v1",\n  method: "patch",\n  data: "{bad"\n});\nconsole.log(response.data);`,
     meta: META,
+    format: 'code',
   });
   await expect(page.locator('[data-wb-output] pre').first()).toContainText('data: "{bad"');
 });
@@ -170,6 +171,7 @@ test('axios-generator replay: valid headers generate cleanly; empty URL and malf
     input: { url: 'https://api.example.com/v1', method: 'GET', body: '', headers: 'BadHeaderWithoutColon' },
     expected: '',
     meta: META,
+    format: 'code',
   });
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 });

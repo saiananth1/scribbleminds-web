@@ -156,16 +156,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             {quickNav.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
           </nav>
         </div>
-        <div class="header-right">
-          <a href={appHome} class="header-action button" aria-current={current(appHome)}>
-            {appShell ? 'All tools' : 'Open app'}
-          </a>
-        </div>
-        {!appShell && (
-          <div class="header-right">
-            <a href={appHome} class="header-action button">Open app</a>
-          </div>
-        )}
         <details class="app-nav">
           <summary aria-label="Workspace menu"><Icon name="menu" size={20} /></summary>
           <nav aria-label="Workspace navigation">
@@ -285,7 +275,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     padding-block: 8px;
     color: var(--ink);
   }
-  .header-left, .desktop-nav, .header-right {
+  .header-left, .desktop-nav {
     display: flex;
     align-items: center;
     gap: clamp(16px, 2vw, 32px);
@@ -303,7 +293,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   .brand-mark { border-radius: 9px; display: grid; place-items: center; inline-size: 32px; block-size: 32px; background: var(--primary); color: var(--canvas); }
   .app-mobile-brand, .app-reset-btn, .app-header-title,
-  .tools-menu, .desktop-nav, .header-right, .app-nav { display: none; }
+  .tools-menu, .desktop-nav, .app-nav { display: none; }
   .site-header summary, .desktop-nav a, .mega-panel a, .mobile-nav a, .footer-workspace {
     display: flex;
     align-items: center;
@@ -325,7 +315,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     text-underline-offset: 0.45em;
     text-decoration-thickness: 2px;
   }
-  .header-action.button { border-radius: 9px; font-weight: 600; padding-inline: 22px; font-size: 0.9375rem; }
   .tools-trigger {
     padding-inline: 12px;
     border-radius: 8px;
@@ -443,7 +432,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   @container (min-width: 60rem) {
     .tools-menu { display: block; }
-    .desktop-nav, .header-right { display: flex; }
+    .desktop-nav { display: flex; }
     .mobile-nav { display: none; }
   }
   @media (min-width: 64rem) {
@@ -481,20 +470,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   body:is(.tool-workspace-active, .app-shell) .mobile-nav[open],
   body:is(.tool-workspace-active, .app-shell) .site-footer {
     display: none !important;
-  }
-  body.tool-workspace-active .header-right {
-    display: flex;
-    flex-shrink: 0;
-  }
-  body.tool-workspace-active .header-right .header-action {
-    background: var(--canvas);
-    color: var(--ink);
-    border: 1px solid var(--line-strong);
-  }
-  body.tool-workspace-active .header-right .header-action:hover {
-    border-color: var(--primary);
-    background: var(--hover);
-    color: var(--primary);
   }
   body:is(.tool-workspace-active, .app-shell) .app-mobile-brand {
     display: inline-grid;
@@ -545,7 +520,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   @media (max-width: 767.98px) {
     body:is(.tool-workspace-active, .app-shell) .header-left { margin-inline-end: auto; gap: 6px; }
-    body.tool-workspace-active .header-action.button { padding-inline: 10px; }
     body:is(.tool-workspace-active, .app-shell) .app-header-title { font-size: 1rem; }
     body:is(.tool-workspace-active, .app-shell) .app-nav { display: block; flex-shrink: 0; }
     .app-nav summary {
