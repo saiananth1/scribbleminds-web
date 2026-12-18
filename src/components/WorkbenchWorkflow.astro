@@ -1,10 +1,11 @@
 ---
+import PdfReady from './PdfReady.astro';
 import UploadArt from './UploadArt.astro';
 import Icon from './Icon.astro';
 import PdfStampControls from './PdfStampControls.astro';
 import PreviewToolbar from './PreviewToolbar.astro';
 import ToolGlyph from './ToolGlyph.astro';
-import type { Locale } from '../i18n';
+import { localizedPath, type Locale } from '../i18n';
 import type { WorkbenchTool } from '../tools/types';
 
 interface Props {
@@ -16,7 +17,8 @@ interface Props {
 
 const { tool, locale, appMode = false, appEmpty = false } = Astro.props;
 const copy = tool.copy[locale] ?? tool.copy.en;
-const pdfPreview = tool.slug === 'pdf-header-footer';
+const isHeaderFooter = tool.slug === 'pdf-header-footer';
+const isMarkdownPdf = tool.slug === 'markdown-to-pdf';
 // A file or the source data belongs on entry. Keep transformation options,
 // credentials and output settings in the workspace. Paired inputs share a step.
 const sourceFields: Record<string, string[]> = {
@@ -37,7 +39,10 @@ const sourceFields: Record<string, string[]> = {
   'ssh-key-generator': [],
 };
 const file = tool.fields.find(f => f.kind === 'file' && !f.importToText);
+const pdfPreview = tool.category === 'pdf' && Boolean(file);
+const pdfRightPane = pdfPreview || isMarkdownPdf;
 const textareas = tool.fields.filter(f => f.kind === 'textarea');
+const markdownField = isMarkdownPdf ? textareas[0] : undefined;
 const scalar = tool.fields.find(f => ['number', 'date', 'color', 'text'].includes(f.kind)) ?? tool.fields[0];
 const sourceIds = sourceFields[tool.slug] ?? (
   file?.kind === 'file' && (!file.optional || !textareas.length) ? [] : textareas.length ? textareas.map(f => f.id) : scalar ? [scalar.id] : []
@@ -49,7 +54,7 @@ const isCalculator =
   (!file && !textareas.length && tool.fields.length > 0 && (
     tool.category === 'utilities' || tool.category === 'business' || tool.slug.endsWith('-converter')
   ));
-const initialStage = appMode ? (appEmpty ? 'app-empty' : 'workspace') : 'landing';
+const initialStage = appMode ? (appEmpty || pdfPreview ? 'app-empty' : 'workspace') : 'landing';
 const config = {
   slug: tool.slug,
   suite: tool.suite,
@@ -72,23 +77,43 @@ const config = {
     data-wb-stage={initialStage}
     data-wb-app={appMode ? 'true' : undefined}
     data-wb-category={tool.category}
+    data-wb-slug={tool.slug}
     novalidate
   >
     <h2 class="sr-heading" tabindex="-1" data-wb-title>{copy.title}</h2>
     <noscript><p class="noscript-note">Enable JavaScript in your browser to run this tool locally.</p></noscript>
 
-    <div class={pdfPreview ? 'converter-workspace-grid' : 'wb-grid'}>
+    <div class={pdfRightPane ? 'converter-workspace-grid' : 'wb-grid'}>
       {pdfPreview && (
         <div class="converter-preview wb-pdf-preview" role="region" aria-label="PDF preview">
+          <div class="wb-file-tabs" data-wb-file-tabs role="tablist" aria-label="Uploaded files" hidden></div>
           <div class="converter-preview-stage" data-wb-preview>
             <PreviewToolbar variant="generic" />
           </div>
         </div>
       )}
-      <section class:list={['wb-input-panel', pdfPreview ? 'converter-panel' : 'wb-panel']} aria-label="Input controls">
-        {pdfPreview ? (
+      {isMarkdownPdf && markdownField && (
+        <div class="converter-preview wb-md-stage" role="region" aria-label="Markdown editor">
+          <div class="wb-field wb-md-field" data-wb-primary>
+            <label for={`wb-${tool.slug}-${markdownField.id}`}>
+              {copy.fields?.[markdownField.id]?.label ?? markdownField.id}
+            </label>
+            <textarea
+              id={`wb-${tool.slug}-${markdownField.id}`}
+              name={markdownField.id}
+              rows={markdownField.rows ?? 14}
+              placeholder={copy.fields?.[markdownField.id]?.placeholder ?? markdownField.placeholder ?? ''}
+              required={markdownField.required}
+              class:list={['wb-textarea', 'wb-md-textarea', { 'wb-mono': markdownField.monospace }]}
+              data-wb-field
+            >{markdownField.initial ?? ''}</textarea>
+          </div>
+        </div>
+      )}
+      <section class:list={['wb-input-panel', pdfRightPane ? 'converter-panel' : 'wb-panel']} aria-label="Input controls">
+        {pdfRightPane ? (
           <h2 class="wb-workspace-label" data-title>
-            <ToolGlyph slug={tool.slug} size={28} />Stamp settings
+            <Icon name="settings" size={22} />Settings
           </h2>
         ) : (
           <div class="wb-panel-bar">
@@ -98,11 +123,24 @@ const config = {
             </div>
           </div>
         )}
+        {isMarkdownPdf && (
+          <p class="wb-workspace-label wb-md-hint">Write or paste Markdown on the left, then export a formatted PDF.</p>
+        )}
 
-        {heroMode === 'file' && (
+        {(heroMode === 'file' || isMarkdownPdf) && (
           <div class="hero-drop-icon wb-hero-only" aria-hidden="true">
             <UploadArt kind={tool.category} accept={file?.kind === 'file' ? file.accept : undefined} />
           </div>
+        )}
+        {isMarkdownPdf && (
+          <a
+            href={localizedPath(`/app/${tool.slug}/`, locale)}
+            class="button wb-md-launch wb-hero-only"
+            data-md-launch
+          >
+            <Icon name="file-text" size={22} />
+            Paste Content
+          </a>
         )}
         {heroMode === 'launch' && (
           <div class="wb-launch-hero wb-hero-only">
@@ -113,7 +151,8 @@ const config = {
 
         <div class="wb-fields">
           {tool.fields.map((field) => {
-            if (pdfPreview && field.kind !== 'file') return null;
+            if (isHeaderFooter && field.kind !== 'file') return null;
+            if (isMarkdownPdf && field === markdownField) return null;
             const fieldMeta = copy.fields?.[field.id];
             const label = fieldMeta?.label ?? field.id;
             const id = `wb-${tool.slug}-${field.id}`;
@@ -294,7 +333,7 @@ const config = {
               </div>
             );
           })}
-          {pdfPreview && (
+          {isHeaderFooter && (
             <div data-wb-secondary>
               <PdfStampControls fields={tool.fields} copy={copy.fields} />
             </div>
@@ -309,33 +348,27 @@ const config = {
             <span class="wb-workspace-label">{copy.action}</span><Icon name="arrow" size={18} /></button>
           <span class="wb-status" data-wb-status aria-live="polite"></span>
         </div>
-        {pdfPreview && (
+        {pdfRightPane && (
           <div class="wb-pdf-result">
-            <div class="wb-stamp-confirmation" role="status">
-              <span class="wb-stamp-check" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M2.5 8.5 6 12 13.5 4" />
-                </svg>
-              </span>
-              <span class="wb-stamp-copy">
-                <span class="wb-stamp-title">PDF ready</span>
-                <span class="wb-stamp-meta" data-wb-meta hidden></span>
-              </span>
-            </div>
+            <PdfReady><span data-wb-meta hidden></span></PdfReady>
             <div class="wb-bar-actions" data-wb-actions></div>
             <div class="wb-output-stage" data-wb-output></div>
           </div>
         )}
       </section>
 
-      {!pdfPreview && (
+      {!pdfRightPane && (
         <section class="wb-panel wb-output-panel" aria-label="Output" hidden={tool.category === 'developer'}>
           <div class="wb-panel-bar">
             <h2><Icon name="file-text" size={20} />Output</h2>
-            <div class="wb-bar-actions" data-wb-actions></div>
+            {tool.category !== 'pdf' && <div class="wb-bar-actions" data-wb-actions></div>}
           </div>
-          <p class="wb-meta" data-wb-meta hidden></p>
+          {tool.category === 'pdf' ? (
+            <div class="wb-pdf-result">
+              <PdfReady title="Result ready"><span data-wb-meta hidden></span></PdfReady>
+              <div class="wb-bar-actions" data-wb-actions></div>
+            </div>
+          ) : <p class="wb-meta" data-wb-meta hidden></p>}
           <div class="wb-output-stage" data-wb-output></div>
         </section>
       )}
@@ -368,6 +401,8 @@ const config = {
     gap: 0;
   }
   .wb-shell:not([data-wb-stage='workspace']) .wb-pdf-preview,
+  .wb-shell:not([data-wb-stage='workspace']) .wb-md-stage,
+  .wb-shell:not([data-wb-stage='workspace']):has(.wb-md-stage) .wb-submit-row,
   .wb-shell[data-wb-stage='workspace'] .converter-panel [data-wb-primary],
   .wb-pdf-result:not(:has(
     [data-wb-meta]:not([hidden]),
@@ -375,41 +410,161 @@ const config = {
     [data-wb-output]:not(:empty),
     [data-compress-continue]
   )),
-  .wb-pdf-result .wb-output-stage:empty { display: none; }
+  .wb-pdf-result .wb-output-stage:empty,
+  .wb-pdf-result + .wb-output-stage:empty,
+  .wb-pdf-result .wb-bar-actions:empty { display: none; }
   .wb-error, .wb-meta, .wb-pdf-result :global(.compress-continue-list a) { border-radius: var(--radius-control); }
   .wb-shell[data-wb-stage='workspace'] .wb-drop { border-radius: var(--radius-card); }
-  .wb-submit-row:has(+ .wb-pdf-result [data-wb-actions] a) { display: none; }
-  .wb-pdf-result { display: grid; gap: 12px; }
-  .wb-stamp-confirmation {
-    margin: 0;
-    display: flex;
+  .wb-submit-row:has(+ .wb-pdf-result [data-wb-actions] a[download$='.pdf']) { display: none; }
+  .wb-pdf-result { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
+  .wb-pdf-result .wb-bar-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .wb-pdf-result .wb-output-stage { min-inline-size: 0; }
+  .wb-pdf-result :global(.wb-pre) { max-block-size: 42svh; overflow: auto; font-size: 0.8125rem; }
+  .wb-pdf-result :global(.wb-table-wrap) { max-block-size: 42svh; overflow: auto; max-inline-size: 100%; }
+  .wb-md-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: stretch;
+    min-inline-size: 0;
+  }
+  .wb-md-field { display: grid; gap: 8px; inline-size: 100%; }
+  .wb-md-textarea { inline-size: 100%; min-block-size: clamp(24rem, 62svh, 44rem); resize: vertical; }
+  .wb-md-hint { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']):has(.wb-md-stage) .wb-input-panel {
+    justify-items: center;
+    align-content: center;
+    text-align: center;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-md-launch {
+    display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
-    padding: 12px;
-    background: #e9f5ec;
-    border: 1px solid #bfe0c7;
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #212121;
     border-radius: var(--radius-card);
+    box-shadow: 0 1px 3px rgb(18 29 57 / 8%);
+    min-block-size: 52px;
+    min-inline-size: min(13rem, 100%);
+    padding: 12px 24px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease);
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-md-launch:hover {
+    background: #f3f3f3;
+    border-color: #f3f3f3;
+    color: #212121;
+  }
+  :global(body:is(.app-shell, .app-empty)) .wb-shell[data-wb-stage='app-empty'] .wb-md-launch {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--canvas);
+  }
+  :global(body:is(.app-shell, .app-empty)) .wb-shell[data-wb-stage='app-empty'] .wb-md-launch:hover {
+    background: var(--primary-pressed);
+    border-color: var(--primary-pressed);
+    color: var(--canvas);
+  }
+  @media (min-width: 768px) {
+    .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-md-launch {
+      min-block-size: 56px;
+      padding-inline: 32px;
+    }
+  }
+  .wb-form[data-wb-slug='pdf-screenshot'] .wb-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .wb-form[data-wb-slug='pdf-screenshot'] .wb-fields [data-wb-primary] {
+    grid-column: 1 / -1;
+  }
+  .wb-file-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    inline-size: 100%;
+    margin-block-end: 10px;
+  }
+  .wb-file-tabs[hidden] { display: none; }
+  .wb-file-tabs :global(.wb-file-tab) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-block-size: 36px;
+    padding: 4px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--canvas);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    max-inline-size: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wb-file-tabs :global(.wb-file-tab:hover) { background: var(--hover); border-color: var(--primary); }
+  .wb-file-tabs :global(.wb-file-tab[aria-selected='true']) {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+  .wb-pdf-result :global(.editor-secondary-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .wb-pdf-result :global(.editor-secondary-row[hidden]) { display: none; }
+  .wb-pdf-result :global(.compress-export) { position: relative; display: grid; min-inline-size: 0; }
+  .wb-pdf-result :global(.compress-export > .button) {
+    inline-size: 100%;
+    min-block-size: 48px;
+    font-size: 0.9375rem;
+  }
+  .wb-pdf-result :global(.compress-menu) {
+    position: absolute;
+    inset-block-start: calc(100% + 4px);
+    inset-inline-start: 0;
+    display: grid;
+    inline-size: 100%;
+    min-inline-size: min(11rem, 100%);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
+    padding: 4px;
+    z-index: 5;
+  }
+  .wb-pdf-result :global(.compress-menu[hidden]) { display: none; }
+  .wb-pdf-result :global(.compress-menu-item) {
+    inline-size: 100%;
+    text-align: start;
+    background: var(--canvas);
+    border: 0;
+    border-radius: var(--radius-control);
+    padding: 0 12px;
+    min-block-size: var(--touch);
+    cursor: pointer;
+    font: inherit;
     color: var(--ink);
   }
-  .wb-stamp-confirmation:has([data-wb-meta][hidden]) { display: none; }
-  .wb-stamp-check {
-    display: grid;
+  .wb-pdf-result :global(.compress-menu-item:hover) { background: var(--hover); }
+  .wb-pdf-result :global(.compress-menu-item:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .wb-pdf-result :global(.compress-icons) { display: flex; align-items: stretch; gap: 8px; }
+  .wb-pdf-result :global(.compress-icon-btn) {
+    inline-size: 48px;
+    min-inline-size: 48px;
+    min-block-size: 48px;
+    padding: 0;
     flex: none;
-    place-items: center;
-    inline-size: 28px;
-    block-size: 28px;
-    border-radius: 50%;
-    background: #13754b;
-    color: #fff;
   }
-  .wb-stamp-copy { display: grid; gap: 1px; min-inline-size: 0; }
-  .wb-stamp-title { font-size: .9375rem; font-weight: 600; line-height: 1.3; }
-  .wb-stamp-meta {
-    font-size: .8125rem;
-    line-height: 1.4;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
+  .wb-pdf-result :global(.compress-icon-btn svg) { display: block; }
   .wb-pdf-result :global(.compress-continue) { display: grid; gap: 8px; }
   .wb-pdf-result :global(.compress-continue-heading) { margin: 0; font-weight: 600; font-size: .9375rem; }
   .wb-pdf-result :global(.compress-continue-list) {
@@ -549,6 +704,24 @@ const config = {
   }
   .wb-shell[data-wb-stage='workspace'] .wb-drop-choose {
     transition: none;
+  }
+  :global(body:is(.app-shell, .app-empty)) .wb-shell[data-wb-stage='app-empty'][data-wb-hero='file'] .wb-form[data-wb-category='pdf'] .wb-drop-choose:not(:disabled),
+  :global(body:is(.app-shell, .tool-workspace-active)) .wb-shell[data-wb-stage='workspace'] .wb-form[data-wb-category='pdf'] .wb-drop-choose:not(:disabled) {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--canvas);
+  }
+  :global(body:is(.app-shell, .app-empty)) .wb-shell[data-wb-stage='app-empty'][data-wb-hero='file'] .wb-form[data-wb-category='pdf'] .wb-drop-choose:not(:disabled):hover,
+  :global(body:is(.app-shell, .tool-workspace-active)) .wb-shell[data-wb-stage='workspace'] .wb-form[data-wb-category='pdf'] .wb-drop-choose:not(:disabled):hover {
+    background: var(--primary-pressed);
+    border-color: var(--primary-pressed);
+    color: var(--canvas);
+  }
+  :global(body:is(.app-shell, .app-empty)) .wb-shell[data-wb-stage='app-empty'][data-wb-hero='file'] .wb-form[data-wb-category='pdf'] .wb-drop-choose:not(:disabled):active,
+  :global(body:is(.app-shell, .tool-workspace-active)) .wb-shell[data-wb-stage='workspace'] .wb-form[data-wb-category='pdf'] .wb-drop-choose:not(:disabled):active {
+    background: var(--deep-blue);
+    border-color: var(--deep-blue);
+    color: var(--canvas);
   }
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-run-btn {
     display: none;
@@ -773,7 +946,7 @@ const config = {
   }
   @media (min-width: 900px) {
     .wb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-    .wb-output-panel:has(.wb-output-stage:empty) { grid-template-rows: auto 1fr; }
+    .wb-output-panel:not(:has(.wb-pdf-result)):has(.wb-output-stage:empty) { grid-template-rows: auto 1fr; }
   }
   @media (max-width: 479px) {
     .wb-submit-row { justify-content: center; }

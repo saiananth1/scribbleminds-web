@@ -1,8 +1,8 @@
 ---
+import PdfReady from '../../../components/PdfReady.astro';
 import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
-import ToolGlyph from '../../../components/ToolGlyph.astro';
 import type { Locale } from '../../../i18n';
 import type { CustomTool } from '../../types';
 
@@ -33,8 +33,8 @@ const copy = tool.copy[locale];
         </div>
       </div>
       <div class="converter-panel">
-        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Form fields</h2>
-        <p>Preview shows the original PDF only.</p>
+        <h2 data-title tabindex="-1"><Icon name="settings" size={22} /> Settings</h2>
+        <p class="panel-lead">Fill the fields below, then save to update the preview and download.</p>
         <form data-fields-form>
           <fieldset data-fields class="fill-fields">
             <legend class="visually-hidden">Editable PDF fields</legend>
@@ -46,8 +46,10 @@ const copy = tool.copy[locale];
         <p class="form-message" role="alert" data-error></p>
         <p role="status" data-status></p>
         <p class="fill-skipped" data-skipped></p>
-        <div class="fill-results" data-result hidden>
+        <div class="pdf-export" data-result hidden>
+          <PdfReady><span data-summary></span></PdfReady>
           <a class="button" data-download>Download PDF</a>
+          <button class="button secondary" type="button" data-start-over>Start over</button>
         </div>
       </div>
     </div>
@@ -61,13 +63,19 @@ const copy = tool.copy[locale];
 
 <style>
   .converter-panel h2 { display: flex; align-items: center; gap: 10px; }
+  .panel-lead { margin: 0; color: var(--text); font-size: 0.875rem; }
   .fill-fields { display: grid; gap: 12px; border: 0; margin: 0 0 16px; padding: 0; min-inline-size: 0; }
   .fill-fields :global(.fill-control) { display: grid; gap: 6px; overflow-wrap: anywhere; }
   .fill-fields :global(input:not([type="checkbox"])),
   .fill-fields :global(textarea), .fill-fields :global(select) {
     inline-size: 100%; min-block-size: 44px; border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
     padding: 8px 10px; background: var(--canvas); color: var(--ink); font: inherit;
   }
+  .fill-fields :global(input[type="checkbox"]) {
+    inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary);
+  }
+  .fill-actions .button { inline-size: 100%; min-block-size: 48px; }
   .fill-fields :global(.fill-control:has(input[type="checkbox"])) {
     display: flex; align-items: center; gap: 10px; min-block-size: 44px;
   }
@@ -78,5 +86,4 @@ const copy = tool.copy[locale];
   .form-message:empty, [data-status]:empty, [data-skipped]:empty { display: none; }
   .fill-skipped { color: var(--muted); font-size: 0.875rem; }
   .fill-fields :global(.fill-field-name) { color: var(--muted); font-size: 0.75rem; }
-  .fill-results:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

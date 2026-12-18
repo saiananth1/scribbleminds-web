@@ -3,7 +3,7 @@ import { fileSize, type Locale } from '../../i18n';
 import { ToolError, type ToolResult } from '../types';
 import { deltaPercent, fileStem } from '../result-summary';
 import { createZipArchive, zipFilename } from '../zip';
-import { continueHref, compressContinuePrimary, compressContinueTargets } from '../continue-links';
+import { continueHref, compressContinuePrimary, compressContinueTargets, type ContinueTarget } from '../continue-links';
 import { pdfLimits } from './limits';
 
 /**
@@ -27,6 +27,49 @@ export interface CompressResultDeps {
   clearStaleResult: () => void;
   invokeStartOver: () => void;
   reportError: (message: string) => void;
+}
+
+function createActionIcon(kind: 'print' | 'delete'): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  if (kind === 'print') {
+    for (const d of [
+      'M6 9V3h12v6',
+      'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2',
+    ]) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      svg.append(path);
+    }
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('x', '6');
+    rect.setAttribute('y', '14');
+    rect.setAttribute('width', '12');
+    rect.setAttribute('height', '7');
+    rect.setAttribute('rx', '1');
+    svg.append(rect);
+  } else {
+    for (const d of [
+      'M3 6h18',
+      'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
+      'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+      'M10 11v6M14 11v6',
+    ]) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      svg.append(path);
+    }
+  }
+  return svg;
 }
 
 function menuItem(label: string, action: () => void, close: () => void) {
@@ -120,6 +163,15 @@ function wireMenu(trigger: HTMLButtonElement, menu: HTMLElement) {
   return { close };
 }
 
+export interface CompressContinueOptions {
+  /** Existing <nav> element to populate instead of creating a new one. */
+  nav?: HTMLElement;
+  /** Primary targets shown before "Show more". Defaults to compressContinuePrimary. */
+  primary?: readonly ContinueTarget[];
+  /** Extra targets revealed by "Show more". Defaults to remaining compressContinueTargets. */
+  more?: readonly ContinueTarget[];
+}
+
 /**
  * Ticket 03 "Or continue in" list: glyph tile + tool name + chevron per row.
  * The first five tools show up front; "Show more" appends every other
@@ -127,17 +179,28 @@ function wireMenu(trigger: HTMLButtonElement, menu: HTMLElement) {
  * the corresponding tool page with no file-byte carry-over, reusing the
  * shared continueHref helper. Unimplemented competitor rows are omitted.
  */
-function renderCompressContinue(host: HTMLElement, isApp: boolean): void {
-  const nav = document.createElement('nav');
-  nav.className = 'compress-continue';
-  nav.setAttribute('data-compress-continue', '');
-  nav.setAttribute('aria-label', 'Or continue in');
+export function renderCompressContinue(
+  host: HTMLElement,
+  isApp: boolean,
+  options: CompressContinueOptions = {},
+): void {
+  const primary = options.primary ?? compressContinuePrimary;
+  const more = options.more ?? compressContinueTargets.slice(compressContinuePrimary.length);
+  const nav = options.nav ?? document.createElement('nav');
+  if (options.nav) {
+    nav.replaceChildren();
+    nav.classList.add('compress-continue');
+  } else {
+    nav.className = 'compress-continue';
+    nav.setAttribute('data-compress-continue', '');
+    nav.setAttribute('aria-label', 'Or continue in');
+  }
   const heading = document.createElement('p');
   heading.className = 'compress-continue-heading';
   heading.textContent = 'Or continue in';
   const list = document.createElement('ul');
   list.className = 'compress-continue-list';
-  const buildRow = (target: { slug: string; label: string; category: 'pdf' | 'image' }) => {
+  const buildRow = (target: ContinueTarget) => {
     const item = document.createElement('li');
     const link = document.createElement('a');
     link.href = continueHref(target, isApp);
@@ -165,29 +228,32 @@ function renderCompressContinue(host: HTMLElement, isApp: boolean): void {
     item.append(link);
     return item;
   };
-  for (const target of compressContinuePrimary) list.append(buildRow(target));
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'button secondary compress-continue-toggle';
-  toggle.textContent = 'Show more';
-  toggle.setAttribute('aria-expanded', 'false');
-  let expanded = false;
-  toggle.addEventListener('click', () => {
-    expanded = !expanded;
-    if (expanded) {
-      for (const target of compressContinueTargets.slice(compressContinuePrimary.length)) {
-        list.append(buildRow(target));
+  for (const target of primary) list.append(buildRow(target));
+  nav.append(heading, list);
+  if (more.length) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'button secondary compress-continue-toggle';
+    toggle.textContent = 'Show more';
+    toggle.setAttribute('aria-expanded', 'false');
+    let expanded = false;
+    toggle.addEventListener('click', () => {
+      expanded = !expanded;
+      if (expanded) {
+        for (const target of more) {
+          list.append(buildRow(target));
+        }
+        toggle.textContent = 'Show less';
+        toggle.setAttribute('aria-expanded', 'true');
+      } else {
+        [...list.children].slice(primary.length).forEach((child) => child.remove());
+        toggle.textContent = 'Show more';
+        toggle.setAttribute('aria-expanded', 'false');
       }
-      toggle.textContent = 'Show less';
-      toggle.setAttribute('aria-expanded', 'true');
-    } else {
-      [...list.children].slice(compressContinuePrimary.length).forEach((child) => child.remove());
-      toggle.textContent = 'Show more';
-      toggle.setAttribute('aria-expanded', 'false');
-    }
-  });
-  nav.append(heading, list, toggle);
-  host.append(nav);
+    });
+    nav.append(toggle);
+  }
+  if (!options.nav) host.append(nav);
 }
 
 /**
@@ -211,33 +277,8 @@ export function renderStandardResult(
   const done = document.createElement('div');
   done.setAttribute('data-compress-done', '');
   done.className = 'compress-done';
-  const doneLine = document.createElement('p');
-  doneLine.className = 'compress-done-line';
-  const check = document.createElement('span');
-  check.setAttribute('aria-hidden', 'true');
-  check.textContent = '✓';
-  doneLine.append(check, ' Done');
-  const nameLine = document.createElement('p');
-  nameLine.className = 'compress-filename';
-  nameLine.textContent = filename;
   const card = document.createElement('div');
   card.className = 'compress-card';
-  const sizes = document.createElement('p');
-  sizes.className = 'compress-sizes';
-  const label = document.createElement('span');
-  label.className = 'compress-label';
-  label.textContent = 'Finished';
-  const measured = document.createElement('strong');
-  measured.textContent = fileSize(blob.size, deps.locale);
-  if (input) {
-    const struck = document.createElement('s');
-    struck.textContent = fileSize(input.size, deps.locale);
-    struck.setAttribute('aria-label', `Original size ${fileSize(input.size, deps.locale)}`);
-    sizes.append(label, ' ', measured, ' ', struck);
-  } else {
-    sizes.append(label, ' ', measured);
-  }
-  card.append(sizes);
   if (output.note) {
     const note = document.createElement('p');
     note.className = 'result-note';
@@ -250,8 +291,10 @@ export function renderStandardResult(
     callout.textContent = output.notice;
     card.append(callout);
   }
-  done.append(doneLine, nameLine, card);
-  row.append(done);
+  if (card.childElementCount) {
+    done.append(card);
+    row.append(done);
+  }
 
   const downloadUrl = URL.createObjectURL(blob);
   deps.urls.add(downloadUrl);
@@ -262,6 +305,7 @@ export function renderStandardResult(
   const primary = document.createElement('a');
   primary.className = 'button';
   primary.href = downloadUrl;
+  primary.title = filename;
   primary.download = filename;
   primary.textContent = deps.downloadLabel;
   primary.setAttribute('aria-label', `${deps.downloadLabel} ${filename}`);
@@ -290,6 +334,8 @@ export function renderStandardResult(
   split.append(primary, chevron, downloadMenu);
   row.append(split);
 
+  const secondaryRow = document.createElement('div');
+  secondaryRow.className = 'compress-secondary-row';
   if (isPdf) {
     const exportWrap = document.createElement('div');
     exportWrap.className = 'compress-export';
@@ -311,7 +357,7 @@ export function renderStandardResult(
       menuItem('Image (.png)', () => void exportOutput('png'), () => exportClose.close()),
     );
     exportWrap.append(exportTrigger, exportMenu);
-    row.append(exportWrap);
+    secondaryRow.append(exportWrap);
   }
 
   const icons = document.createElement('div');
@@ -320,20 +366,23 @@ export function renderStandardResult(
   if (isPdf) {
     const print = document.createElement('button');
     print.type = 'button';
-    print.className = 'button secondary';
-    print.textContent = 'Print';
+    print.className = 'button secondary compress-icon-btn';
+    print.title = 'Print';
     print.setAttribute('aria-label', `Print result ${filename}`);
+    print.append(createActionIcon('print'));
     print.addEventListener('click', () => void printOutput());
     icons.append(print);
   }
   const remove = document.createElement('button');
   remove.type = 'button';
-  remove.className = 'button secondary';
-  remove.textContent = 'Delete';
+  remove.className = 'button secondary compress-icon-btn';
+  remove.title = 'Delete';
   remove.setAttribute('aria-label', 'Delete result');
+  remove.append(createActionIcon('delete'));
   remove.addEventListener('click', () => deps.invokeStartOver());
   icons.append(remove);
-  row.append(icons);
+  secondaryRow.append(icons);
+  row.append(secondaryRow);
 
   // Same follow-up pattern as Compress PDF: glyph tiles + Show more/less.
   // Navigates without carrying file bytes, matching the rest of the app.
@@ -437,69 +486,46 @@ export function renderCompressResult(
   const done = document.createElement('div');
   done.setAttribute('data-compress-done', '');
   done.className = 'compress-done';
-  const doneLine = document.createElement('p');
-  doneLine.className = 'compress-done-line';
-  const check = document.createElement('span');
-  check.setAttribute('aria-hidden', 'true');
-  check.textContent = '✓';
-  doneLine.append(check, ' Done');
-  const nameLine = document.createElement('p');
-  nameLine.className = 'compress-filename';
-  nameLine.textContent = filename;
   const card = document.createElement('div');
   card.className = 'compress-card';
-  const sizes = document.createElement('p');
-  sizes.className = 'compress-sizes';
-  const label = document.createElement('span');
-  label.className = 'compress-label';
-  label.textContent = 'Compressed';
-  const measured = document.createElement('strong');
-  measured.textContent = fileSize(blob.size, deps.locale);
-  const struck = document.createElement('s');
-  struck.textContent = fileSize(input.size, deps.locale);
-  struck.setAttribute('aria-label', `Original size ${fileSize(input.size, deps.locale)}`);
-  const delta = document.createElement('span');
-  delta.className = 'compress-delta';
-  delta.textContent = `(${signed})`;
-  sizes.append(label, ' ', measured, ' ', struck, ' ', delta);
-  const bar = document.createElement('div');
-  bar.className = 'compress-bar';
-  bar.setAttribute('data-compress-bar', '');
-  bar.setAttribute('role', 'img');
-  bar.setAttribute('aria-label', `Compressed file is ${Math.round(ratio * 100)}% of the original size (${signed}).`);
-  const barFill = document.createElement('span');
-  barFill.style.width = `${fill}%`;
-  bar.append(barFill);
-  card.append(sizes, bar);
-
-  if (saving < 5) {
-    const guidance = document.createElement('p');
-    guidance.className = 'compress-guidance';
-    guidance.setAttribute('data-compress-guidance', '');
-    const level = deps.form.querySelector<HTMLInputElement>('input[name="level"]:checked')?.value ?? 'basic';
-    const stronger = level === 'basic'
-      ? 'Try Moderate or Strong for a smaller file.'
-      : level === 'moderate'
-        ? 'Try Strong for the smallest file.'
-        : 'Strong is already the smallest option.';
-    guidance.append(
-      saving < 0
-        ? `Already compact — this file grew slightly with ${level} cleanup. ${stronger} `
-        : `Already compact — ${level} cleanup saved little. ${stronger} `,
-    );
-    const trim = document.createElement('a');
-    trim.href = deps.isApp ? '/app/delete-pdf-pages/' : '/pdf-tools/delete-pdf-pages/';
-    trim.textContent = 'Delete PDF Pages';
-    guidance.append('Or remove unneeded pages with ', trim, '.');
-    card.append(guidance);
+  if (blob.size < input.size) {
+    const sizes = document.createElement('p');
+    sizes.className = 'compress-sizes';
+    const label = document.createElement('span');
+    label.className = 'compress-label';
+    label.textContent = 'Compressed';
+    const measured = document.createElement('strong');
+    measured.textContent = fileSize(blob.size, deps.locale);
+    const struck = document.createElement('s');
+    struck.textContent = fileSize(input.size, deps.locale);
+    struck.setAttribute('aria-label', `Original size ${fileSize(input.size, deps.locale)}`);
+    const delta = document.createElement('span');
+    delta.className = 'compress-delta';
+    delta.textContent = `(${signed})`;
+    sizes.append(label, ' ', measured, ' ', struck, ' ', delta);
+    const bar = document.createElement('div');
+    bar.className = 'compress-bar';
+    bar.setAttribute('data-compress-bar', '');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `Compressed file is ${Math.round(ratio * 100)}% of the original size (${signed}).`);
+    const barFill = document.createElement('span');
+    barFill.style.width = `${fill}%`;
+    bar.append(barFill);
+    card.append(sizes, bar);
+  } else {
+    const ready = deps.form.querySelector<HTMLElement>('[data-pdf-ready]');
+    if (ready) {
+      ready.querySelector('.wb-stamp-title')!.textContent = 'Already optimized';
+      ready.querySelector('[data-output-size]')!.textContent = `Original PDF · ${fileSize(input.size, deps.locale)}`;
+    }
   }
 
-  const retryLine = document.createElement('p');
+  const retryLine = document.createElement('div');
   retryLine.className = 'compress-retry-line';
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.className = 'compress-retry';
-  retry.textContent = 'Not what you need? Try another compress option';
+  retry.textContent = 'Try another level';
   retry.addEventListener('click', () => {
     if (deps.isBusy()) return;
     deps.clearSummary();
@@ -508,11 +534,18 @@ export function renderCompressResult(
     checked?.scrollIntoView({ block: 'nearest' });
     checked?.focus();
     deps.form.dispatchEvent(new Event('compress-retry'));
-    deps.status.textContent = 'Choose a compression strength and run again.';
+    deps.status.textContent = '';
   });
   retryLine.append(retry);
+  if (saving < 5) {
+    const trim = document.createElement('a');
+    trim.setAttribute('data-compress-guidance', '');
+    trim.href = deps.isApp ? '/app/delete-pdf-pages/' : '/pdf-tools/delete-pdf-pages/';
+    trim.textContent = 'Delete PDF Pages';
+    retryLine.append(trim);
+  }
   card.append(retryLine);
-  done.append(doneLine, nameLine, card);
+  done.append(card);
   row.append(done);
 
   const downloadUrl = URL.createObjectURL(blob);
@@ -524,6 +557,7 @@ export function renderCompressResult(
   const primary = document.createElement('a');
   primary.className = 'button';
   primary.href = downloadUrl;
+  primary.title = filename;
   primary.download = filename;
   primary.textContent = deps.downloadLabel;
   primary.setAttribute('aria-label', `${deps.downloadLabel} ${filename}`);
@@ -551,6 +585,9 @@ export function renderCompressResult(
   split.append(primary, chevron, downloadMenu);
   row.append(split);
 
+  const secondaryRow = document.createElement('div');
+  secondaryRow.className = 'compress-secondary-row';
+
   const exportWrap = document.createElement('div');
   exportWrap.className = 'compress-export';
   const exportTrigger = document.createElement('button');
@@ -573,25 +610,27 @@ export function renderCompressResult(
     menuItem('Image (.png)', () => void exportOutput('png'), () => exportClose.close()),
   );
   exportWrap.append(exportTrigger, exportMenu);
-  row.append(exportWrap);
 
   const icons = document.createElement('div');
   icons.className = 'compress-icons';
   icons.setAttribute('data-compress-icons', '');
   const print = document.createElement('button');
   print.type = 'button';
-  print.className = 'button secondary';
-  print.textContent = 'Print';
+  print.className = 'button secondary compress-icon-btn';
+  print.title = 'Print';
   print.setAttribute('aria-label', `Print result ${filename}`);
+  print.append(createActionIcon('print'));
   print.addEventListener('click', () => void printOutput());
   const remove = document.createElement('button');
   remove.type = 'button';
-  remove.className = 'button secondary';
-  remove.textContent = 'Delete';
+  remove.className = 'button secondary compress-icon-btn';
+  remove.title = 'Delete';
   remove.setAttribute('aria-label', 'Delete result');
+  remove.append(createActionIcon('delete'));
   remove.addEventListener('click', () => deps.invokeStartOver());
   icons.append(print, remove);
-  row.append(icons);
+  secondaryRow.append(exportWrap, icons);
+  row.append(secondaryRow);
 
   renderCompressContinue(row, deps.isApp);
 

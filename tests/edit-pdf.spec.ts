@@ -320,3 +320,37 @@ test('a guest completes the app edit flow with placement and download', async ({
   const { text } = await readText(edited);
   expect(text.join(' ')).toContain('App approval');
 });
+
+test('clicking the page with an empty text box opens inline editing and keeps the resize grip clear of text', async ({ page }) => {
+  await page.goto('/app/edit-pdf/');
+  await pickPdf(page, await twoPagePdf());
+  await expect(page.locator('[data-sheet] canvas')).toBeVisible();
+  await expect(page.getByText('Page 1 ready.')).toBeVisible();
+
+  // Leave "Text to add" empty and click the preview directly to place & type.
+  const overlayBox = (await page.locator('[data-overlay]').boundingBox())!;
+  await page.locator('[data-overlay]').click({ position: { x: overlayBox.width * 0.25, y: overlayBox.height * 0.3 } });
+  const inline = page.locator('.edit-inline-input');
+  await expect(inline).toBeVisible();
+  await expect(inline).toBeFocused();
+  await inline.fill('Direct typed note');
+  await inline.press('Enter');
+  await expect(page.getByLabel('Text to add')).toHaveValue('Direct typed note');
+
+  // Verify the resize handle preserves a 44x44 touch target while keeping its visible grip clear of the text box.
+  const chip = page.locator('[data-edit-object]').first();
+  const handle = page.locator('[data-resize]');
+  const grip = handle.locator('.edit-resize-grip');
+  const [chipBox, handleBox, gripBox] = await Promise.all([chip.boundingBox(), handle.boundingBox(), grip.boundingBox()]);
+  expect(handleBox!.width).toBeGreaterThanOrEqual(44);
+  expect(handleBox!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round(gripBox!.width)).toBe(22);
+  expect(Math.round(gripBox!.height)).toBe(22);
+  expect(gripBox!.x).toBeGreaterThanOrEqual(chipBox!.x + chipBox!.width);
+  expect(gripBox!.y).toBeGreaterThanOrEqual(chipBox!.y + chipBox!.height);
+
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  const edited = await downloadPdf(page);
+  const { text } = await readText(edited);
+  expect(text[0]).toContain('Direct typed note');
+});

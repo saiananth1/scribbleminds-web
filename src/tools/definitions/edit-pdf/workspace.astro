@@ -1,8 +1,8 @@
 ---
+import PdfReady from '../../../components/PdfReady.astro';
 import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
-import ToolGlyph from '../../../components/ToolGlyph.astro';
 import type { Locale } from '../../../i18n';
 import type { CustomTool } from '../../types';
 
@@ -37,61 +37,89 @@ const copy = tool.copy[locale];
         <div class="converter-preview-stage edit-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
           <div class="edit-sheet" data-sheet>
             <div class="edit-overlay" data-overlay tabindex="0" role="button" aria-label="Place new item. Press Enter to place the current item at the page centre."></div>
-            <button type="button" class="edit-resize" data-resize aria-label="Resize selected item" hidden>↘</button>
+            <button type="button" class="edit-resize" data-resize aria-label="Resize selected item" hidden><span class="edit-resize-grip" aria-hidden="true">↘</span></button>
           </div>
         </div>
         <p role="status" data-preview-status></p>
         <p role="status" data-edit-position aria-live="polite"></p>
       </div>
       <div class="converter-panel edit-panel">
-        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Place edits on the page</h2>
-        <p>Select an item, then click the page to place it.</p>
-        <fieldset class="sign-field">
+        <h2 data-title tabindex="-1"><Icon name="settings" size={22} /> Settings</h2>
+        <p class="panel-lead">Select an item, then click the page to place it.</p>
+        <fieldset class="sign-field edit-kind-picker">
           <legend>Item to place</legend>
-          <label><input type="radio" name="edit-kind" data-kind value="text" checked /> Text box</label>
-          <label><input type="radio" name="edit-kind" data-kind value="cover" /> Cover box</label>
-          <label><input type="radio" name="edit-kind" data-kind value="image" /> Image</label>
-          <label><input type="radio" name="edit-kind" data-kind value="rect" /> Rectangle</label>
-          <label><input type="radio" name="edit-kind" data-kind value="line" /> Line</label>
+          <div class="edit-kind-grid">
+            <label>
+              <input type="radio" name="edit-kind" data-kind value="text" checked />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h16v4M12 4v16m-4 0h8" /></svg>
+              <span>Text box</span>
+            </label>
+            <label>
+              <input type="radio" name="edit-kind" data-kind value="cover" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1.5" /><path d="M7 12h10" /></svg>
+              <span>Cover box</span>
+            </label>
+            <label>
+              <input type="radio" name="edit-kind" data-kind value="image" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5" /><circle cx="8.5" cy="9" r="1.25" /><path d="m3 17 5-4 4 3 4-5 5 5" /></svg>
+              <span>Image</span>
+            </label>
+            <label>
+              <input type="radio" name="edit-kind" data-kind value="rect" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1" /></svg>
+              <span>Rectangle</span>
+            </label>
+            <label>
+              <input type="radio" name="edit-kind" data-kind value="line" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4" /></svg>
+              <span>Line</span>
+            </label>
+          </div>
         </fieldset>
         <p class="sign-hint">Cover boxes leave text searchable. Use Redact PDF to remove it.</p>
         <div class="sign-field" data-text-block>
           <label>Text to add
             <input type="text" data-text maxlength="200" autocomplete="off" placeholder="Approved by Dana" />
           </label>
-          <label>Font
-            <select data-font>
-              <option value="helvetica" selected>Helvetica</option>
-              <option value="helvetica-bold">Helvetica bold</option>
-              <option value="times">Times</option>
-              <option value="courier">Typewriter</option>
-            </select>
-          </label>
-          <label>Text size
-            <input type="number" data-text-size min="8" max="72" step="1" value="18" inputmode="numeric" />
-          </label>
+          <div class="edit-pair">
+            <label>Font
+              <select data-font>
+                <option value="helvetica" selected>Helvetica</option>
+                <option value="helvetica-bold">Helvetica bold</option>
+                <option value="times">Times</option>
+                <option value="courier">Typewriter</option>
+              </select>
+            </label>
+            <label>Text size
+              <input type="number" data-text-size min="8" max="72" step="1" value="18" inputmode="numeric" />
+            </label>
+          </div>
         </div>
-        <fieldset class="sign-field" data-text-colors>
+        <fieldset class="sign-field edit-swatches" data-text-colors>
           <legend>Text colour</legend>
-          <label><input type="radio" name="edit-text-color" data-text-color value="black" checked /> Ink black</label>
-          <label><input type="radio" name="edit-text-color" data-text-color value="blue" /> Signing blue</label>
-          <label><input type="radio" name="edit-text-color" data-text-color value="red" /> Signature red</label>
+          <div class="swatch-row">
+            <label title="Ink black"><input type="radio" name="edit-text-color" data-text-color value="black" checked /><span class="swatch-dot" style="background:#000"></span><span class="visually-hidden">Ink black</span></label>
+            <label title="Signing blue"><input type="radio" name="edit-text-color" data-text-color value="blue" /><span class="swatch-dot" style="background:#2251ff"></span><span class="visually-hidden">Signing blue</span></label>
+            <label title="Signature red"><input type="radio" name="edit-text-color" data-text-color value="red" /><span class="swatch-dot" style="background:#d51f31"></span><span class="visually-hidden">Signature red</span></label>
+          </div>
         </fieldset>
-        <div class="sign-field" data-image-block>
+        <div class="sign-field" data-image-block hidden>
           <input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-image-picker hidden />
           <button class="button secondary" type="button" data-image-choose>Choose image</button>
         </div>
-        <fieldset class="sign-field" data-shape-block>
+        <fieldset class="sign-field edit-swatches" data-shape-block hidden>
           <legend>Shape colour</legend>
-          <label><input type="radio" name="edit-shape-color" data-shape-color value="black" checked /> Black</label>
-          <label><input type="radio" name="edit-shape-color" data-shape-color value="blue" /> Blue</label>
-          <label><input type="radio" name="edit-shape-color" data-shape-color value="red" /> Red</label>
-          <label><input type="radio" name="edit-shape-color" data-shape-color value="white" /> White</label>
+          <div class="swatch-row">
+            <label title="Black"><input type="radio" name="edit-shape-color" data-shape-color value="black" checked /><span class="swatch-dot" style="background:#000"></span><span class="visually-hidden">Black</span></label>
+            <label title="Blue"><input type="radio" name="edit-shape-color" data-shape-color value="blue" /><span class="swatch-dot" style="background:#2251ff"></span><span class="visually-hidden">Blue</span></label>
+            <label title="Red"><input type="radio" name="edit-shape-color" data-shape-color value="red" /><span class="swatch-dot" style="background:#d51f31"></span><span class="visually-hidden">Red</span></label>
+            <label title="White"><input type="radio" name="edit-shape-color" data-shape-color value="white" /><span class="swatch-dot swatch-light" style="background:#fff"></span><span class="visually-hidden">White</span></label>
+          </div>
         </fieldset>
-        <div class="sign-field" data-rect-block>
+        <div class="sign-field" data-rect-block hidden>
           <label><input type="checkbox" data-filled /> Filled rectangle</label>
         </div>
-        <div class="sign-field" data-line-block>
+        <div class="sign-field" data-line-block hidden>
           <label>Line direction
             <select data-line-direction>
               <option value="horizontal" selected>Horizontal</option>
@@ -99,7 +127,7 @@ const copy = tool.copy[locale];
             </select>
           </label>
         </div>
-        <div class="sign-field">
+        <div class="sign-field" data-placed-block hidden>
           <h3>Placed items</h3>
           <ul data-objects class="edit-list"></ul>
         </div>
@@ -108,8 +136,8 @@ const copy = tool.copy[locale];
         </div>
         <p class="sign-error" role="alert" data-error></p>
         <p role="status" data-status></p>
-        <div class="sign-result" data-result hidden>
-          <p class="sign-summary" data-summary></p>
+        <div class="pdf-export" data-result hidden>
+          <PdfReady><span data-summary></span></PdfReady>
           <a class="button" data-download>Download PDF</a>
           <button class="button secondary" type="button" data-adjust>Adjust edits</button>
           <button class="button secondary" type="button" data-start-over>Start over</button>
@@ -125,27 +153,52 @@ const copy = tool.copy[locale];
 </script>
 
 <style>
-  .sign-actions, .sign-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .sign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .sign-page { display: inline-flex; align-items: center; gap: 6px; }
   .sign-page input {
     inline-size: 3.25rem; padding: 6px; min-block-size: var(--touch); font: inherit;
     border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
   }
-  .sign-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 12px 0 0; min-inline-size: 0; }
-  .sign-field legend { padding: 0; margin-block-end: 2px; font-weight: 500; }
-  .sign-field label { display: grid; gap: 6px; font-weight: 500; color: var(--ink); }
-  .sign-field label:has(> input[type='radio'], > input[type='checkbox']) {
+  .sign-field { display: grid; gap: 8px; border: 0; padding: 0; margin: 4px 0 0; min-inline-size: 0; }
+  .sign-field[hidden] { display: none; }
+  .panel-lead { margin: 0; color: var(--text); font-size: 0.875rem; }
+  .sign-field legend { padding: 0; margin-block-end: 6px; font-weight: 500; font-size: 0.875rem; color: var(--ink); }
+  .sign-field label { display: grid; gap: 6px; font-weight: 500; font-size: 0.875rem; color: var(--ink); }
+  .sign-field label:has(> input[type='checkbox']) {
     display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); font-weight: 400;
   }
   .sign-field input[type='text'], .sign-field input[type='number'], .sign-field select {
     inline-size: 100%; min-block-size: var(--touch); font: inherit; padding: 8px 10px;
-    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--canvas); color: var(--ink);
   }
-  .sign-field input[type='radio'], .sign-field input[type='checkbox'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
-  .sign-hint { color: var(--muted); font-size: 0.875rem; margin: 0; overflow-wrap: anywhere; }
-  .sign-actions { margin-block-start: 16px; }
-  .sign-result:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
-  .sign-summary { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+  .sign-field input[type='checkbox'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .edit-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+  .edit-kind-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .edit-kind-grid label {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 5px; min-block-size: 56px; padding: 8px 4px; border: 1px solid var(--line);
+    border-radius: var(--radius-control); background: var(--canvas); color: var(--ink);
+    font-size: 0.75rem; font-weight: 500; text-align: center; cursor: pointer;
+    transition: border-color var(--ease), background-color var(--ease), color var(--ease);
+  }
+  .edit-kind-grid label:hover { border-color: var(--primary); background: var(--hover); }
+  .edit-kind-grid label:has(:checked) { border-color: var(--primary); background: var(--primary-tint); color: var(--deep-blue); font-weight: 600; }
+  .edit-kind-grid input, .swatch-row input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .edit-kind-grid label:has(:focus-visible), .swatch-row label:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .swatch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .swatch-row label {
+    position: relative; display: grid; place-items: center; inline-size: 36px; block-size: 36px;
+    border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+  }
+  .swatch-row label:has(:checked) { border-color: var(--primary); background: var(--primary-tint); }
+  .swatch-dot { inline-size: 24px; block-size: 24px; border-radius: 50%; display: block; }
+  .swatch-light { box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .edit-overlay :global(.edit-inline-input) {
+    position: absolute; inset: 0; inline-size: 100%; block-size: 100%;
+    padding: 0 2px; border: 0; background: #fff; color: inherit; font: inherit; outline: none;
+  }
+  .sign-hint { color: var(--muted); font-size: 0.8125rem; margin: 0; overflow-wrap: anywhere; }
+  .sign-actions { margin-block-start: 4px; }
   .sign-error { color: var(--error); }
   .sign-error:empty, [data-status]:empty, [data-edit-position]:empty { display: none; }
   [data-edit-position] { color: var(--muted); font-size: 0.875rem; }
@@ -166,12 +219,19 @@ const copy = tool.copy[locale];
   .edit-overlay :global(.edit-object span) { pointer-events: none; }
   .edit-resize {
     position: absolute; z-index: 2; inline-size: var(--touch); block-size: var(--touch);
-    transform: translate(-50%, -50%); cursor: nwse-resize; touch-action: none;
-    background: var(--primary); color: var(--on-primary); border: 0; font-size: 1rem; line-height: 1;
+    display: grid; place-items: center; padding: 0;
+    transform: translate(-15%, -15%); cursor: nwse-resize; touch-action: none;
+    background: transparent; border: 0;
   }
+  .edit-resize-grip {
+    inline-size: 22px; block-size: 22px; display: grid; place-items: center;
+    border-radius: 999px; background: var(--primary); color: var(--on-primary);
+    font-size: 0.75rem; line-height: 1; pointer-events: none;
+    box-shadow: 0 1px 4px rgb(5 28 44 / 25%), 0 0 0 2px var(--canvas);
+  }
+  .edit-resize:focus-visible { outline: none; }
+  .edit-resize:focus-visible .edit-resize-grip { outline: 2px solid var(--primary); outline-offset: 2px; }
   .edit-resize[hidden] { display: none; }
   .edit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .edit-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
-  .edit-item-actions { display: flex; gap: 8px; }
   .edit-panel h3 { font-size: 1rem; font-weight: 500; margin: 0; }
 </style>

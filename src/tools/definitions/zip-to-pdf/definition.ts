@@ -16,7 +16,7 @@ export default defineTool({
     processingNote: 'This tool processes files on your device.',
     limitations: [
       'Choose one .zip archive up to 10 MB holding up to 20 files: entries inflate to 10 MB each and 30 MB in total.',
-      'Supported contents: .doc, .docx, .xlsx, .pptx, .odt, .ods, .odp, and .rtf. Other files are skipped and listed.',
+      'Supported contents: Office & OpenDocument (.doc, .docx, .xlsx, .pptx, .odt, .ods, .odp, .rtf), text/web (.txt, .csv, .html), and images (.jpg, .png, .webp, .bmp, .gif, .tiff, .avif, .heic, .svg). Other files are skipped and listed.',
       'EPUB, Apple Pages, HWP, encrypted archives, and nested ZIPs are not supported: the on-device engine has no verified import for them, so they are skipped with a message rather than a broken file.',
       'Password-protected documents inside the archive are skipped; remove the password and try again.',
       'First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.',
@@ -35,7 +35,7 @@ export default defineTool({
     processorMessages: {
       missing: 'Choose a ZIP archive to continue.',
       invalid: 'This file could not be read as a ZIP archive. Choose a valid, unencrypted .zip file.',
-      unsupported: 'This ZIP contains none of the supported documents (.doc, .docx, .xlsx, .pptx, .odt, .ods, .odp, .rtf).',
+      unsupported: 'This ZIP contains none of the supported documents or images (.doc, .docx, .xlsx, .pptx, .odt, .ods, .odp, .rtf, .txt, .csv, .html, .jpg, .png, .webp, .bmp, .gif, .tiff, .avif, .heic, .svg).',
       encrypted: 'This archive is password-protected. Remove the password and try again.',
       tooMany: 'This ZIP holds more than 20 files. Split it into smaller archives and convert each one.',
       tooLarge: 'These files exceed the size guard (10 MB per file, 30 MB total inflated). Convert fewer or smaller files at a time.',
@@ -47,7 +47,7 @@ export default defineTool({
         {
           icon: 'files-stack',
           title: 'Whole Archives to Individual PDFs',
-          body: 'Drop one .zip holding Word, Excel, PowerPoint, OpenDocument, or RTF files and get back one PDF per document, each named after its original. Download files one by one or grab everything as a single ZIP.',
+          body: 'Drop one .zip holding Word, Excel, PowerPoint, OpenDocument, RTF, TXT, CSV, HTML, or image files and get back one PDF per file, each named after its original. Download files one by one or grab everything as a single ZIP.',
         },
         {
           icon: 'shield',
@@ -91,7 +91,7 @@ export default defineTool({
       faqs: [
         {
           question: 'Which files inside the ZIP are converted?',
-          answer: 'Word (.doc, .docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), and RTF (.rtf) entries each become their own PDF. Anything else is skipped and listed by name.',
+          answer: 'Word (.doc, .docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), RTF (.rtf), text/web (.txt, .csv, .html), and image files (.jpg, .png, .webp, .bmp, .gif, .tiff, .avif, .heic, .svg) each become their own PDF. Anything else is skipped and listed by name.',
         },
         {
           question: 'What are the archive limits?',

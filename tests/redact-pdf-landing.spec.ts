@@ -96,7 +96,7 @@ test('redact-pdf browser export evidence: marked text is not in the file, every 
   await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
 
   // Marking: type the box exactly as the landing schematic describes.
-  await page.getByText('Enter coordinates instead', { exact: true }).click();
+  await page.locator('summary').filter({ hasText: 'Enter coordinates instead' }).click();
   await page.getByLabel('Left (%)', { exact: true }).fill('10');
   await page.getByLabel('Top (%)', { exact: true }).fill('15');
   await page.getByLabel('Width (%)', { exact: true }).fill('50');
@@ -114,7 +114,7 @@ test('redact-pdf browser export evidence: marked text is not in the file, every 
 
   // Exporting.
   await page.getByRole('button', { name: 'Apply redactions' }).click();
-  await expect(page.locator('[data-status]')).toContainText('2 pages, 1 area blacked out');
+  await expect(page.locator('[data-summary]')).toContainText('2 pages, 1 area blacked out');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('link', { name: /Download PDF/ }).click(),

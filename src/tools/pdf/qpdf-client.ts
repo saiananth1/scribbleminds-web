@@ -21,17 +21,7 @@ export const passwordPdf = (operation: 'protect' | 'unlock'): ToolProcessor => a
   }];
 };
 
-export const compressPdf: ToolProcessor = async (job) => {
-  const file = job.files.pdf[0];
-  const bytes = (await readPdfBytes(file, job.signal)).buffer as ArrayBuffer;
-  const output = await runQpdf({ operation: 'compress', bytes }, job);
-  return [{
-    blob: new Blob([output], { type: 'application/pdf' }),
-    filename: `${pdfStem(file.name)}-compressed.pdf`,
-  }];
-};
-
-export function runQpdf(request: QpdfRequest, job: Parameters<ToolProcessor>[0]) {
+export function runQpdf(request: QpdfRequest, job: Pick<Parameters<ToolProcessor>[0], 'signal' | 'onDispose'>) {
   job.signal.throwIfAborted();
   const worker = new Worker(new URL('./qpdf-worker.ts', import.meta.url), { type: 'module' });
   return new Promise<ArrayBuffer>((resolve, reject) => {

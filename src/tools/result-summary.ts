@@ -5,6 +5,11 @@ export interface NamedSize {
   size: number;
 }
 
+// These result labels use regular English plurals, including compound nouns.
+export function resultCount(count: number, noun: string): string {
+  return `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 export function deltaPercent(before: number, after: number): string {
   if (!before) return '0%';
   const value = Math.round(((after - before) / before) * 100);

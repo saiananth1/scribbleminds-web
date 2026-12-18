@@ -1,6 +1,7 @@
 import { redactionLimits } from '../definitions/redact-pdf/definition';
 import { ToolError } from '../types';
 import type { LocalPdf } from './local-pdf';
+import { attachEditorExportActions } from './editor-export-actions';
 import { attachPagePreview } from './page-preview';
 import type { RedactionRegion } from './raster-pdf';
 
@@ -37,6 +38,7 @@ export function attachRedactPdf(root: HTMLElement) {
   const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
   const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
+  const pan = root.querySelector<HTMLButtonElement>('[data-pan]');
   const coords = root.querySelector<HTMLFormElement>('[data-coordinate-form]')!;
   const list = root.querySelector<HTMLUListElement>('[data-marks]')!;
   const review = root.querySelector<HTMLElement>('[data-review]')!;
@@ -46,7 +48,9 @@ export function attachRedactPdf(root: HTMLElement) {
   const add = root.querySelector<HTMLButtonElement>('[data-add]')!;
   const save = root.querySelector<HTMLButtonElement>('[data-save]')!;
   const replace = root.querySelector<HTMLButtonElement>('[data-replace]')!;
+  const result = root.querySelector<HTMLElement>('[data-result]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
+  const startOver = root.querySelector<HTMLButtonElement>('[data-start-over]')!;
   const status = root.querySelector<HTMLElement>('[data-status]')!;
   const error = root.querySelector<HTMLElement>('[data-error]')!;
   const pickError = root.querySelector<HTMLElement>('[data-pick-error]')!;
@@ -59,6 +63,18 @@ export function attachRedactPdf(root: HTMLElement) {
   let busy = false;
   let gesture: { pointer: number; origin: Point; draft: HTMLSpanElement } | undefined;
 
+  const exportActions = attachEditorExportActions({
+    container: result,
+    anchor: download,
+    status,
+    error,
+    isBusy: () => busy,
+    onDelete: () => {
+      reset(true);
+      choose.focus();
+    },
+  });
+
   const preview = attachPagePreview(root, (index) => {
     cancelDraw();
     overlay.replaceChildren(...marks.filter(({ page }) => page === index).map(markElement));
@@ -68,6 +84,7 @@ export function attachRedactPdf(root: HTMLElement) {
     busy = value;
     save.disabled = value || !marks.length;
     draw.disabled = replace.disabled = add.disabled = value;
+    if (pan) pan.disabled = value;
     for (const button of list.querySelectorAll('button')) button.disabled = value;
     for (const button of reviewList.querySelectorAll('button')) button.disabled = value;
   }
@@ -75,7 +92,9 @@ export function attachRedactPdf(root: HTMLElement) {
   function clearDownload() {
     if (url) URL.revokeObjectURL(url);
     url = undefined;
+    exportActions.clear();
     download.hidden = true;
+    startOver.hidden = true;
     download.removeAttribute('href');
   }
 
@@ -111,7 +130,7 @@ export function attachRedactPdf(root: HTMLElement) {
         (list.querySelectorAll('button')[index * 2] as HTMLButtonElement | undefined)?.focus();
       });
       const remove = document.createElement('button');
-      remove.className = 'button secondary';
+      remove.className = 'button secondary redact-remove-btn';
       remove.type = 'button';
       remove.textContent = 'Remove';
       remove.setAttribute('aria-label', `Remove area ${index + 1} on page ${mark.page + 1}`);
@@ -166,6 +185,7 @@ export function attachRedactPdf(root: HTMLElement) {
     cancelDraw();
     sheet.toggleAttribute('data-drawing', enabled);
     draw.setAttribute('aria-pressed', String(enabled));
+    pan?.setAttribute('aria-pressed', String(!enabled));
   }
 
   function reset(keepWorkspace = isApp) {
@@ -204,7 +224,6 @@ export function attachRedactPdf(root: HTMLElement) {
       const { openLocalPdf } = await import('./local-pdf');
       const pdf = await openLocalPdf(file, { maxPages: redactionLimits.pages });
       if (signal.aborted) { await pdf.close(); return; }
-      drawing(false);
       if (before) void before.pdf.close().catch(() => {});
       current = { file, pdf };
       marks = [];
@@ -222,6 +241,7 @@ export function attachRedactPdf(root: HTMLElement) {
         render: (index, scale, request) => pdf.renderPage(index + 1, { scale, maxSide: 4_000, maxPixels: 16_000_000, signal: request }),
       });
       updateMarks();
+      drawing(true);
       root.querySelector<HTMLElement>('[data-title]')?.focus();
     } catch (cause) {
       if (!signal.aborted) message.textContent = cause instanceof ToolError ? cause.message : 'This PDF could not be opened.';
@@ -265,7 +285,8 @@ export function attachRedactPdf(root: HTMLElement) {
   });
   overlay.addEventListener('pointercancel', cancelDraw);
   overlay.addEventListener('lostpointercapture', cancelDraw);
-  draw.addEventListener('click', () => drawing(!sheet.hasAttribute('data-drawing')));
+  draw.addEventListener('click', () => drawing(true));
+  pan?.addEventListener('click', () => drawing(false));
   coords.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy || !sheet.querySelector('canvas')) return;
@@ -279,7 +300,7 @@ export function attachRedactPdf(root: HTMLElement) {
     const { signal } = session;
     const { file } = current;
     clearDownload();
-    drawing(false);
+    cancelDraw();
     setBusy(true);
     error.textContent = '';
     status.textContent = 'Preparing redacted PDF…';
@@ -294,14 +315,20 @@ export function attachRedactPdf(root: HTMLElement) {
         status.textContent = `Exporting page ${page + 1} of ${source.pageCount}…`;
         await addRasterPage(output, source, page + 1, signal, marks.filter((mark) => mark.page === page));
       }
-      const result = await savePdf(output, `${pdfStem(file.name)}-redacted.pdf`, signal);
-      url = URL.createObjectURL(result.blob);
+      const exported = await savePdf(output, `${pdfStem(file.name)}-redacted.pdf`, signal);
+      url = URL.createObjectURL(exported.blob);
       download.href = url;
-      download.download = result.filename;
+      download.download = exported.filename;
       download.hidden = false;
-      const exported = source.pageCount;
+      startOver.hidden = false;
+      const exportedPages = source.pageCount;
       const total = marks.length;
-      status.textContent = `Your redacted PDF is ready — ${exported} ${exported === 1 ? 'page' : 'pages'}, ${total} ${total === 1 ? 'area' : 'areas'} blacked out. Redacted text is gone from the file and can no longer be selected. Open the download and check every page before sharing.`;
+      download.title = exported.filename;
+      exportActions.setResult(exported.blob, exported.filename);
+      root.querySelector('[data-summary]')!.textContent = `${exportedPages} ${exportedPages === 1 ? 'page' : 'pages'}, ${total} ${total === 1 ? 'area' : 'areas'} blacked out`;
+      status.textContent = 'Text can no longer be selected. Check every page before sharing.';
+      result.scrollIntoView({ block: 'nearest' });
+      download.focus();
     } catch (cause) {
       if (!signal.aborted) {
         error.textContent = cause instanceof ToolError ? cause.message : 'This PDF could not be exported.';
@@ -331,6 +358,7 @@ export function attachRedactPdf(root: HTMLElement) {
     drop.removeAttribute('data-over');
     if (event.dataTransfer?.files.length) void select(event.dataTransfer.files[0]);
   });
+  startOver.addEventListener('click', () => { reset(true); choose.focus(); });
   document.querySelector('[data-app-reset]')?.addEventListener('click', () => { reset(true); choose.focus(); });
   window.addEventListener('pagehide', () => reset());
 }

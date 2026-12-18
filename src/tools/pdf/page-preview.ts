@@ -106,10 +106,13 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
     zoom = Math.max(50, Math.min(500, Math.round(maxW / fit * 100)));
     void draw();
   });
+  let resizeFrame = 0;
   const resize = new ResizeObserver(() => {
-    if (source && released) {
-      sheet.style.width = `${sheetWidth(lastRatio)}px`;
-    }
+    // Changing sheet width can change the stage height in the same layout pass.
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      if (source && released) sheet.style.width = `${sheetWidth(lastRatio)}px`;
+    });
   });
   resize.observe(stage);
   window.addEventListener('pagehide', () => {

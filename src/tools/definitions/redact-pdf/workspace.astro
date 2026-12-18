@@ -1,8 +1,8 @@
 ---
+import PdfReady from '../../../components/PdfReady.astro';
 import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
-import ToolGlyph from '../../../components/ToolGlyph.astro';
 import type { Locale } from '../../../i18n';
 import type { CustomTool } from '../../types';
 
@@ -43,9 +43,12 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
         <p role="status" data-preview-status></p>
       </div>
       <div class="converter-panel redact-panel">
-        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Redaction areas</h2>
+        <h2 data-title tabindex="-1"><Icon name="settings" size={22} /> Settings</h2>
         <p>Draw a box over each area to remove.</p>
-        <button class="button secondary" type="button" data-draw aria-pressed="false">Draw boxes</button>
+        <div class="redact-mode" role="group" aria-label="Interaction mode">
+          <button class="button secondary" type="button" data-draw aria-pressed="false">Draw boxes</button>
+          <button class="button secondary" type="button" data-pan aria-pressed="true">Scroll page</button>
+        </div>
         <details>
           <summary>Enter coordinates instead</summary>
           <form data-coordinate-form>
@@ -73,8 +76,10 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
         </div>
         <p class="redact-error" role="alert" data-error></p>
         <p role="status" data-status></p>
-        <div class="redact-actions">
+        <div class="pdf-export" data-result>
+          <PdfReady><span data-summary></span></PdfReady>
           <a class="button" data-download hidden>Download PDF</a>
+          <button class="button secondary" type="button" data-start-over hidden>Start over</button>
         </div>
       </div>
     </div>
@@ -91,8 +96,8 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
   .redact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .redact-panel h2, .redact-page { display: flex; align-items: center; gap: 6px; }
   .redact-page input, .redact-coordinates input {
-    inline-size: 100%; padding: 6px; min-block-size: var(--touch); font: inherit;
-    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+    inline-size: 100%; padding: 6px 8px; min-block-size: var(--touch); font: inherit;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--canvas); color: var(--ink);
   }
   .redact-page input { inline-size: 3.25rem; }
   .redact-stage { display: block; padding: 12px; }
@@ -102,14 +107,23 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
   .redact-sheet[data-drawing]:has(canvas) .redact-overlay { pointer-events: auto; touch-action: none; cursor: crosshair; }
   .redact-overlay :global(.redact-mark) { position: absolute; background: black; }
   .redact-overlay :global(.redact-draft) { background: rgb(0 0 0 / 60%); outline: 1px solid var(--primary); }
-  [data-draw][aria-pressed='true'] { border-color: var(--primary); color: var(--primary); }
+  .redact-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  [data-draw], [data-pan] { inline-size: 100%; min-block-size: 44px; padding-inline: 8px; }
+  :is([data-draw], [data-pan])[aria-pressed='true'] {
+    border-color: var(--primary); background: var(--primary-tint); color: var(--deep-blue); font-weight: 600;
+  }
   [data-coordinate-form] fieldset { border: 0; padding: 0; margin: 8px 0; min-inline-size: 0; }
   .redact-coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .redact-coordinates label { display: grid; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink); }
-  .redact-actions :global(.button), [data-coordinate-form] .button { min-block-size: var(--touch); }
-  .redact-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-  .redact-list :global(li) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
-  .redact-list :global(.button) { padding-inline: 10px; min-block-size: var(--touch); }
+  .redact-actions :global(.button), [data-coordinate-form] .button { min-block-size: var(--touch); inline-size: 100%; }
+  .redact-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .redact-list :global(li) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; background: var(--canvas-soft); border-radius: var(--radius-card);
+    font-size: 0.875rem; overflow-wrap: anywhere;
+  }
+  .redact-list :global(.button) { padding-inline: 10px; min-block-size: 38px; font-size: 0.8125rem; }
+  .redact-list :global(.redact-remove-btn) { color: var(--error); }
   .redact-review { margin-block: 8px; }
   .redact-review > summary { cursor: pointer; min-block-size: var(--touch); }
   .redact-error { color: var(--error); }

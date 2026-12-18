@@ -102,6 +102,23 @@ test('html-to-pdf landing reflows at tablet and desktop widths without horizonta
   }
 });
 
+test('html-to-pdf converts multilingual Unicode text and currency symbols to searchable PDF text', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/app/html-to-pdf/');
+  const tokens = ['₹1,250', '₺420', '₴900', '₽500', '฿300', 'Adıyaman', 'Bình Định', 'Привет', 'Москва'];
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Global Summary</title></head><body><p>${tokens.join(' · ')}</p></body></html>`;
+  await choose(page, 'multilingual.html', html);
+  await page.getByRole('button', { name: 'Convert HTML to PDF', exact: true }).click();
+  const pages = await pdfPages(await downloadPdf(page, 'multilingual.pdf'));
+  expect(pages.pages).toHaveLength(1);
+  const compact = pages.pages[0].replace(/\s+/g, '');
+  expect(compact).toContain('GlobalSummary');
+  for (const token of tokens) {
+    expect(compact).toContain(token.replace(/\s+/g, ''));
+  }
+  expect(compact).not.toMatch(/[\u0000-\u001f\ufffd]/);
+});
+
 test('app workspace for html-to-pdf stays noindex and carries no landing guide', async ({ page }) => {
   await page.goto('/app/html-to-pdf/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

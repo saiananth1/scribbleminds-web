@@ -1,3 +1,4 @@
+import { resultCount } from '../result-summary';
 import { degrees as pdfDegrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -146,7 +147,7 @@ export async function processPdfExtras(
     const body = pages.map((text, i) => `<section>\n<h2>Page ${i + 1}</h2>\n<p>${esc(text) || '<em>(no extractable text)</em>'}</p>\n</section>`).join('\n');
     const html = `<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><title>${esc(file.name.replace(/\.pdf$/i, ''))}</title></head>\n<body>\n${body}\n</body>\n</html>`;
     return {
-      meta: `Converted ${pages.length} page(s) of PDF text to HTML. Layout, images, and styling are not carried over.`,
+      meta: `Converted ${resultCount(pages.length, 'page')} of PDF text to HTML. Layout, images, and styling are not carried over.`,
       text: html,
       format: 'code',
       downloads: [{ filename: `${file.name.replace(/\.pdf$/i, '')}.html`, blob: new Blob([html], { type: 'text/html' }) }],
@@ -183,7 +184,7 @@ export async function processPdfExtras(
     const pages = doc.getPages();
     if (slug === 'pdf-page-counter') {
       return {
-        meta: `${pages.length} page(s).`,
+        meta: `${resultCount(pages.length, 'page')}.`,
         rows: [
           ['Metric', 'Count'],
           ['Pages', String(pages.length)],
@@ -198,7 +199,7 @@ export async function processPdfExtras(
       const { width, height } = p.getSize();
       rows.push([String(i + 1), width.toFixed(1), height.toFixed(1), ((width * 25.4) / 72).toFixed(1), ((height * 25.4) / 72).toFixed(1), paperName(width, height), width > height ? 'landscape' : 'portrait', `${p.getRotation().angle}°`]);
     });
-    return { meta: `${pages.length} page dimension(s).`, rows };
+    return { meta: `Dimensions for ${resultCount(pages.length, 'page')}`, rows };
   }
 
   if (slug === 'pdf-structure') {
@@ -216,7 +217,7 @@ export async function processPdfExtras(
       if (namesArr) attachmentCount = Math.floor(namesArr.size() / 2);
     } catch { /* structural scan only */ }
     return {
-      meta: `${file.name} · ${doc.getPageCount()} page(s)`,
+      meta: `${resultCount(doc.getPageCount(), 'page')} analyzed`,
       rows: [
         ['Property', 'Value'],
         ['Pages', String(doc.getPageCount())],
@@ -240,7 +241,7 @@ export async function processPdfExtras(
     const fontCount = new Set(raw.match(/\/BaseFont\s*\/([^\s/<>\[\]]+)/g) ?? []).size;
     const pages = doc.getPageCount();
     return {
-      meta: `${(file.size / 1024).toFixed(1)} KB across ${pages} page(s) (~${(file.size / Math.max(1, pages) / 1024).toFixed(1)} KB/page).`,
+      meta: `${(file.size / 1024).toFixed(1)} KB across ${resultCount(pages, 'page')} (~${(file.size / Math.max(1, pages) / 1024).toFixed(1)} KB/page).`,
       rows: [
         ['What drives this file', 'Value'],
         ['Total size', `${file.size.toLocaleString()} bytes`],
@@ -255,46 +256,143 @@ export async function processPdfExtras(
   }
 
   if (slug === 'pdf-fonts') {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const raw = new TextDecoder('latin1').decode(bytes);
-    const found = new Map<string, { embedded: boolean; count: number }>();
-    for (const m of raw.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)) {
-      const name = m[1].replace(/^[A-Z]{6}\+/, '');
-      const around = raw.slice(Math.max(0, (m.index ?? 0) - 400), (m.index ?? 0) + 800);
-      const embedded = /FontFile|FontFile2|FontDescriptor/.test(around);
-      const cur = found.get(name) ?? { embedded: false, count: 0 };
-      cur.count += 1;
-      cur.embedded = cur.embedded || embedded;
-      found.set(name, cur);
+    const found = new Map<string, { subset: boolean; embedded: boolean; subtype: string; count: number }>();
+    try {
+      const doc = await loadPdfDoc(file);
+      const recordFont = (dict: PDFDict) => {
+        const baseObj = dict.lookup(PDFName.of('BaseFont'));
+        const rawName = baseObj instanceof PDFName ? baseObj.decodeText() : '';
+        if (!rawName) return;
+        const subset = /^[A-Z]{6}\+/.test(rawName);
+        const name = rawName.replace(/^[A-Z]{6}\+/, '');
+        const subObj = dict.lookup(PDFName.of('Subtype'));
+        const subtype = subObj instanceof PDFName ? subObj.decodeText() : '';
+        let embedded = false;
+        const desc = dict.lookup(PDFName.of('FontDescriptor'));
+        if (desc instanceof PDFDict) {
+          embedded = Boolean(
+            desc.lookup(PDFName.of('FontFile'))
+            || desc.lookup(PDFName.of('FontFile2'))
+            || desc.lookup(PDFName.of('FontFile3')),
+          );
+        }
+        const descendants = dict.lookup(PDFName.of('DescendantFonts'));
+        if (!embedded && descendants instanceof PDFArray) {
+          for (let i = 0; i < descendants.size(); i += 1) {
+            const child = descendants.lookup(i);
+            const childDesc = child instanceof PDFDict ? child.lookup(PDFName.of('FontDescriptor')) : undefined;
+            if (childDesc instanceof PDFDict && (
+              childDesc.lookup(PDFName.of('FontFile'))
+              || childDesc.lookup(PDFName.of('FontFile2'))
+              || childDesc.lookup(PDFName.of('FontFile3'))
+            )) {
+              embedded = true;
+            }
+          }
+        }
+        const cur = found.get(name) ?? { subset: false, embedded: false, subtype, count: 0 };
+        cur.count += 1;
+        cur.subset = cur.subset || subset;
+        cur.embedded = cur.embedded || embedded;
+        if (!cur.subtype && subtype) cur.subtype = subtype;
+        found.set(name, cur);
+      };
+      for (const page of doc.getPages()) {
+        const resources = page.node.lookup(PDFName.of('Resources'));
+        const fonts = resources instanceof PDFDict ? resources.lookup(PDFName.of('Font')) : undefined;
+        if (fonts instanceof PDFDict) {
+          for (const [, ref] of fonts.entries()) {
+            const fontDict = doc.context.lookup(ref);
+            if (fontDict instanceof PDFDict) recordFont(fontDict);
+          }
+        }
+      }
+    } catch { /* fall through to raw scan */ }
+    if (!found.size) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const raw = new TextDecoder('latin1').decode(bytes);
+      for (const m of raw.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)) {
+        const subset = /^[A-Z]{6}\+/.test(m[1]);
+        const name = m[1].replace(/^[A-Z]{6}\+/, '');
+        const around = raw.slice(Math.max(0, (m.index ?? 0) - 400), (m.index ?? 0) + 800);
+        const embedded = /FontFile|FontFile2|FontFile3/.test(around);
+        const cur = found.get(name) ?? { subset: false, embedded: false, subtype: '', count: 0 };
+        cur.count += 1;
+        cur.subset = cur.subset || subset;
+        cur.embedded = cur.embedded || embedded;
+        found.set(name, cur);
+      }
     }
-    const rows: string[][] = [['Font', 'Subset?', 'Embedded descriptor nearby', 'References']];
+    const rows: string[][] = [['Font', 'Type', 'Subset', 'Embedded', 'Pages / refs']];
     for (const [name, info] of found) {
-      const rawMatch = raw.match(new RegExp(`/BaseFont\\s*/([A-Z]{6}\\+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`));
-      rows.push([name, rawMatch ? 'yes (ABCDEF+)' : 'no', info.embedded ? 'yes' : 'no / not detected', String(info.count)]);
+      rows.push([
+        name,
+        info.subtype || '—',
+        info.subset ? 'Yes' : 'No',
+        info.embedded ? 'Yes' : 'Standard / external',
+        String(info.count),
+      ]);
     }
     return {
-      meta: found.size ? `${found.size} distinct font(s).` : 'No /BaseFont entries found by scanning.',
+      meta: found.size ? `${resultCount(found.size, 'distinct font')}.` : 'No fonts detected in page resources.',
       rows: rows.length > 1 ? rows : [['Result', 'No fonts detected']],
     };
   }
 
   if (slug === 'pdf-color-space') {
+    const counts = new Map<string, number>();
+    let annots = 0;
+    const bump = (key: string) => {
+      const clean = key.trim().replace(/^\//, '');
+      if (clean) counts.set(clean, (counts.get(clean) ?? 0) + 1);
+    };
+    const recordColorSpaceObj = (obj: unknown) => {
+      if (obj instanceof PDFName) bump(obj.decodeText());
+      else if (obj instanceof PDFArray && obj.size() > 0) {
+        const first = obj.lookup(0);
+        if (first instanceof PDFName) bump(first.decodeText());
+      }
+    };
+    try {
+      const doc = await loadPdfDoc(file);
+      for (const page of doc.getPages()) {
+        const pageAnnots = page.node.lookup(PDFName.of('Annots'));
+        if (pageAnnots instanceof PDFArray) annots += pageAnnots.size();
+        const resources = page.node.lookup(PDFName.of('Resources'));
+        if (!(resources instanceof PDFDict)) continue;
+        const csDict = resources.lookup(PDFName.of('ColorSpace'));
+        if (csDict instanceof PDFDict) {
+          for (const [, ref] of csDict.entries()) recordColorSpaceObj(doc.context.lookup(ref));
+        }
+        const xobjs = resources.lookup(PDFName.of('XObject'));
+        if (xobjs instanceof PDFDict) {
+          for (const [, ref] of xobjs.entries()) {
+            const stream = doc.context.lookup(ref);
+            if (stream instanceof PDFRawStream) {
+              recordColorSpaceObj(stream.dict.lookup(PDFName.of('ColorSpace')));
+            }
+          }
+        }
+      }
+    } catch { /* fall through to raw scan */ }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const raw = new TextDecoder('latin1').decode(bytes);
-    const counts = new Map<string, number>();
     for (const m of raw.matchAll(/\/ColorSpace\s*(?:\/([A-Za-z]+)|\[([^\]]+)\])/g)) {
       const key = (m[1] ?? m[2] ?? '').trim().split(/\s+/)[0].replace(/^\//, '');
-      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+      if (key && !counts.has(key)) counts.set(key, 1);
     }
     for (const name of ['DeviceRGB', 'DeviceCMYK', 'DeviceGray', 'ICCBased', 'CalRGB', 'Lab', 'Indexed', 'Pattern', 'Separation']) {
       const n = (raw.match(new RegExp(`/${name}\\b`, 'g')) ?? []).length;
       if (n && !counts.has(name)) counts.set(name, n);
     }
-    const annots = (raw.match(/\/Subtype\s*\/(\w+)/g) ?? []).length;
+    const rawAnnots = (raw.match(/\/Subtype\s*\/(\w+)/g) ?? []).length;
+    const totalMarkers = Math.max(annots, rawAnnots);
     const rows: string[][] = [['Color space', 'Occurrences'], ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, String(v)])];
     return {
-      meta: counts.size ? `${counts.size} color space(s) scanned · ${annots} subtype markers total.` : 'No color spaces detected by scanning.',
-      rows: rows.length > 1 ? rows : [['Result', 'No color spaces detected']],
+      meta: counts.size
+        ? `${resultCount(counts.size, 'color space')} detected · ${resultCount(totalMarkers, 'annotation / subtype marker')}.`
+        : 'No explicit image or resource color spaces (page uses default device colors).',
+      rows: rows.length > 1 ? rows : [['Color space', 'Default device color (no explicit image/ICCBased profiles)']],
     };
   }
 
@@ -332,7 +430,7 @@ export async function processPdfExtras(
         rows: [['Scan hint', namesFound.length ? namesFound.join(' · ').slice(0, 300) : 'No /Filespec entries detected']],
       };
     }
-    return { meta: `Extracted ${downloads.length} embedded attachment(s).`, rows, downloads };
+    return { meta: `Extracted ${resultCount(downloads.length, 'embedded attachment')}.`, rows, downloads };
   }
 
   if (slug === 'pdf-delete-blank') {
@@ -350,7 +448,7 @@ export async function processPdfExtras(
     if (!indices.length) throw new Error('That would delete every page — refusing to produce an empty PDF.');
     const out = await copyPagesToNew(doc, indices);
     return {
-      meta: `${doc.getPageCount()} → ${indices.length} page(s) kept.`,
+      meta: `Kept ${indices.length} of ${resultCount(doc.getPageCount(), 'page')}.`,
       downloads: [{ filename: `${stem}-cleaned.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }
@@ -382,7 +480,7 @@ export async function processPdfExtras(
     for (const page of copied) outDoc.addPage(page);
     const out = await outDoc.save();
     return {
-      meta: `Studio operation “${mode}” produced ${outDoc.getPageCount()} page(s).`,
+      meta: `${resultCount(outDoc.getPageCount(), 'page')} exported`,
       downloads: [{ filename: `${stem}-studio.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }
@@ -407,7 +505,7 @@ export async function processPdfExtras(
       rows.push([String(i + 1), String(ta ? ta.split(/\s+/).length : 0), String(tb ? tb.split(/\s+/).length : 0), `${sim}%`, status]);
     }
     return {
-      meta: `${files[0].name} (${a.length}p) vs ${files[1].name} (${b.length}p) — ${changed} page(s) differ by text.`,
+      meta: `Text differs on ${changed} of ${resultCount(max, 'page')}.`,
       rows,
     };
   }
@@ -441,7 +539,7 @@ export async function processPdfExtras(
   if (slug === 'pdf-to-webp') {
     const session = await openLocalPdf(file, { maxPages: 100 });
     try {
-      const maxPages = Math.max(1, Math.min(30, Math.round(num('maxPages', Math.min(10, session.pageCount)))));
+      const maxPages = Math.max(1, Math.min(30, session.pageCount, Math.round(num('maxPages', Math.min(10, session.pageCount)))));
       const scale = Math.max(0.5, Math.min(3, num('scale', 1.5)));
       const downloads: { filename: string; blob: Blob; previewKind: 'img' }[] = [];
       const zipEntries: { filename: string; data: Uint8Array<ArrayBuffer> }[] = [];
@@ -454,7 +552,7 @@ export async function processPdfExtras(
           else zipEntries.push({ filename, data: new Uint8Array(await blob.arrayBuffer()) });
         } finally { rendered.release(); }
       }
-      if (zipEntries.length) return { meta: `Rendered ${maxPages} page(s) to WebP. Delivered as ZIP.`, downloads: [{ filename: `${stem}-webp.zip`, blob: createZipArchive(zipEntries), previewKind: 'img' }] };
+      if (zipEntries.length) return { meta: `Rendered ${resultCount(maxPages, 'page')} to WebP. Delivered as ZIP.`, downloads: [{ filename: `${stem}-webp.zip`, blob: createZipArchive(zipEntries) }] };
       return { meta: `Rendered page 1 to WebP.`, downloads };
     } finally { await session.close(); }
   }
@@ -481,7 +579,7 @@ export async function processPdfExtras(
       }
       const out = await outDoc.save();
       return {
-        meta: `Resized ${doc.getPageCount()} page(s) to ${name.toUpperCase()} (content scaled to fit, centered).`,
+        meta: `Resized ${resultCount(doc.getPageCount(), 'page')} to ${name.toUpperCase()} (content scaled to fit, centered).`,
         downloads: [{ filename: `${stem}-resized.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
       };
     }
@@ -493,7 +591,7 @@ export async function processPdfExtras(
     }
     const out = await outDoc.save();
     return {
-      meta: `Added ${Math.round(marginPt)} pt margins around ${doc.getPageCount()} page(s).`,
+      meta: `Added ${Math.round(marginPt)} pt margins around ${resultCount(doc.getPageCount(), 'page')}.`,
       downloads: [{ filename: `${stem}-margined.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }

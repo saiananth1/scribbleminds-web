@@ -1,8 +1,8 @@
 ---
+import PdfReady from '../../../components/PdfReady.astro';
 import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
-import ToolGlyph from '../../../components/ToolGlyph.astro';
 import type { Locale } from '../../../i18n';
 import type { CustomTool } from '../../types';
 
@@ -43,51 +43,69 @@ const copy = tool.copy[locale];
         <p role="status" data-sig-position aria-live="polite"></p>
       </div>
       <div class="converter-panel sign-panel">
-        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Place your signature</h2>
-        <p>Click the page to place your signature. Drag to move it.</p>
+        <h2 data-title tabindex="-1"><Icon name="settings" size={22} /> Settings</h2>
+        <p class="panel-lead">Click the page to place your signature. Drag to move it.</p>
         <fieldset class="sign-field">
           <legend>Signature type</legend>
-          <label><input type="radio" name="sig-mode" data-mode value="typed" checked /> Typed name</label>
-          <label><input type="radio" name="sig-mode" data-mode value="drawn" /> Drawn signature</label>
+          <div class="sign-segmented">
+            <label><input type="radio" name="sig-mode" data-mode value="typed" checked /><span>Typed name</span></label>
+            <label><input type="radio" name="sig-mode" data-mode value="drawn" /><span>Drawn signature</span></label>
+          </div>
         </fieldset>
         <div class="sign-field" data-typed-block>
-          <label>Full name
-            <input type="text" data-name maxlength="80" required autocomplete="off"
-              aria-describedby="sign-name-hint" placeholder="Jordan Rivera" />
-          </label>
-          <p class="sign-meta"><span data-name-count aria-live="polite">0/80</span></p>
+          <div class="sign-label-row">
+            <label for="sign-full-name">Full name</label>
+            <span class="sign-meta" data-name-count aria-live="polite">0/80</span>
+          </div>
+          <input id="sign-full-name" type="text" data-name maxlength="80" required autocomplete="off"
+            aria-describedby="sign-name-hint" placeholder="Jordan Rivera" />
           <p class="sign-hint" id="sign-name-hint">This signature is visual only and has no digital certificate.</p>
         </div>
         <fieldset class="sign-field" data-style-block>
           <legend>Signature style</legend>
-          <label><input type="radio" name="sig-style" data-style value="classic" checked /> Classic italic</label>
-          <label><input type="radio" name="sig-style" data-style value="handwritten" /> Handwritten</label>
-          <label><input type="radio" name="sig-style" data-style value="bold" /> Bold mark</label>
+          <div class="sign-style-grid">
+            <label><input type="radio" name="sig-style" data-style value="classic" checked /><span class="style-classic">Classic italic</span></label>
+            <label><input type="radio" name="sig-style" data-style value="handwritten" /><span class="style-hand">Handwritten</span></label>
+            <label><input type="radio" name="sig-style" data-style value="bold" /><span class="style-bold">Bold mark</span></label>
+          </div>
         </fieldset>
         <fieldset class="sign-field">
           <legend>Signature colour</legend>
-          <label><input type="radio" name="sig-color" data-color value="black" checked /> Ink black</label>
-          <label><input type="radio" name="sig-color" data-color value="blue" /> Signing blue</label>
-          <label><input type="radio" name="sig-color" data-color value="red" /> Signature red</label>
+          <div class="swatch-row">
+            <label title="Ink black"><input type="radio" name="sig-color" data-color value="black" checked /><span class="swatch-dot" style="background:#000"></span><span class="visually-hidden">Ink black</span></label>
+            <label title="Signing blue"><input type="radio" name="sig-color" data-color value="blue" /><span class="swatch-dot" style="background:#2251ff"></span><span class="visually-hidden">Signing blue</span></label>
+            <label title="Signature red"><input type="radio" name="sig-color" data-color value="red" /><span class="swatch-dot" style="background:#d51f31"></span><span class="visually-hidden">Signature red</span></label>
+          </div>
         </fieldset>
         <div class="sign-field" data-draw-block hidden>
-          <p id="sign-draw-hint">Draw your signature here.</p>
+          <p class="sign-hint" id="sign-draw-hint">Draw your signature here.</p>
           <canvas data-draw-pad width="720" height="280" aria-label="Signature drawing pad" aria-describedby="sign-draw-hint"></canvas>
           <button class="button secondary" type="button" data-clear-drawing>Clear drawing</button>
         </div>
         <div class="sign-field">
-          <label>Signature size
-            <input type="range" data-size min="50" max="150" step="5" value="100" aria-describedby="sign-size-value" />
-          </label>
-          <output class="sign-meta" id="sign-size-value" data-size-value>100%</output>
+          <div class="sign-label-row">
+            <label for="sign-size-range">Signature size</label>
+            <output class="sign-meta" id="sign-size-value" data-size-value>100%</output>
+          </div>
+          <input id="sign-size-range" type="range" data-size min="50" max="150" step="5" value="100" aria-describedby="sign-size-value" />
+        </div>
+        <div class="sign-field">
+          <label class="sign-checkbox"><input type="checkbox" data-include-date checked /> Include date line</label>
+        </div>
+        <div class="sign-field">
+          <button class="button secondary" type="button" data-add-signature>Add signature to page</button>
+        </div>
+        <div class="sign-field" data-placed-block hidden>
+          <h3>Placed signatures</h3>
+          <ul class="sign-list" data-placed-signatures aria-label="Placed signatures"></ul>
         </div>
         <div class="sign-actions">
           <button class="button" type="button" data-sign>Sign PDF</button>
         </div>
         <p class="sign-error" role="alert" data-error></p>
         <p role="status" data-status></p>
-        <div class="sign-result" data-result hidden>
-          <p class="sign-summary" data-summary></p>
+        <div class="pdf-export" data-result hidden>
+          <PdfReady><span data-summary></span></PdfReady>
           <a class="button" data-download>Download PDF</a>
           <button class="button secondary" type="button" data-adjust>Adjust signature</button>
           <button class="button secondary" type="button" data-start-over>Start over</button>
@@ -104,7 +122,7 @@ const copy = tool.copy[locale];
 
 <style>
   .sign-preview, .sign-panel { min-inline-size: 0; }
-  .sign-actions, .sign-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .sign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .sign-page { display: inline-flex; align-items: center; gap: 6px; }
   .sign-page input {
     inline-size: 3.25rem; padding: 6px; min-block-size: var(--touch); font: inherit;
@@ -119,30 +137,84 @@ const copy = tool.copy[locale];
     background: rgb(255 255 255 / 72%); cursor: move; touch-action: none;
     max-inline-size: 100%; overflow: hidden;
   }
+  .sign-overlay :global(.sign-chip[hidden]) { display: none; }
   .sign-overlay :global(.sign-chip:focus-visible) { outline: 3px solid var(--primary); outline-offset: -3px; }
-  .sign-overlay :global(.sign-chip img) { display: block; max-inline-size: 100%; block-size: auto; }
-  .sign-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 12px 0 0; min-inline-size: 0; }
-  .sign-field[hidden] { display: none; }
-  .sign-field legend { padding: 0; margin-block-end: 2px; font-weight: 500; }
-  .sign-field label { display: grid; gap: 6px; font-weight: 500; color: var(--ink); }
-  .sign-field label:has(> input[type='radio'], > input[type='checkbox']) {
-    display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); font-weight: 400;
+  .sign-overlay :global(.sign-chip img), .sign-overlay :global(.sign-pinned img) { display: block; max-inline-size: 100%; block-size: auto; }
+  .sign-overlay :global(.sign-pinned) {
+    position: absolute; padding: 0; outline: 1px solid var(--primary); outline-offset: -1px;
+    background: rgb(255 255 255 / 72%); pointer-events: none; max-inline-size: 100%; overflow: hidden;
   }
+  .panel-lead { margin: 0; color: var(--text); font-size: 0.875rem; }
+  .sign-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 2px 0 0; min-inline-size: 0; }
+  .sign-field[hidden] { display: none; }
+  .sign-field legend { padding: 0; margin-block-end: 6px; font-weight: 500; font-size: 0.875rem; color: var(--ink); }
+  .sign-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .sign-label-row label { font-weight: 500; font-size: 0.875rem; color: var(--ink); }
+  .sign-segmented {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+    padding: 4px; background: var(--canvas-soft); border: 1px solid var(--line); border-radius: var(--radius-control);
+  }
+  .sign-segmented label {
+    position: relative; display: grid; place-items: center; min-block-size: 38px; padding: 4px 8px;
+    border-radius: calc(var(--radius-control) - 2px); font-size: 0.875rem; font-weight: 500; color: var(--text);
+    cursor: pointer; text-align: center;
+  }
+  .sign-segmented label:has(:checked) {
+    background: var(--canvas); color: var(--deep-blue); font-weight: 600;
+    box-shadow: 0 1px 3px rgb(5 28 44 / 10%);
+  }
+  .sign-style-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .sign-style-grid label {
+    position: relative; display: grid; place-items: center; min-block-size: 44px; padding: 6px;
+    border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--canvas);
+    color: var(--ink); font-size: 0.8125rem; text-align: center; cursor: pointer;
+  }
+  .sign-style-grid label:hover { border-color: var(--primary); background: var(--hover); }
+  .sign-style-grid label:has(:checked) { border-color: var(--primary); background: var(--primary-tint); color: var(--deep-blue); }
+  .style-classic { font-style: italic; font-weight: 500; }
+  .style-hand { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .style-bold { font-family: "Courier New", monospace; font-weight: 700; }
+  .sign-segmented input, .sign-style-grid input, .swatch-row input {
+    position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer;
+  }
+  .sign-segmented label:has(:focus-visible), .sign-style-grid label:has(:focus-visible), .swatch-row label:has(:focus-visible) {
+    outline: 2px solid var(--primary); outline-offset: 2px;
+  }
+  .swatch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .swatch-row label {
+    position: relative; display: grid; place-items: center; inline-size: 36px; block-size: 36px;
+    border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+  }
+  .swatch-row label:has(:checked) { border-color: var(--primary); background: var(--primary-tint); }
+  .swatch-dot { inline-size: 24px; block-size: 24px; border-radius: 50%; display: block; }
   .sign-field input[type='text'] {
     inline-size: 100%; min-block-size: var(--touch); font: inherit; padding: 8px 10px;
-    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--canvas); color: var(--ink);
   }
-  .sign-field input[type='range'] { inline-size: 100%; min-block-size: var(--touch); accent-color: var(--primary); }
-  .sign-field input[type='radio'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
-  .sign-meta { color: var(--muted); font-size: 0.875rem; margin: 0; font-variant-numeric: tabular-nums; }
-  .sign-hint { color: var(--muted); font-size: 0.875rem; margin: 0; }
+  .sign-field input[type='range'] { inline-size: 100%; min-block-size: 32px; accent-color: var(--primary); }
+  .sign-checkbox {
+    display: flex; align-items: center; gap: 8px; min-block-size: var(--touch);
+    font-size: 0.875rem; font-weight: 400; color: var(--ink); cursor: pointer;
+  }
+  .sign-checkbox input[type='checkbox'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  [data-add-signature] { inline-size: 100%; min-block-size: var(--touch); }
+  .sign-panel h3 { font-size: 1rem; font-weight: 500; margin: 0; }
+  .sign-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .sign-list :global(li) {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; background: var(--canvas-soft); border-radius: var(--radius-card);
+    font-size: 0.875rem; overflow-wrap: anywhere;
+  }
+  .sign-list :global(.sign-item-actions) { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sign-list :global(.button) { padding-inline: 10px; min-block-size: 36px; font-size: 0.8125rem; }
+  .sign-list :global(.sign-remove-btn) { color: var(--error); }
+  .sign-meta { color: var(--muted); font-size: 0.8125rem; margin: 0; font-variant-numeric: tabular-nums; }
+  .sign-hint { color: var(--muted); font-size: 0.8125rem; margin: 0; }
   [data-draw-pad] {
     inline-size: 100%; block-size: auto; background: var(--canvas);
-    border: 1px solid var(--line-strong); touch-action: none; cursor: crosshair; border-radius: 0;
+    border: 1px solid var(--line-strong); border-radius: var(--radius-control); touch-action: none; cursor: crosshair;
   }
-  .sign-actions { margin-block-start: 16px; }
-  .sign-result:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
-  .sign-summary { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+  .sign-actions { margin-block-start: 4px; }
   .sign-error { color: var(--error); }
   .sign-error:empty, [data-status]:empty, [data-sig-position]:empty { display: none; }
   [data-sig-position] { color: var(--muted); font-size: 0.875rem; }

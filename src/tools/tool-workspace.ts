@@ -384,6 +384,56 @@ export async function renderFilePreview(
     return;
   }
 
+  if (file.type === 'text/csv' || /\.csv$/i.test(file.name)) {
+    const table = await import('./documents/csv-preview')
+      .then(({ csvPreview }) => csvPreview(file, alive))
+      .catch(() => undefined);
+    if (!alive()) return;
+    if (!table) {
+      group.remove();
+      paintPlaceholder(pages, files, 'No rows to preview. Check that the CSV contains UTF-8 text.');
+      return;
+    }
+    pages.append(table);
+    const zoom = (index: number) => {
+      zoomIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, index));
+      table.style.fontSize = `${0.875 * ZOOM_STEPS[zoomIndex]}rem`;
+      syncControls();
+    };
+    out.onclick = () => zoom(zoomIndex - 1);
+    plus.onclick = () => zoom(zoomIndex + 1);
+    fit.onclick = () => zoom(FIT_ZOOM_INDEX);
+    zoom(zoomIndex);
+    return;
+  }
+
+  if (/\.(txt|html?|xlsx|ods|docx?|odt|pptx|odp|rtf|zip)$/i.test(file.name)
+    || /^(text\/(plain|html|rtf)|application\/(rtf|zip|x-zip-compressed|msword|vnd\.openxmlformats-officedocument\.|vnd\.oasis\.opendocument\.))/i.test(file.type)) {
+    const mod = await import('./documents/document-preview').catch(() => undefined);
+    if (!alive()) return;
+    const kind = mod?.previewKindFor(file);
+    if (mod && kind) {
+      const preview = await mod.documentPreview(file, kind, locale, alive).catch(() => undefined);
+      if (!alive()) return;
+      if (!preview) {
+        group.remove();
+        paintPlaceholder(pages, files, mod.previewUnavailableMessage(kind));
+        return;
+      }
+      pages.append(preview.element);
+      const zoom = (index: number) => {
+        zoomIndex = Math.max(0, Math.min(ZOOM_STEPS.length - 1, index));
+        preview.zoomTarget.style.fontSize = `${preview.baseRem * ZOOM_STEPS[zoomIndex]}rem`;
+        syncControls();
+      };
+      out.onclick = () => zoom(zoomIndex - 1);
+      plus.onclick = () => zoom(zoomIndex + 1);
+      fit.onclick = () => zoom(FIT_ZOOM_INDEX);
+      zoom(zoomIndex);
+      return;
+    }
+  }
+
   if (isImage(file)) {
     if (!isPreviewable(file)) {
       group.remove();

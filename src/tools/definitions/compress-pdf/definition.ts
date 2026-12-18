@@ -8,21 +8,25 @@ const base = advancedPdfTool('compress-pdf', 100, [{
   values: ['basic', 'moderate', 'strong'],
 }], {
   title: 'Compress PDF',
-  description: 'Reduce PDF file size in your browser: Basic lossless cleanup, or Moderate and Strong image rebuilds for smaller files. Best for portal upload limits.',
+  description: 'Shrink a PDF in your browser while keeping text selectable. Choose lossless cleanup or compress photos and scans.',
   searchTerms: ['compress pdf', 'reduce pdf size', 'shrink pdf', 'optimize pdf'],
   action: 'Compress PDF',
   fields: {
     level: {
       label: 'Compression strength',
       choices: {
-        basic: 'Basic — lossless cleanup, keeps selectable text and page size',
-        moderate: 'Moderate — pages become images up to 1,700 px, text not selectable',
-        strong: 'Strong — heavier image compression up to 1,100 px, small text may blur',
+        basic: 'Basic',
+        moderate: 'Moderate',
+        strong: 'Strong',
       },
     },
   },
-  limitations: ['Optimization rewrites the file structure. Scanned-image PDFs may shrink only slightly.', 'Exporting rewrites the file and can invalidate existing certificate signatures.', 'Basic keeps selectable text and page dimensions; already-compact files may stay the same size or grow slightly.', 'Moderate and Strong rebuild every page as an image (about 1700 px and 1100 px long edge at reduced quality): text becomes pixels and cannot be selected, and small text may blur.'],
-  instructions: ['Choose a PDF up to 10 MB.', 'Pick a compression strength and read the approximate estimate.', 'Compress PDF and download the optimized copy.'],
+  limitations: [
+    'Rewriting a PDF can invalidate a digital signature.',
+    'Moderate and Strong compress supported images. Fine print in scans may soften.',
+    'If the selected level saves less than 1%, the original file is kept.',
+  ],
+  instructions: ['Choose a PDF up to 10 MB.', 'Pick a compression strength and check the file size.', 'Compress PDF and download the optimized copy.'],
 });
 
 export default {
@@ -48,15 +52,15 @@ export default {
         faqs: [
           {
             question: 'Can I compress to a specific size, such as 500 KB?',
-            answer: 'You can’t set an exact size. Check the finished file against your limit. If it’s still too large, choose “Try another compress option” to change levels without selecting the file again.',
+            answer: 'You can’t set an exact size. Check the finished file against your limit. If it’s still too large, choose “Try another level” to change levels without selecting the file again.',
           },
           {
-            question: 'Why did my PDF get bigger after compression?',
-            answer: 'Basic can add a few bytes to an already compact file. With Moderate or Strong, a picture of a page of text can take up more space than the text itself.',
+            question: 'What does “Already optimized” mean?',
+            answer: 'The selected level would save less than 1%. You get the original file unchanged. If it contains photos, try another level.',
           },
           {
             question: 'Will the page size change?',
-            answer: 'All three levels keep the same page dimensions. Strong can soften small print, so zoom in to check numbers and footnotes.',
+            answer: 'All three levels keep the same page dimensions. Strong can soften small print in scans, so zoom in to check numbers and footnotes.',
           },
           {
             question: 'Can I compress a password-protected PDF?',

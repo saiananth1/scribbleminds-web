@@ -53,12 +53,12 @@ export async function process(job: ToolJob) {
     return exportPages({ ...job, files: { pdf: [file] }, fields: { pages: '' } }, format);
   }
 
-  if (ext === 'txt' || type === 'text/plain') {
+  if (ext === 'txt' || (type === 'text/plain' && ext !== 'csv')) {
     return convertDocument({ ...job, files: { document: [file] } }, textPdf);
   }
 
   if (ext === 'csv' || type === 'text/csv') {
-    return convertDocument({ ...job, files: { document: [file] } }, csvPdf);
+    return convertDocument({ ...job, files: { document: [file] } }, csvPdf, Infinity);
   }
 
   if (ext === 'html' || ext === 'htm' || type === 'text/html') {

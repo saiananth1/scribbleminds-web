@@ -19,7 +19,7 @@ async function runBasic(page: Page, name = 'input.pdf') {
   await page.getByRole('button', { name: 'Choose PDF', exact: true }).click();
   await (await picker).setFiles(await textPdf(name));
   await page.getByRole('radio', { name: /Basic/ }).check();
-  await expect(page.locator('[data-compress-estimate]')).toContainText('~', { timeout: 30_000 });
+  await expect(page.locator('[data-estimate-delta]')).toHaveText(/^-?\d+%$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Compress PDF', exact: true }).click();
   await expect(page.locator('[data-compress-done]')).toBeVisible({ timeout: 60_000 });
 }

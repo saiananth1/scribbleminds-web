@@ -1,17 +1,36 @@
 import { signatureLayout, type styleFonts } from './sign-layout';
 import { textLayer, addLine } from './preview-text';
 import type { PageSize } from './page-layout';
+import type { SignColor, SignMode, SignPlacementSpec, SignStyle } from './sign-pdf';
 import { signPdfLimits } from '../definitions/sign-pdf/definition';
 import { ToolError } from '../types';
 import type { LocalPdf } from './local-pdf';
+import { attachEditorExportActions } from './editor-export-actions';
 import { attachPagePreview } from './page-preview';
-import { summarizeResults } from '../result-summary';
+import { fileSize } from '../../i18n';
 import type { Locale } from '../../i18n';
 
 interface Placement { x: number; y: number; scale: number }
 
+interface PinnedSignature {
+  id: string;
+  mode: SignMode;
+  name: string;
+  drawing?: string;
+  aspect?: number;
+  style: SignStyle;
+  color: SignColor;
+  page: number;
+  x: number;
+  y: number;
+  scale: number;
+  includeDate: boolean;
+}
+
+const maxPinnedSignatures = 50;
 const inks: Record<string, string> = { black: '#000000', blue: '#2251ff', red: '#d51f31' };
 const latinPattern = /^[\u0020-\u007E\u00A0-\u00FF]*$/;
+let nextPinnedId = 1;
 
 function clampPlacement(value: number) {
   return Math.min(0.95, Math.max(0, value));
@@ -39,6 +58,10 @@ export function attachSignPdf(root: HTMLElement) {
   const clearDrawing = root.querySelector<HTMLButtonElement>('[data-clear-drawing]')!;
   const size = root.querySelector<HTMLInputElement>('[data-size]')!;
   const sizeValue = root.querySelector<HTMLElement>('[data-size-value]')!;
+  const includeDateInput = root.querySelector<HTMLInputElement>('[data-include-date]');
+  const addSignature = root.querySelector<HTMLButtonElement>('[data-add-signature]');
+  const placedBlock = root.querySelector<HTMLElement>('[data-placed-block]');
+  const placedList = root.querySelector<HTMLUListElement>('[data-placed-signatures]');
   const sign = root.querySelector<HTMLButtonElement>('[data-sign]')!;
   const replace = root.querySelector<HTMLButtonElement>('[data-replace]')!;
   const result = root.querySelector<HTMLElement>('[data-result]')!;
@@ -56,6 +79,8 @@ export function attachSignPdf(root: HTMLElement) {
   let current: { file: File; pdf: LocalPdf } | undefined;
   let session = new AbortController();
   let placement: Placement = { x: 0.08, y: 0.72, scale: 1 };
+  let pinned: PinnedSignature[] = [];
+  let activeDirty = true;
   let hasInk = false;
   let drawingUrl: string | undefined;
   let url: string | undefined;
@@ -66,6 +91,7 @@ export function attachSignPdf(root: HTMLElement) {
   const preview = attachPagePreview(root, (index) => {
     const source = current;
     if (!source) return;
+    if (pinned.length) activeDirty = true;
     void source.pdf.pageSize(index + 1, true).then(box => {
       if (source !== current || preview.index !== index) return;
       dims = box;
@@ -77,15 +103,125 @@ export function attachSignPdf(root: HTMLElement) {
 
   const selected = (inputs: HTMLInputElement[], fallback: string) =>
     inputs.find((input) => input.checked)?.value ?? fallback;
+  const includeDate = () => includeDateInput?.checked ?? true;
+
+  const exportActions = attachEditorExportActions({
+    container: result,
+    anchor: download,
+    status,
+    error,
+    isBusy: () => busy,
+    onDelete: () => {
+      reset(true);
+      choose.focus();
+    },
+  });
 
   function announce() {
     if (!current) {
       position.textContent = '';
       return;
     }
+    if (!activeDirty && pinned.length) {
+      position.textContent = `${pinned.length} ${pinned.length === 1 ? 'signature' : 'signatures'} placed. Click the page or switch pages to add another.`;
+      return;
+    }
     const vertical = zoneName(placement.y, 'top', 'middle', 'bottom');
     const horizontal = zoneName(placement.x, 'left', 'centre', 'right');
-    position.textContent = `Signature at ${vertical} ${horizontal}, page ${preview.index + 1} of ${current.pdf.pageCount}.`;
+    const extra = pinned.length ? ` (${pinned.length} already placed)` : '';
+    position.textContent = `Signature at ${vertical} ${horizontal}, page ${preview.index + 1} of ${current.pdf.pageCount}${extra}.`;
+  }
+
+  function renderSignatureNode(
+    node: HTMLElement,
+    boxDims: PageSize,
+    spec: {
+      mode: SignMode;
+      text: string;
+      drawing?: string;
+      aspect?: number;
+      style: keyof typeof styleFonts;
+      color: string;
+      anchor: Placement;
+      includeDate: boolean;
+    },
+  ) {
+    const drawn = spec.mode === 'drawn';
+    const layout = signatureLayout(boxDims, spec.anchor, spec.text, spec.style, drawn ? spec.aspect : undefined, spec.includeDate);
+    node.style.left = `${layout.left / boxDims.width * 100}%`;
+    node.style.top = `${layout.top / boxDims.height * 100}%`;
+    node.style.width = `${layout.width / boxDims.width * 100}%`;
+    node.style.height = `${layout.height / boxDims.height * 100}%`;
+    node.style.color = inks[spec.color] ?? inks.black;
+    const layer = textLayer(layout);
+    layer.style.fontFamily = 'Helvetica, Arial, sans-serif';
+    node.replaceChildren(layer);
+    if (drawn && spec.drawing) {
+      const image = document.createElement('img');
+      image.src = spec.drawing;
+      image.alt = 'Drawn signature preview';
+      image.style.cssText = `position:absolute;top:0;left:0;width:${layout.markWidth / layout.width * 100}%;pointer-events:none`;
+      node.append(image);
+    } else if (drawn) {
+      addLine(layer, 'Draw in the pad to preview', 0, layout.markHeight / 2,
+        Math.min(layout.labelSize || 9, layout.markHeight / 2), layout.width);
+    } else {
+      const line = addLine(layer, spec.text, layout.offset, layout.size, layout.size, layout.markWidth);
+      line.style.fontStyle = 'italic';
+      if (spec.style === 'handwritten') line.style.fontFamily = '"Times New Roman", serif';
+      if (spec.style === 'bold') line.style.fontFamily = '"Courier New", monospace';
+      const rule = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      rule.setAttribute('d', `M0 ${layout.markHeight}h${layout.ruleWidth}`);
+      rule.setAttribute('stroke', 'currentColor');
+      rule.setAttribute('stroke-width', String(Math.min(1, layout.size / 5)));
+      layer.append(rule);
+    }
+    if (layout.label) {
+      addLine(layer, layout.label, 0, layout.labelBaseline, layout.labelSize, layout.labelWidth).style.fill = '#333';
+    }
+    return layout;
+  }
+
+  function renderPinnedList() {
+    if (placedBlock) placedBlock.hidden = pinned.length === 0;
+    if (!placedList) return;
+    placedList.replaceChildren(...pinned.map((entry, index) => {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      const titleText = entry.mode === 'drawn' ? 'Drawn signature' : entry.name;
+      label.textContent = `${index + 1}. ${titleText} · page ${entry.page + 1}`;
+      const actions = document.createElement('div');
+      actions.className = 'sign-item-actions';
+      if (entry.page !== preview.index) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'button secondary';
+        go.textContent = 'Go to';
+        go.disabled = busy;
+        go.setAttribute('aria-label', `Go to signature ${index + 1} on page ${entry.page + 1}`);
+        go.addEventListener('click', () => {
+          preview.go(entry.page);
+        });
+        actions.append(go);
+      }
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button secondary sign-remove-btn';
+      remove.textContent = 'Remove';
+      remove.disabled = busy;
+      remove.setAttribute('aria-label', `Remove signature ${index + 1} on page ${entry.page + 1}`);
+      remove.addEventListener('click', () => {
+        pinned.splice(index, 1);
+        if (!pinned.length) activeDirty = true;
+        clearResult();
+        status.textContent = '';
+        renderPinnedList();
+        renderChip();
+      });
+      actions.append(remove);
+      item.append(label, actions);
+      return item;
+    }));
   }
 
   function renderChip() {
@@ -93,6 +229,7 @@ export function attachSignPdf(root: HTMLElement) {
       overlay.replaceChildren();
       return;
     }
+    for (const stale of overlay.querySelectorAll('.sign-pinned')) stale.remove();
     let chip = overlay.querySelector<HTMLElement>('.sign-chip');
     if (!chip) {
       chip = document.createElement('div');
@@ -104,42 +241,45 @@ export function attachSignPdf(root: HTMLElement) {
       chip.addEventListener('keydown', onChipKey);
       overlay.append(chip);
     }
-    const drawn = selected(modeInputs, 'typed') === 'drawn';
-    const style = selected(styleInputs, 'classic') as keyof typeof styleFonts;
-    const text = name.value.trim() || 'Your signature';
-    const layout = signatureLayout(dims, placement, text, style, drawn ? pad.width / pad.height : undefined);
-    placement.x = layout.left / dims.width;
-    placement.y = layout.top / dims.height;
-    chip.style.left = `${placement.x * 100}%`;
-    chip.style.top = `${placement.y * 100}%`;
-    chip.style.width = `${layout.width / dims.width * 100}%`;
-    chip.style.height = `${layout.height / dims.height * 100}%`;
-    chip.style.color = inks[selected(colorInputs, 'black')] ?? inks.black;
-    const layer = textLayer(layout);
-    layer.style.fontFamily = 'Helvetica, Arial, sans-serif';
-    chip.replaceChildren(layer);
-    if (drawn && drawingUrl) {
-      const image = document.createElement('img');
-      image.src = drawingUrl;
-      image.alt = 'Drawn signature preview';
-      image.style.cssText = `position:absolute;top:0;left:0;width:${layout.markWidth / layout.width * 100}%;pointer-events:none`;
-      chip.append(image);
-    } else if (drawn) {
-      addLine(layer, 'Draw in the pad to preview', 0, layout.markHeight / 2,
-        Math.min(layout.labelSize, layout.markHeight / 2), layout.width);
-    } else {
-      const line = addLine(layer, text, layout.offset, layout.size, layout.size, layout.markWidth);
-      line.style.fontStyle = 'italic';
-      if (style === 'handwritten') line.style.fontFamily = '"Times New Roman", serif';
-      if (style === 'bold') line.style.fontFamily = '"Courier New", monospace';
-      const rule = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      rule.setAttribute('d', `M0 ${layout.markHeight}h${layout.ruleWidth}`);
-      rule.setAttribute('stroke', 'currentColor');
-      rule.setAttribute('stroke-width', String(Math.min(1, layout.size / 5)));
-      layer.append(rule);
+    for (const entry of pinned) {
+      if (entry.page !== preview.index) continue;
+      const placed = document.createElement('div');
+      placed.className = 'sign-pinned';
+      placed.dataset.pinnedSig = entry.id;
+      placed.setAttribute('aria-hidden', 'true');
+      renderSignatureNode(placed, dims, {
+        mode: entry.mode,
+        text: entry.name || 'Your signature',
+        drawing: entry.drawing,
+        aspect: entry.aspect,
+        style: entry.style,
+        color: entry.color,
+        anchor: { x: entry.x, y: entry.y, scale: entry.scale },
+        includeDate: entry.includeDate,
+      });
+      overlay.insertBefore(placed, chip);
     }
-    addLine(layer, layout.label, 0, layout.labelBaseline, layout.labelSize, layout.labelWidth).style.fill = '#333';
+    const showActive = activeDirty || pinned.length === 0;
+    chip.hidden = !showActive;
+    if (showActive) {
+      const mode: SignMode = selected(modeInputs, 'typed') === 'drawn' ? 'drawn' : 'typed';
+      const style = selected(styleInputs, 'classic') as keyof typeof styleFonts;
+      const text = name.value.trim() || 'Your signature';
+      const layout = renderSignatureNode(chip, dims, {
+        mode,
+        text,
+        drawing: drawingUrl,
+        aspect: pad.width / pad.height,
+        style,
+        color: selected(colorInputs, 'black'),
+        anchor: placement,
+        includeDate: includeDate(),
+      });
+      placement.x = layout.left / dims.width;
+      placement.y = layout.top / dims.height;
+    }
     sizeValue.textContent = `${size.value}%`;
+    renderPinnedList();
     announce();
   }
 
@@ -148,12 +288,18 @@ export function attachSignPdf(root: HTMLElement) {
     name.disabled = value;
     sign.disabled = value;
     replace.disabled = value;
+    if (includeDateInput) includeDateInput.disabled = value;
+    if (addSignature) addSignature.disabled = value;
+    if (placedList) {
+      for (const button of placedList.querySelectorAll('button')) button.disabled = value;
+    }
     sign.textContent = value ? 'Signing…' : 'Sign PDF';
   }
 
   function clearResult() {
     if (url) URL.revokeObjectURL(url);
     url = undefined;
+    exportActions.clear();
     result.hidden = true;
     download.removeAttribute('href');
     summary.textContent = '';
@@ -179,6 +325,73 @@ export function attachSignPdf(root: HTMLElement) {
     return value;
   }
 
+  function activeSnapshot(strict: boolean): PinnedSignature | undefined | 'invalid' {
+    const mode: SignMode = selected(modeInputs, 'typed') === 'drawn' ? 'drawn' : 'typed';
+    const style = selected(styleInputs, 'classic') as SignStyle;
+    const color = selected(colorInputs, 'black') as SignColor;
+    if (mode === 'typed') {
+      const value = name.value.trim();
+      if (!value) {
+        if (!strict) return undefined;
+        fail('Enter the name you want to sign with.');
+        name.focus();
+        return 'invalid';
+      }
+      if (!latinPattern.test(value)) {
+        fail('Use Latin letters, numbers and common punctuation so the signature font can draw every character.');
+        name.focus();
+        return 'invalid';
+      }
+      return {
+        id: `sig-${nextPinnedId++}`,
+        mode,
+        name: value,
+        style,
+        color,
+        page: preview.index,
+        x: Number(placement.x.toFixed(4)),
+        y: Number(placement.y.toFixed(4)),
+        scale: placement.scale,
+        includeDate: includeDate(),
+      };
+    }
+    if (!hasInk || !drawingUrl) {
+      if (!strict) return undefined;
+      fail('Draw your signature in the pad before signing.');
+      pad.focus();
+      return 'invalid';
+    }
+    return {
+      id: `sig-${nextPinnedId++}`,
+      mode,
+      name: '',
+      drawing: drawingUrl,
+      aspect: pad.width / pad.height,
+      style,
+      color,
+      page: preview.index,
+      x: Number(placement.x.toFixed(4)),
+      y: Number(placement.y.toFixed(4)),
+      scale: placement.scale,
+      includeDate: includeDate(),
+    };
+  }
+
+  function toSpec(entry: PinnedSignature): SignPlacementSpec {
+    return {
+      mode: entry.mode,
+      name: entry.name,
+      style: entry.style,
+      color: entry.color,
+      page: entry.page + 1,
+      x: Number(entry.x.toFixed(4)),
+      y: Number(entry.y.toFixed(4)),
+      scale: Math.round(entry.scale * 100),
+      includeDate: entry.includeDate,
+      ...(entry.mode === 'drawn' && entry.drawing ? { drawing: entry.drawing } : {}),
+    };
+  }
+
   function reset(keepWorkspace = isApp) {
     session.abort();
     session = new AbortController();
@@ -187,6 +400,8 @@ export function attachSignPdf(root: HTMLElement) {
     current = undefined;
     dims = undefined;
     placement = { x: 0.08, y: 0.72, scale: 1 };
+    pinned = [];
+    activeDirty = true;
     hasInk = false;
     drawingUrl = undefined;
     pad.getContext('2d')?.clearRect(0, 0, pad.width, pad.height);
@@ -196,9 +411,11 @@ export function attachSignPdf(root: HTMLElement) {
     styleInputs.forEach((input) => { input.checked = input.value === 'classic'; });
     colorInputs.forEach((input) => { input.checked = input.value === 'black'; });
     size.value = '100';
+    if (includeDateInput) includeDateInput.checked = true;
     typedBlock.hidden = false;
     styleBlock.hidden = false;
     drawBlock.hidden = true;
+    renderPinnedList();
     preview.set();
     overlay.replaceChildren();
     position.textContent = '';
@@ -235,6 +452,8 @@ export function attachSignPdf(root: HTMLElement) {
       if (before) void before.pdf.close().catch(() => {});
       current = { file, pdf };
       placement = { x: 0.08, y: 0.72, scale: 1 };
+      pinned = [];
+      activeDirty = true;
       size.value = '100';
       clearResult();
       error.textContent = '';
@@ -281,6 +500,7 @@ export function attachSignPdf(root: HTMLElement) {
   function onChipDown(event: PointerEvent) {
     if (busy || !current || !event.isPrimary || event.button !== 0 || drag) return;
     event.preventDefault();
+    activeDirty = true;
     const bounds = overlay.getBoundingClientRect();
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     drag = { pointer: event.pointerId, originX: event.clientX, originY: event.clientY, width: bounds.width, height: bounds.height };
@@ -314,6 +534,7 @@ export function attachSignPdf(root: HTMLElement) {
     else if (event.key === 'ArrowDown') next = { ...placement, y: placement.y + step };
     else return;
     event.preventDefault();
+    activeDirty = true;
     placement = { x: clampPlacement(next.x), y: clampPlacement(next.y), scale: placement.scale };
     renderChip();
     announce();
@@ -321,6 +542,7 @@ export function attachSignPdf(root: HTMLElement) {
 
   function refreshDrawing() {
     drawingUrl = hasInk ? pad.toDataURL('image/png') : undefined;
+    activeDirty = true;
     renderChip();
   }
 
@@ -373,6 +595,7 @@ export function attachSignPdf(root: HTMLElement) {
   overlay.addEventListener('click', (event) => {
     if (busy || !current || event.target !== overlay) return;
     const point = overlayPoint(event);
+    activeDirty = true;
     placement = { x: point.x, y: point.y, scale: placement.scale };
     renderChip();
     announce();
@@ -383,6 +606,7 @@ export function attachSignPdf(root: HTMLElement) {
 
   name.addEventListener('input', () => {
     counter.textContent = `${name.value.length}/80`;
+    activeDirty = true;
     if (!latinPattern.test(name.value)) {
       error.textContent = 'Use Latin letters, numbers and common punctuation so the signature font can draw every character.';
     } else if (error.textContent.startsWith('Use Latin') || error.textContent.startsWith('Enter the name')) {
@@ -396,12 +620,23 @@ export function attachSignPdf(root: HTMLElement) {
       typedBlock.hidden = drawn;
       styleBlock.hidden = drawn;
       drawBlock.hidden = !drawn;
+      activeDirty = true;
       error.textContent = '';
       renderChip();
     });
   }
-  for (const input of [...styleInputs, ...colorInputs]) input.addEventListener('change', renderChip);
+  for (const input of [...styleInputs, ...colorInputs]) {
+    input.addEventListener('change', () => {
+      activeDirty = true;
+      renderChip();
+    });
+  }
+  includeDateInput?.addEventListener('change', () => {
+    activeDirty = true;
+    renderChip();
+  });
   size.addEventListener('input', () => {
+    activeDirty = true;
     placement = { ...placement, scale: Number(size.value) / 100 };
     renderChip();
   });
@@ -409,23 +644,40 @@ export function attachSignPdf(root: HTMLElement) {
     pad.getContext('2d')?.clearRect(0, 0, pad.width, pad.height);
     hasInk = false;
     drawingUrl = undefined;
+    activeDirty = true;
     renderChip();
     pad.focus();
+  });
+
+  addSignature?.addEventListener('click', () => {
+    if (!current || busy) return;
+    if (pinned.length >= maxPinnedSignatures) {
+      fail(`Keep signatures to ${maxPinnedSignatures} or fewer. Remove one before adding another.`);
+      return;
+    }
+    const snapshot = activeSnapshot(true);
+    if (!snapshot || snapshot === 'invalid') return;
+    pinned.push(snapshot);
+    activeDirty = false;
+    clearResult();
+    error.textContent = '';
+    status.textContent = `Signature added to page ${snapshot.page + 1} (${pinned.length} placed). Click the page or switch pages to add another.`;
+    renderChip();
   });
 
   sign.addEventListener('click', async () => {
     if (!current || busy) return;
     const { signal } = session;
-    const { file, pdf } = current;
-    const mode = selected(modeInputs, 'typed') === 'drawn' ? 'drawn' : 'typed';
-    let typedName = '';
-    if (mode === 'typed') {
-      const checked = checkName();
-      if (checked === undefined) return;
-      typedName = checked;
-    } else if (!hasInk || !drawingUrl) {
-      fail('Draw your signature in the pad before signing.');
-      pad.focus();
+    const { file } = current;
+    const specs: SignPlacementSpec[] = pinned.map(toSpec);
+    if (activeDirty || !specs.length) {
+      const active = activeSnapshot(specs.length === 0);
+      if (active === 'invalid') return;
+      if (active) specs.push(toSpec(active));
+    }
+    if (!specs.length) {
+      if (selected(modeInputs, 'typed') === 'typed') checkName();
+      else fail('Draw your signature in the pad before signing.');
       return;
     }
     clearResult();
@@ -434,19 +686,23 @@ export function attachSignPdf(root: HTMLElement) {
     status.textContent = 'Signing…';
     try {
       const { signPdf } = await import('./sign-pdf');
+      const [first] = specs;
       const outputs = await signPdf({
         files: { pdf: [file] },
-        fields: {
-          mode,
-          name: typedName,
-          style: selected(styleInputs, 'classic'),
-          color: selected(colorInputs, 'black'),
-          page: preview.index + 1,
-          x: Number(placement.x.toFixed(4)),
-          y: Number(placement.y.toFixed(4)),
-          scale: Math.round(placement.scale * 100),
-          ...(mode === 'drawn' ? { drawing: drawingUrl! } : {}),
-        },
+        fields: specs.length === 1
+          ? {
+            mode: first.mode,
+            name: first.name ?? '',
+            style: first.style ?? 'classic',
+            color: first.color ?? 'black',
+            page: first.page ?? preview.index + 1,
+            x: first.x ?? Number(placement.x.toFixed(4)),
+            y: first.y ?? Number(placement.y.toFixed(4)),
+            scale: first.scale ?? Math.round(placement.scale * 100),
+            includeDate: first.includeDate ?? true,
+            ...(first.mode === 'drawn' && first.drawing ? { drawing: first.drawing } : {}),
+          }
+          : { signatures: JSON.stringify(specs) },
         messages: {},
         signal,
         onDispose: () => {},
@@ -457,11 +713,14 @@ export function attachSignPdf(root: HTMLElement) {
       download.href = url;
       download.download = output.filename;
       download.textContent = 'Download PDF';
-      summary.textContent = summarizeResults(locale,
-        [{ name: file.name, size: file.size }],
-        [{ name: output.filename, size: output.blob.size }]);
+      download.title = output.filename;
+      summary.textContent = specs.length === 1
+        ? `Signed on page ${first.page ?? preview.index + 1} · ${fileSize(output.blob.size, locale)}`
+        : `${specs.length} signatures placed · ${fileSize(output.blob.size, locale)}`;
+      exportActions.setResult(output.blob, output.filename);
       result.hidden = false;
-      status.textContent = `Your signed PDF is ready. ${pdf.pageCount} ${pdf.pageCount === 1 ? 'page' : 'pages'} signed on page ${preview.index + 1}.`;
+      status.textContent = '';
+      result.scrollIntoView({ block: 'nearest' });
       download.focus();
     } catch (cause) {
       if (!signal.aborted) fail(cause instanceof ToolError ? cause.message : 'This PDF could not be signed.');

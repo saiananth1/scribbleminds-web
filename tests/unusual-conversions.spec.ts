@@ -99,9 +99,8 @@ test('a guest converts a mixed ZIP archive to individual PDFs with no upload', a
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await page.getByRole('button', { name: 'Convert ZIP to PDFs' }).click();
-  // Both supported entries convert; the .txt is skipped with an honest
-  // message while the batch still succeeds.
-  await expect(page.getByText(/Skipped 1 unsupported file: readme\.txt/)).toBeVisible({ timeout: 120_000 });
+  // All three supported entries (RTF, XLSX, and TXT) convert cleanly.
+  await expect(page.getByRole('link', { name: 'Download PDF memo.pdf', exact: true })).toBeVisible({ timeout: 120_000 });
   const memoDownloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF memo.pdf', exact: true }).click();
   const memoDownload = await memoDownloading;
@@ -114,6 +113,10 @@ test('a guest converts a mixed ZIP archive to individual PDFs with no upload', a
   const budgetText = (await readPdfText((await budgetDownload.path())!)).join('\n');
   expect(budgetText).toContain('Scribbleminds Budget Review');
   expect(budgetText).toContain('40');
+  const readmeDownloading = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download PDF readme.pdf', exact: true }).click();
+  const readmeDownload = await readmeDownloading;
+  expect(readmeDownload.suggestedFilename()).toBe('readme.pdf');
   // The shared result infrastructure bundles every PDF behind Download all.
   const allDownloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download all (.zip)', exact: true }).click();
@@ -123,6 +126,7 @@ test('a guest converts a mixed ZIP archive to individual PDFs with no upload', a
   expect(bundled.subarray(0, 2).toString()).toBe('PK');
   expect(bundled.includes('memo.pdf')).toBe(true);
   expect(bundled.includes('budget.pdf')).toBe(true);
+  expect(bundled.includes('readme.pdf')).toBe(true);
   expect(apiTraffic).toEqual([]);
 });
 

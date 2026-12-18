@@ -210,7 +210,7 @@ test('test fixture runs through the real controls: odd set, even set, shared fil
   // choice): 5 pages in, positions 1/3/5 out.
   await page.goto('/pdf-tools/pdf-extract-odd-even/');
   await page.locator('input[type=file]').setInputFiles(exampleInput);
-  const oddResult = await runAndDownload(page, 'odd', 'Exported 3 page(s).');
+  const oddResult = await runAndDownload(page, 'odd', 'Exported 3 pages.');
   expect(oddResult.name).toBe('notes-input-extract-odd-even.pdf');
   expect(oddResult.bytes.subarray(0, 4).toString('ascii')).toBe('%PDF');
   await expectOdd(oddResult.bytes);
@@ -219,7 +219,7 @@ test('test fixture runs through the real controls: odd set, even set, shared fil
   // the identical download filename.
   await page.goto('/pdf-tools/pdf-extract-odd-even/');
   await page.locator('input[type=file]').setInputFiles(exampleInput);
-  const evenResult = await runAndDownload(page, 'even', 'Exported 2 page(s).');
+  const evenResult = await runAndDownload(page, 'even', 'Exported 2 pages.');
   expect(evenResult.name).toBe('notes-input-extract-odd-even.pdf');
   expect(evenResult.bytes.subarray(0, 4).toString('ascii')).toBe('%PDF');
   await expectEven(evenResult.bytes);

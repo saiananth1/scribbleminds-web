@@ -39,8 +39,8 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
           answer: 'Highlights, freehand ink, notes, and shapes are drawn as PDF page content rather than interactive comment annotations. Readers see every mark immediately without opening a comments panel, though reviewers cannot reply to them as comment threads.',
         },
         {
-          question: 'Why does a Yellow note still show a dark border and black text?',
-          answer: 'Notes always render on a pale yellow background with dark Helvetica text for legibility. Choosing Yellow applies a black border around the note box, while Black, Blue, and Red draw a matching coloured border.',
+          question: 'How do I change the color of a note?',
+          answer: 'Choose Note and pick a background color before placing it, or select an existing note and change its background in Settings. Text switches between black and white for contrast. The saved PDF keeps both colors.',
         },
         {
           question: 'What are the limits for notes, drawings, and total annotations?',

@@ -1,3 +1,4 @@
+import { resultCount } from '../result-summary';
 import { beginVisiblePage } from '../pdf/edit-pdf';
 import { headerFooterSettings, headerFooterPositions, headerFooterStampLayout, stampLabelText, textUnits, wrapText } from '../pdf/page-layout';
 import { PDFDocument, StandardFonts, popGraphicsState, rgb } from 'pdf-lib';
@@ -86,7 +87,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     }
     const pdfBytes = await doc.save();
     return {
-      meta: `Rendered ${doc.getPageCount()} page(s) (${(pdfBytes.byteLength / 1024).toFixed(1)} KB).`,
+      meta: `Rendered ${resultCount(doc.getPageCount(), 'page')} (${(pdfBytes.byteLength / 1024).toFixed(1)} KB).`,
       downloads: [{ filename: 'markdown.pdf', blob: new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' }) }],
     };
   }
@@ -101,7 +102,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     if (slug === 'pdf-word-counter') {
       const chars = pages.join('').length;
       return {
-        meta: `${pages.length} page(s) · ${allWords.toLocaleString()} words`,
+        meta: `${resultCount(pages.length, 'page')} · ${resultCount(allWords, 'word')}`,
         rows: [
           ['Page', 'Words', 'Characters'],
           ...pages.map((t, i) => [String(i + 1), String(t ? t.split(/\s+/).length : 0), String(t.length)]),
@@ -110,7 +111,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
       };
     }
     return {
-      meta: `Extracted ${allWords.toLocaleString()} words from ${pages.length} page(s).`,
+      meta: `Extracted ${resultCount(allWords, 'word')} from ${resultCount(pages.length, 'page')}.`,
       text: full,
       downloads: [{ filename: `${file.name.replace(/\.pdf$/i, '')}.txt`, blob: new Blob([full], { type: 'text/plain' }) }],
     };
@@ -127,7 +128,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
       return `P${i + 1}: ${Math.round(width)}×${Math.round(height)} pt`;
     });
     return {
-      meta: `${file.name} · ${count} page(s)`,
+      meta: `${resultCount(count, 'page')} analyzed`,
       rows: [
         ['Property', 'Value'],
         ['Pages', String(count)],
@@ -151,7 +152,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     doc.setProducer('');
     const out = await doc.save({ useObjectStreams: true });
     return {
-      meta: `Cleared PDF metadata fields (${count} pages, ${(out.byteLength / 1024).toFixed(1)} KB).`,
+      meta: `Metadata removed (${resultCount(count, 'page')}, ${(out.byteLength / 1024).toFixed(1)} KB).`,
       downloads: [{ filename: `${stem}-clean.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }
@@ -170,7 +171,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     for (const page of await outDoc.copyPages(doc, picked)) outDoc.addPage(page);
     const out = await outDoc.save();
     return {
-      meta: `Exported ${outDoc.getPageCount()} page(s).`,
+      meta: `Exported ${resultCount(outDoc.getPageCount(), 'page')}.`,
       downloads: [{ filename: `${stem}-${slug.replace('pdf-', '')}.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }
@@ -221,7 +222,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     }
     const out = await outDoc.save();
     return {
-      meta: `Imposed ${count} source page(s) onto ${outDoc.getPageCount()} sheet(s).`,
+      meta: `Imposed ${resultCount(count, 'source page')} onto ${resultCount(outDoc.getPageCount(), 'sheet')}.`,
       downloads: [{ filename: `${stem}-${slug.replace('pdf-', '')}.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }
@@ -265,9 +266,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     if (!stamped) throw new Error('This PDF has no even pages. Choose a different option under Apply to.');
     const out = await doc.save();
     return {
-      meta: settings
-        ? `${stamped} ${stamped === 1 ? 'page' : 'pages'} updated`
-        : `Stamped ${stamped} ${stamped === 1 ? 'page' : 'pages'}.`,
+      meta: `${resultCount(stamped, 'page')} updated`,
       downloads: [{ filename: `${stem}-${slug.replace('pdf-', '')}.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
     };
   }

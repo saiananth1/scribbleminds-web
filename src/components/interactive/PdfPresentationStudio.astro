@@ -9,24 +9,41 @@ interface Props { tool: CustomTool; locale: Locale }
 const { tool } = Astro.props;
 const slug = tool.slug;
 ---
-<section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
-  <div class="studio-bar">
-    <span class="studio-status" data-status role="status"></span>
-  </div>
+<section class="studio pres-studio tool-hero-shell" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <label class="studio-drop tool-hero-drop">
     <span class="hero-drop-icon" aria-hidden="true"><UploadArt kind="pdf" /></span>
     <span class="button primary hero-choose"><Icon name="upload" size={22} />Choose PDF</span>
     <span class="drag-hint" aria-hidden="true">or drop a PDF here</span>
     <input type="file" data-file accept="application/pdf,.pdf" />
   </label>
-  <div data-stage role="group" aria-label="Presentation slides" class="studio-stage" hidden tabindex="0">
-    <div data-slide class="studio-slide"></div>
-  </div>
-  <div class="studio-actions" data-controls hidden>
-    <button type="button" class="button secondary" data-action="prev">← Previous</button>
-    <button type="button" class="button secondary" data-action="next">Next →</button>
-    <button type="button" class="button primary" data-action="fullscreen">Present Fullscreen</button>
-    <span data-counter aria-live="polite" class="studio-count"></span>
+  <p class="pres-drop-status" data-drop-status role="status" aria-live="polite"></p>
+  <div class="converter-workspace-grid pres-workspace" data-pres-workspace hidden>
+    <div class="converter-preview pres-preview">
+      <div class="preview-toolbar pres-toolbar">
+        <span class="pres-toolbar-badge" data-toolbar-counter></span>
+        <p class="converter-preview-meta" data-pres-filename></p>
+        <button type="button" class="button secondary workspace-upload-again" data-upload-again aria-label="Upload again" title="Upload again">
+          <Icon name="upload" size={16} />
+          <span>Upload again</span>
+        </button>
+      </div>
+      <div data-stage role="group" aria-label="Presentation slides" class="studio-stage pres-stage" tabindex="0">
+        <div data-slide class="studio-slide"></div>
+      </div>
+    </div>
+    <aside class="converter-panel pres-panel" data-controls>
+      <h3><Icon name="settings" size={22} />Settings</h3>
+      <div class="pres-controls-body">
+        <p data-counter aria-live="polite" class="pres-counter"></p>
+        <div class="pres-nav-pair">
+          <button type="button" class="button secondary" data-action="prev">← Previous</button>
+          <button type="button" class="button secondary" data-action="next">Next →</button>
+        </div>
+        <button type="button" class="button primary pres-fullscreen-btn" data-action="fullscreen">Present Fullscreen</button>
+        <p class="pres-hint">Use arrow keys or Space to advance slides, Home or End to jump, and Esc to exit fullscreen.</p>
+        <p class="studio-status pres-status" data-status role="status" aria-live="polite"></p>
+      </div>
+    </aside>
   </div>
 </section>
 <slot name="after-hero" />
@@ -38,18 +55,25 @@ const slug = tool.slug;
   if (root) {
     const fileInput = root.querySelector<HTMLInputElement>('[data-file]');
     const dropEl = root.querySelector<HTMLElement>('.studio-drop');
+    const dropStatusEl = root.querySelector<HTMLElement>('[data-drop-status]');
+    const workspaceEl = root.querySelector<HTMLElement>('[data-pres-workspace]');
     const stageEl = root.querySelector<HTMLElement>('[data-stage]');
     const slideEl = root.querySelector<HTMLElement>('[data-slide]');
-    const controlsEl = root.querySelector<HTMLElement>('[data-controls]');
     const counterEl = root.querySelector<HTMLElement>('[data-counter]');
+    const toolbarCounterEl = root.querySelector<HTMLElement>('[data-toolbar-counter]');
+    const filenameEl = root.querySelector<HTMLElement>('[data-pres-filename]');
     const statusEl = root.querySelector<HTMLElement>('[data-status]');
     const prevBtn = root.querySelector<HTMLButtonElement>('[data-action="prev"]');
     const nextBtn = root.querySelector<HTMLButtonElement>('[data-action="next"]');
+    const uploadAgainBtn = root.querySelector<HTMLButtonElement>('[data-upload-again]');
     let session: LocalPdf | null = null;
     let current = 1;
     let rendered: RenderedPdfPage | null = null;
     let loading = false;
-    const setStatus = (t: string) => { if (statusEl) statusEl.textContent = t; };
+    const setStatus = (t: string) => {
+      if (statusEl) statusEl.textContent = t;
+      if (dropStatusEl) dropStatusEl.textContent = workspaceEl?.hidden ? t : '';
+    };
     const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
     const showPage = async (page: number) => {
       if (!session || !stageEl || !slideEl || loading) return;
@@ -62,7 +86,9 @@ const slug = tool.slug;
         const scale = Math.min(2.5, Math.max(0.5, (stageW - 48) / size.width));
         rendered = await session.renderPage(current, { scale, maxSide: 2600, maxPixels: 20_000_000 });
         slideEl.replaceChildren(rendered.canvas);
-        if (counterEl) counterEl.textContent = `Slide ${current} / ${session.pageCount}`;
+        const label = `Slide ${current} / ${session.pageCount}`;
+        if (counterEl) counterEl.textContent = label;
+        if (toolbarCounterEl) toolbarCounterEl.textContent = label;
         if (prevBtn) prevBtn.disabled = current <= 1;
         if (nextBtn) nextBtn.disabled = current >= session.pageCount;
       } catch (e) {
@@ -70,7 +96,7 @@ const slug = tool.slug;
       } finally { loading = false; }
     };
     const loadFile = async (file: File | undefined) => {
-      if (!file || !stageEl || !controlsEl) return;
+      if (!file || !stageEl || !workspaceEl) return;
       setStatus(`Opening ${file.name}…`);
       try {
         rendered?.release();
@@ -80,8 +106,11 @@ const slug = tool.slug;
         if (dropEl) dropEl.hidden = true;
         document.body.classList.add('tool-workspace-active');
         document.body.classList.remove('app-empty');
-        stageEl.hidden = false;
-        controlsEl.hidden = false;
+        workspaceEl.hidden = false;
+        if (filenameEl) {
+          filenameEl.textContent = file.name;
+          filenameEl.title = file.name;
+        }
         await showPage(1);
         setStatus(`Presenting ${file.name} (${session.pageCount} slides). Press “Present Fullscreen”, then use arrow keys.`);
       } catch (e) {
@@ -89,6 +118,11 @@ const slug = tool.slug;
       }
     };
     fileInput?.addEventListener('change', () => { void loadFile(fileInput.files?.[0]); });
+    uploadAgainBtn?.addEventListener('click', () => {
+      if (!fileInput) return;
+      fileInput.value = '';
+      fileInput.click();
+    });
     dropEl?.addEventListener('dragover', (e: DragEvent) => {
       e.preventDefault();
       dropEl.classList.add('is-dragging');
@@ -117,13 +151,80 @@ const slug = tool.slug;
       void session?.close().catch(() => {});
       session = null;
       slideEl?.replaceChildren();
-      if (stageEl) stageEl.hidden = true;
-      if (controlsEl) controlsEl.hidden = true;
+      if (workspaceEl) workspaceEl.hidden = true;
       if (fileInput) fileInput.value = '';
       if (dropEl) dropEl.hidden = false;
       if (counterEl) counterEl.textContent = '';
+      if (toolbarCounterEl) toolbarCounterEl.textContent = '';
+      if (filenameEl) { filenameEl.textContent = ''; filenameEl.title = ''; }
       setStatus('');
       document.body.classList.add('tool-workspace-active', 'app-empty');
     });
   }
 </script>
+
+<style>
+  .pres-studio { min-inline-size: 0; }
+  .pres-drop-status { margin: 8px 0 0; text-align: center; font-size: 0.875rem; color: var(--muted); }
+  .pres-drop-status:empty { display: none; }
+  .pres-workspace[hidden] { display: none !important; }
+  .pres-preview {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 16px;
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .pres-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+  .pres-toolbar-badge {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .pres-stage {
+    display: grid;
+    place-items: center;
+    min-block-size: clamp(22rem, 64svh, 46rem);
+    border-radius: var(--radius-card);
+  }
+  .pres-controls-body {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+  }
+  .pres-counter {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .pres-nav-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pres-nav-pair .button {
+    inline-size: 100%;
+    min-block-size: var(--touch);
+  }
+  .pres-fullscreen-btn {
+    inline-size: 100%;
+    min-block-size: 48px;
+    font-weight: 600;
+  }
+  .pres-hint, .pres-status {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .pres-status:empty { display: none; }
+</style>

@@ -41,7 +41,7 @@ export default defineTool({
       processingNote: 'This tool processes files on your device.',
       limitations: [
         'One file per conversion. For bundles, use Images to PDF or Merge PDFs.',
-        'Supports unlocked PDFs (up to 30 exported pages), TXT/CSV/HTML (up to 256 KiB and 50 pages), and still/animated images up to 10 MB.',
+        'Supports unlocked PDFs (up to 30 exported pages), CSV, TXT and HTML (256 KiB and 50 pages for TXT and HTML), and still/animated images up to 10 MB.',
         'Image inputs export onto a white page background. HTML conversion keeps readable text and drops styles, scripts, and remote assets.',
         'Word (.doc, .docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), and RTF files convert on their dedicated pages, and ZIP bundles on the ZIP to PDF page. Archival PDF/A-2b copies convert on the dedicated Convert PDF to PDF/A page.',
         'PDFs export as page images here. Editable Word, Excel, and PowerPoint exports and OCR are not offered in this browser converter; PDF/A exports run on the dedicated Convert PDF to PDF/A page.',
@@ -59,7 +59,7 @@ export default defineTool({
         file: {
           label: 'Document or image file',
           choose: 'Choose file',
-          formats: 'PDF, JPG, PNG, BMP, WebP, AVIF, HEIC, GIF, TIFF, SVG, PSD, DNG, CR2, TXT, CSV, HTML · 1 file · 10 MB per file',
+          formats: 'PDF, JPG, PNG, BMP, WebP, AVIF, HEIC, GIF, TIFF, SVG, PSD, DNG, CR2, TXT, CSV, HTML · 1 file · 10 MB except CSV',
         },
       },
       fields: {
@@ -98,7 +98,7 @@ export default defineTool({
         ...imageMessages,
         invalid: 'This file could not be converted. Check that it is an unlocked PDF, valid UTF-8 TXT/CSV/HTML, or supported image.',
         characters: 'The text document contains characters outside the supported Western European PDF font.',
-        pages: 'The document exceeds the browser page or row limit (50 pages or 200 CSV rows). Split it into smaller files.',
+        pages: 'The document exceeds 50 pages. Split it into smaller files.',
         encrypted: 'This PDF is password-protected. Unlock it with Unlock PDF before converting.',
       },
       marketing: {

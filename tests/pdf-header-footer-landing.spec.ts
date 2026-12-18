@@ -653,6 +653,47 @@ test('custom edge distance exports and offers the next tools after a successful 
   expect(stampOn(combined[0]!, 'DRAFT').x).toBeCloseTo(12, 1);
 });
 
+test('PDF workbench result shows inline Export As, Print, and Delete actions and resets cleanly', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/app/pdf-header-footer/');
+  await page.locator('input[type=file]').setInputFiles(exampleInput);
+  await page.getByRole('button', { name: /Add Header\/Footer/ }).click();
+  const row = page.locator('.wb-pdf-result .editor-secondary-row');
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  const exportBtn = row.getByRole('button', { name: 'Export As', exact: true });
+  const printBtn = row.getByRole('button', { name: /^Print result/ });
+  const deleteBtn = row.getByRole('button', { name: 'Delete result', exact: true });
+  await expect(exportBtn).toBeVisible();
+  await expect(printBtn).toBeVisible();
+  await expect(deleteBtn).toBeVisible();
+  await exportBtn.click();
+  await expect(row.getByRole('menuitem', { name: 'Image (.jpg)' })).toBeVisible();
+  await expect(row.getByRole('menuitem', { name: 'Image (.png)' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await deleteBtn.click();
+  await expect(row).toBeHidden();
+  await expect(page.getByRole('region', { name: 'PDF preview' })).toBeHidden();
+});
+
+test('pdf-bates and pdf-add-date render live SVG stamp previews that update as the user types', async ({ page }) => {
+  await page.goto('/app/pdf-bates/');
+  await page.locator('input[type=file]').setInputFiles(exampleInput);
+  const batesStamps = page.locator('[data-bates-stamp-preview] text');
+  await expect(batesStamps).toHaveText(['DOC-00001', 'DOC-00002', 'DOC-00003']);
+  await page.getByRole('textbox', { name: 'Bates prefix', exact: true }).fill('EXH');
+  await expect(batesStamps).toHaveText(['EXH-00001', 'EXH-00002', 'EXH-00003']);
+  await page.getByRole('button', { name: 'Stamp Bates Numbers' }).click();
+  await expect(page.locator('.wb-pdf-result .editor-secondary-row')).toBeVisible({ timeout: 60_000 });
+
+  await page.goto('/app/pdf-add-date/');
+  await page.locator('input[type=file]').setInputFiles(exampleInput);
+  const dateStamps = page.locator('[data-date-stamp-preview] text');
+  await expect(dateStamps).toHaveCount(3);
+  await expect(dateStamps.first()).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+  await page.getByRole('textbox', { name: 'Date label', exact: true }).fill('2026-12-31');
+  await expect(dateStamps).toHaveText(['2026-12-31', '2026-12-31', '2026-12-31']);
+});
+
 test('app workspace for pdf-header-footer stays noindex and carries no landing guide', async ({ page }) => {
   await page.goto('/app/pdf-header-footer/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

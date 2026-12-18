@@ -63,16 +63,27 @@ test('a guest splits a PDF and downloads every part as one ZIP with a summary an
   await page.getByRole('button', { name: 'Split PDF' }).click();
   const links = page.getByRole('link', { name: /Download PDF/ });
   await expect(links).toHaveCount(4);
-  // Result summary states completion, file count and total size.
-  await expect(page.getByText(/Done.*4 files/i).first()).toBeVisible();
-  // Converted state is marked; re-running unchanged announces currency instead.
-  const run = page.getByRole('button', { name: 'Split PDF' });
+  // Result banner states completion, file count and total size.
+  const ready = page.locator('[data-pdf-ready]');
+  await expect(ready).toBeVisible();
+  await expect(ready).toContainText('PDFs ready');
+  await expect(ready).toContainText(/4 files · /);
+  // Converted state is marked and the converted run button hides once ready.
+  const run = page.locator('[data-run]');
   await expect(run).toHaveAttribute('data-converted', 'true');
-  await run.click();
-  await expect(page.getByText(/results are current/i)).toBeVisible();
-  await expect(links).toHaveCount(4);
+  await expect(run).toBeHidden();
+  // Download-all is promoted to primary while per-file downloads stay compact secondary buttons.
+  const zipButton = page.getByRole('button', { name: /Download all.*zip/i });
+  await expect(zipButton).toHaveClass(/\bbutton\b/);
+  await expect(zipButton).not.toHaveClass(/\bsecondary\b/);
+  await expect(links.first()).toHaveClass(/\bsecondary\b/);
+  // Unified icon-tile "Or continue in" list includes Compress PDF and expands on demand.
+  const cont = page.locator('[data-result-continue]');
+  await expect(cont).toBeVisible();
+  await expect(cont).toContainText('Compress PDF');
+  await expect(cont.locator('li a img').first()).toBeVisible();
   // Download-all bundles every part with identical bytes to the individual downloads.
-  const zip = await download(page, page.getByRole('button', { name: /Download all.*zip/i }));
+  const zip = await download(page, zipButton);
   expect(zip.name).toMatch(/\.zip$/);
   const entries = readZipEntries(zip.bytes);
   expect(entries.map(({ name }) => name)).toEqual([
@@ -97,13 +108,16 @@ test('a guest exports PDF pages as JPG with a ZIP bundle, summary and Start over
   pdf.addPage([2400, 1800]);
   await page.goto('/pdf-tools/pdf-to-jpg/');
   await expect(page).toHaveTitle('PDF to JPG Converter — Save Whole Pages | Scribbleminds');
-  await expect(page.getByRole('table').getByRole('cell', { name: 'Extract Images from PDF' })).toBeVisible();
+  await expect(page.locator('.guide-tip')).toContainText('Extract Images from PDF');
   const source = { name: 'local-only.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
   await pick(page, 'Choose PDF', [source]);
   await page.getByRole('button', { name: 'Convert to JPG' }).click();
   const links = page.getByRole('link', { name: /Download JPG/ });
   await expect(links).toHaveCount(2);
-  await expect(page.getByText(/Done.*2 files/i).first()).toBeVisible();
+  const ready = page.locator('[data-pdf-ready]');
+  await expect(ready).toBeVisible();
+  await expect(ready).toContainText('Files ready');
+  await expect(ready).toContainText(/2 files · /);
   const zip = await download(page, page.getByRole('button', { name: /Download all.*zip/i }));
   const entries = readZipEntries(zip.bytes);
   expect(entries.map(({ name }) => name)).toEqual(['local-only-page-1.jpg', 'local-only-page-2.jpg']);
@@ -131,7 +145,10 @@ test('a guest exporting PDF pages as PNG gets a ZIP bundle and a summary', async
   await pick(page, 'Choose PDF', [{ name: 'export-me.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
   await page.getByRole('button', { name: 'Convert to PNG' }).click();
   await expect(page.getByRole('link', { name: /Download PNG/ })).toHaveCount(2);
-  await expect(page.getByText(/Done.*2 files/i).first()).toBeVisible();
+  const ready = page.locator('[data-pdf-ready]');
+  await expect(ready).toBeVisible();
+  await expect(ready).toContainText('Files ready');
+  await expect(ready).toContainText(/2 files · /);
   const zip = await download(page, page.getByRole('button', { name: /Download all.*zip/i }));
   const entries = readZipEntries(zip.bytes);
   expect(entries.map(({ name }) => name)).toEqual(['export-me-page-1.png', 'export-me-page-2.png']);
@@ -146,11 +163,17 @@ test('a guest compressing a PDF sees a before/after size delta and can start ove
   await page.goto('/pdf-tools/compress-pdf/');
   const pdf = await PDFDocument.create();
   pdf.addPage([400, 500]).drawText('Original PDF text', { x: 45, y: 430, size: 22 });
-  await pick(page, 'Choose PDF', [{ name: 'shrink.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
+  await pick(page, 'Choose PDF', [{ name: 'shrink.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save({ useObjectStreams: false })) }]);
   await page.getByRole('button', { name: 'Compress PDF', exact: true }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible({ timeout: 60_000 });
-  // Summary names the input and output sizes with a signed percentage delta.
-  await expect(page.getByText(/shrink\.pdf.*→.*-compressed\.pdf.*[+-]?\d+%/).first()).toBeVisible();
+  // Result card shows PDF ready, named download, before/after sizes, delta and savings bar.
+  await expect(page.locator('[data-pdf-ready]')).toContainText('PDF ready');
+  await expect(page.locator('[data-compress-download-split] a[download]')).toHaveAttribute('download', 'shrink-compressed.pdf');
+  const card = page.locator('[data-compress-done]');
+  await expect(card).toContainText(/Compressed/);
+  await expect(card.locator('s')).toHaveCount(1);
+  await expect(card).toContainText(/[+-]?\d+%/);
+  await expect(card.locator('[data-compress-bar]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 });

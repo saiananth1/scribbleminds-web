@@ -31,16 +31,6 @@ export async function showConverterWorkspace(form: HTMLFormElement, file: File) 
   panelPdf?.toggleAttribute('hidden', !isPdfFile);
   panelImage?.toggleAttribute('hidden', !isImageFile);
 
-  const heading = shell.querySelector('[data-converter-heading]');
-  if (heading) {
-    const label = isPdfFile ? 'Convert to:' : 'Convert to PDF:';
-    for (const node of [...heading.childNodes]) {
-      if (node.nodeType === Node.TEXT_NODE && node.textContent?.includes('Convert to')) {
-        node.textContent = node.textContent.replace(/Convert to:?.*/, ` ${label}`);
-      }
-    }
-  }
-
   const pdfOutput = pickSelect(form, 'pdf-output');
   const paperSize = pickSelect(form, 'paper-size');
   const imageOrientation = pickSelect(form, 'image-orientation');

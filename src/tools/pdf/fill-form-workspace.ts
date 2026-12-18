@@ -1,3 +1,5 @@
+import { attachEditorExportActions } from './editor-export-actions';
+import { fileSize } from '../../i18n';
 import type { PDFDict, PDFDocument } from 'pdf-lib';
 import type { Locale } from '../../i18n';
 import { releaseFilePreview, renderFilePreview } from '../tool-workspace';
@@ -144,6 +146,7 @@ export function attachFillForm(root: HTMLElement) {
   const status = root.querySelector<HTMLElement>('[data-status]')!;
   const result = root.querySelector<HTMLElement>('[data-result]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
+  const startOver = root.querySelector<HTMLButtonElement>('[data-start-over]')!;
   const skipped = root.querySelector<HTMLElement>('[data-skipped]')!;
   const isApp = document.body.classList.contains('app-shell');
   let session = new AbortController();
@@ -151,10 +154,23 @@ export function attachFillForm(root: HTMLElement) {
   let artifact: ToolResult | undefined;
   let url: string | undefined;
 
+  const exportActions = attachEditorExportActions({
+    container: result,
+    anchor: download,
+    status,
+    error,
+    isBusy: () => fields.disabled,
+    onDelete: () => {
+      reset(true);
+      choose.focus();
+    },
+  });
+
   function clearResult() {
     if (url) URL.revokeObjectURL(url);
     url = undefined;
     artifact = undefined;
+    exportActions.clear();
     result.hidden = true;
   }
 
@@ -230,7 +246,12 @@ export function attachFillForm(root: HTMLElement) {
       download.href = url;
       download.download = artifact.filename;
       result.hidden = false;
-      status.textContent = 'Your filled PDF is ready.';
+      status.textContent = '';
+      download.title = artifact.filename;
+      result.querySelector('[data-summary]')!.textContent = `Form saved · ${fileSize(artifact.blob.size, locale)}`;
+      exportActions.setResult(artifact.blob, artifact.filename);
+      void renderFilePreview(preview, meta, [new File([artifact.blob], artifact.filename, { type: 'application/pdf' })], locale);
+      download.focus();
     } catch {
       if (!signal.aborted) {
         status.textContent = '';
@@ -261,6 +282,7 @@ export function attachFillForm(root: HTMLElement) {
     drop.removeAttribute('data-over');
     if (event.dataTransfer?.files.length) void select(event.dataTransfer.files[0]);
   });
+  startOver.addEventListener('click', () => { reset(true); choose.focus(); });
   document.querySelector('[data-app-reset]')?.addEventListener('click', () => { reset(true); choose.focus(); });
   window.addEventListener('pagehide', () => reset());
 }

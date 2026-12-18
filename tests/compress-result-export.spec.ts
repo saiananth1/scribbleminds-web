@@ -9,11 +9,11 @@ import jpeg from 'jpeg-js';
  * deliberately untested: behaviour must hold end to end in the browser.
  */
 
-async function textPdf(name = 'input.pdf') {
+async function textPdf(name = 'input.pdf', compact = false) {
   const pdf = await PDFDocument.create();
   pdf.addPage([400, 500]).drawText('Original PDF text', { x: 45, y: 430, size: 22 });
   pdf.addPage([400, 500]).drawText('Second page words', { x: 45, y: 430, size: 22 });
-  return { name, mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
+  return { name, mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save({ useObjectStreams: compact })) };
 }
 
 async function pickPdf(page: Page, file: Awaited<ReturnType<typeof textPdf>>) {
@@ -22,20 +22,23 @@ async function pickPdf(page: Page, file: Awaited<ReturnType<typeof textPdf>>) {
   await (await picker).setFiles(file);
 }
 
-async function runBasic(page: Page, name = 'input.pdf') {
-  await pickPdf(page, await textPdf(name));
+async function runBasic(page: Page, name = 'input.pdf', compact = false) {
+  await pickPdf(page, await textPdf(name, compact));
+  // On phones the two preview pages load above the controls independently
+  // of the estimate. Verify both pages before interacting with the panel.
+  await expect(page.locator('[data-generic-preview] .preview-page canvas')).toHaveCount(2);
   await page.getByRole('radio', { name: /Basic/ }).check();
-  await expect(page.locator('[data-compress-estimate]')).toContainText('~', { timeout: 30_000 });
+  await expect(page.locator('[data-estimate-delta]')).toHaveText(/^-?\d+%$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Compress PDF', exact: true }).click();
   await expect(page.locator('[data-compress-done]')).toBeVisible({ timeout: 60_000 });
 }
 
-test('Done card shows filename, measured size, struck original and signed delta', async ({ page }) => {
+test('PDF ready card provides a named download, measured size, struck original and signed delta', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page);
   const card = page.locator('[data-compress-done]');
-  await expect(card).toContainText(/Done/);
-  await expect(card).toContainText('input-compressed.pdf');
+  await expect(page.locator('[data-pdf-ready]')).toContainText('PDF ready');
+  await expect(page.locator('[data-compress-download-split] a[download]')).toHaveAttribute('download', 'input-compressed.pdf');
   await expect(card.locator('s, del')).toHaveCount(1);
   await expect(card).toContainText(/Compressed/);
   await expect(card).toContainText(/[+-]?\d+%/);
@@ -43,16 +46,16 @@ test('Done card shows filename, measured size, struck original and signed delta'
   await expect(card.getByText(/\bNaN\b/)).toHaveCount(0);
 });
 
-test('Try another compress option keeps the file and the chosen level', async ({ page }) => {
+test('Try another level keeps the file and the chosen level', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   await pickPdf(page, await textPdf());
   await page.getByRole('radio', { name: /Moderate/ }).check();
   await page.getByRole('button', { name: 'Compress PDF', exact: true }).click();
   await expect(page.locator('[data-compress-done]')).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: /Try another compress option/ }).click();
+  await page.getByRole('button', { name: /Try another level/ }).click();
   await expect(page.locator('[data-compress-done]')).toHaveCount(0);
   await expect(page.getByRole('radio', { name: /Moderate/ }).first()).toBeChecked();
-  await expect(page.locator('[data-compress-estimate]')).toContainText('~', { timeout: 30_000 });
+  await expect(page.locator('[data-estimate-delta]')).toHaveText(/^-?\d+%$/, { timeout: 30_000 });
   await expect(page.locator('[data-generic-meta]')).toContainText('input.pdf');
 });
 
@@ -60,6 +63,10 @@ test('split Download downloads at once and its menu offers print with limits', a
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page);
   const split = page.locator('[data-compress-download-split]');
+  const primary = await split.locator('a[download]').boundingBox();
+  const arrow = await split.locator('.compress-chevron').boundingBox();
+  expect(primary!.width).toBeGreaterThan(arrow!.width * 2);
+  expect(primary!.height).toBeLessThanOrEqual(56);
   const download = page.waitForEvent('download');
   await split.getByRole('link', { name: /Download PDF/ }).click();
   expect((await download).suggestedFilename()).toBe('input-compressed.pdf');
@@ -126,25 +133,41 @@ test('icon row prints and deletes with accessible names', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page);
   const row = page.locator('[data-compress-icons]');
-  await row.getByRole('button', { name: /Print.*result/ }).click();
+  const exportBtn = page.getByRole('button', { name: /Export As/ });
+  const printBtn = row.getByRole('button', { name: /Print.*result/ });
+  const deleteBtn = row.getByRole('button', { name: /Delete result/ });
+  await expect(printBtn.locator('svg')).toHaveCount(1);
+  await expect(deleteBtn.locator('svg')).toHaveCount(1);
+  expect((await printBtn.textContent())?.trim()).toBe('');
+  expect((await deleteBtn.textContent())?.trim()).toBe('');
+  const [exportBox, printBox, deleteBox] = await Promise.all([
+    exportBtn.boundingBox(),
+    printBtn.boundingBox(),
+    deleteBtn.boundingBox(),
+  ]);
+  expect(Math.abs(exportBox!.y - printBox!.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(exportBox!.y - deleteBox!.y)).toBeLessThanOrEqual(2);
+  expect(printBox!.x).toBeGreaterThanOrEqual(exportBox!.x + exportBox!.width - 1);
+  expect(deleteBox!.x).toBeGreaterThanOrEqual(printBox!.x + printBox!.width - 1);
+  await printBtn.click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', '2');
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-  await row.getByRole('button', { name: /Delete result/ }).click();
+  await deleteBtn.click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Choose PDF', exact: true })).toBeVisible();
   await expect(page.locator('[data-compress-done]')).toHaveCount(0);
 });
 
-test('tiny savings render honest guidance instead of a bare delta', async ({ page }) => {
+test('tiny savings offer page removal next to the retry action', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
-  await runBasic(page, 'tiny.pdf');
-  await expect(page.locator('[data-compress-guidance]')).toContainText(/compact|stronger|Delete PDF Pages/);
+  await runBasic(page, 'tiny.pdf', true);
+  await expect(page.locator('[data-compress-guidance]')).toHaveAttribute('href', '/app/delete-pdf-pages/');
 });
 
-test('app route shows the same Done card and split download', async ({ page }) => {
+test('app route shows the same PDF ready card and split download', async ({ page }) => {
   await page.goto('/app/compress-pdf/');
   await runBasic(page);
-  await expect(page.locator('[data-compress-done]')).toContainText('input-compressed.pdf');
+  await expect(page.locator('[data-compress-download-split] a[download]')).toHaveAttribute('download', 'input-compressed.pdf');
   await expect(page.locator('[data-compress-download-split]')).toBeVisible();
   await expect(page.getByRole('button', { name: /Export As/ })).toBeVisible();
 });

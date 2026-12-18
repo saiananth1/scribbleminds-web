@@ -1,14 +1,36 @@
 ---
+import PdfReady from '../../../components/PdfReady.astro';
 import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
-import ToolGlyph from '../../../components/ToolGlyph.astro';
 import type { Locale } from '../../../i18n';
 import type { CustomTool } from '../../types';
 
 interface Props { tool: CustomTool; locale: Locale }
 const { tool, locale } = Astro.props;
 const copy = tool.copy[locale];
+const paths: Record<string,string> = {
+  Undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
+  Redo:'M15 5l6 6-6 6m6-6H10a6 6 0 0 0-6 6v2',
+  Duplicate:'M9 9h12v12H9zM15 6V3H3v12h3',
+  Delete:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  select:'M5 3l15 10-7 1 4 6-3 2-4-7-5 5Z',
+  pan:'M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-13 4l-4-6q-1-3 2-2l3 3',
+  text:'M4 8V4h16v4M12 4v16m-4 0h8',
+  note:'M4 4h16v11l-5 5H4ZM14 20v-6h6M8 9h8',
+  image:'M3 4h18v16H3ZM3 17l6-6 5 5 3-3 4 4M16 8h1v1h-1Z',
+  redact:'M3 5h13M3 10h18v4H3zM3 19h9M3 12h18',
+  ink:'M4 16L17 3l4 4-13 13-5 1ZM14 6l4 4',
+  marker:'M4 15l8-8 6 6-8 8ZM12 7l5-5m1 11 4-4M6 17l-4 4h6',
+  eraser:'M4 16l12-13 6 6-11 12H8ZM9 11l6 6m-4 4h10',
+  highlight:'M3 18h18M5 14V6h14v8ZM6 10h12M6 8h12M6 12h12',
+  underline:'M6 4v7a6 6 0 0 0 12 0V4M4 21h16',
+  strikethrough:'M18 7C16 1 5 3 7 8l2 2M4 12h16m-6 2c7 4-4 10-8 3',
+  squiggle:'M2 14q3-10 7-2t7 0 6-1',
+  rect:'M3 5h18v14H3Z',ellipse:'M2 12a10 8 0 1 0 20 0 10 8 0 1 0-20 0',
+  line:'M4 20L20 4',arrow:'M4 20L20 4H9m11 0v11',
+  checkmark:'M3 12l6 6L21 5',cross:'M5 5l14 14M5 19L19 5',
+};
 ---
 <section class="workflow tool-hero-shell" aria-label={copy.title} data-pdf-annotator data-locale={locale}>
   <div class="hero-controls">
@@ -29,11 +51,6 @@ const copy = tool.copy[locale];
     <div class="converter-workspace-grid">
       <div class="converter-preview edit-preview">
         <PreviewToolbar variant="editor" />
-        <div class="editor-pagination" role="group" aria-label="Page navigation">
-          <button type="button" class="button secondary" data-prev aria-label="Previous page">←</button>
-          <label class="sign-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
-          <button type="button" class="button secondary" data-next aria-label="Next page">→</button>
-        </div>
         <div class="converter-preview-stage edit-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
           <div class="edit-sheet" data-sheet>
             <svg class="annotate-svg" data-svg aria-hidden="true"></svg>
@@ -45,56 +62,133 @@ const copy = tool.copy[locale];
         <p role="status" data-annotation-position aria-live="polite"></p>
       </div>
       <div class="converter-panel edit-panel">
-        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Mark up the page</h2>
-        <p>Select a tool, then click or draw on the page.</p>
-        <fieldset class="sign-field">
-          <legend>Annotation to place</legend>
-          <label><input type="radio" name="annotate-kind" data-kind value="highlight" checked /> Highlight</label>
-          <label><input type="radio" name="annotate-kind" data-kind value="ink" /> Draw</label>
-          <label><input type="radio" name="annotate-kind" data-kind value="note" /> Note</label>
-          <label><input type="radio" name="annotate-kind" data-kind value="rect" /> Rectangle</label>
-          <label><input type="radio" name="annotate-kind" data-kind value="ellipse" /> Ellipse</label>
-          <label><input type="radio" name="annotate-kind" data-kind value="arrow" /> Arrow</label>
-        </fieldset>
-        <div class="sign-field" data-note-block>
-          <label>Note text
-            <input type="text" data-note maxlength="500" autocomplete="off" placeholder="Check this figure" />
-          </label>
+        <h2 data-title tabindex="-1"><Icon name="settings" size={22} /> Settings</h2>
+        <div class="edit-commands" role="group" aria-label="Navigation and editing">
+          {['select','pan','Undo','Redo','Duplicate','Delete'].map(key => {
+            const isMode = key === 'select' || key === 'pan';
+            const label = key === 'select' ? 'Select' : key === 'pan' ? 'Hand' : key;
+            const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d={paths[key]} /></svg>;
+            return isMode ? (
+              <label title={label}><input type="radio" name="annotate-kind" data-kind value={key} aria-label={label} />{icon}</label>
+            ) : (
+              <button type="button" title={label} data-command={key} aria-label={label}>{icon}</button>
+            );
+          })}
         </div>
-        <fieldset class="sign-field" data-color-block>
-          <legend>Colour</legend>
-          <label><input type="radio" name="annotate-color" data-color value="yellow" checked /> Yellow</label>
-          <label><input type="radio" name="annotate-color" data-color value="black" /> Black</label>
-          <label><input type="radio" name="annotate-color" data-color value="blue" /> Blue</label>
-          <label><input type="radio" name="annotate-color" data-color value="red" /> Red</label>
-        </fieldset>
-        <div class="sign-field" data-ink-block>
-          <label>Stroke width
-            <select data-stroke>
-              <option value="2" selected>Medium</option>
-              <option value="1">Thin</option>
-              <option value="4">Thick</option>
-              <option value="8">Extra thick</option>
-            </select>
-          </label>
+        {[
+          ['Insert','text:Add text','note:Note','image:Image','redact:Redact'],
+          ['Draw & erase','ink:Draw','marker:Highlighter','eraser:Eraser'],
+          ['Text markup','highlight:Highlight','underline:Underline','strikethrough:Strikethrough','squiggle:Squiggle'],
+          ['Shapes','rect:Rectangle','ellipse:Ellipse','line:Line','arrow:Arrow','checkmark:Checkmark','cross:Cross'],
+        ].map(([title,...items]) => {
+          const shapes = title === 'Shapes';
+          const tools = <div class="palette" role="group" aria-label={title} data-count={items.length}>
+            {!shapes && <span class="group-title">{title}</span>}
+            {items.map(item => {
+              const [value,label] = item.split(':');
+              return <label><input type="radio" name="annotate-kind" data-kind value={value} checked={value==='highlight'} />
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d={paths[value]} /></svg>
+                {label}</label>;
+            })}
+          </div>;
+          return shapes ? (
+            <details class="shape-picker document-tools" data-shapes>
+              <summary>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M3 3h11v11H3z" /><circle cx="15.5" cy="15.5" r="6" />
+                </svg>
+                Shapes <span data-shape-name></span><Icon name="chevron" size={16} />
+              </summary>
+              {tools}
+            </details>
+          ) : tools;
+        })}
+        <section class="appearance" aria-labelledby="annotation-style">
+          <h3 id="annotation-style"><Icon name="sliders" size={17} /><span data-style-title>Highlight style</span></h3>
+          <label class="sign-field" data-image-block hidden>PNG or JPEG<input type="file" accept="image/png,image/jpeg" data-image /></label>
+          <div class="sign-field pair" data-text-style hidden>
+            <label>Font<select data-style="font"><option value="helvetica">Helvetica</option><option value="times">Times</option><option value="courier">Courier</option></select></label>
+            <label>Size (pt)<input data-style="fontSize" type="number" min="8" max="72" value="14" /></label>
+            <label>Alignment<select data-style="align"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+            <label><input data-style="bold" type="checkbox" /> Bold</label>
+            <label>Fill<input type="color" data-style="fillColor" value="#ffffff" /></label>
+            <label><input data-style="filled" type="checkbox" /> Use fill</label>
+          </div>
+          <fieldset class="swatches" data-color-block>
+            <legend data-color-label>Color</legend>
+            {['yellow','black','blue','red'].map((value,i) => (
+              <label title={value[0].toUpperCase()+value.slice(1)}>
+                <input type="radio" name="annotate-color" aria-label={value[0].toUpperCase()+value.slice(1)} data-color value={value} checked={i===0} />
+                <span style={{background:['#ffe659','#000','#2251ff','#d51f31'][i]}}></span>
+              </label>
+            ))}
+            <label title="Custom color" data-color-picker>
+              <input type="color" data-custom-color aria-label="Custom color" value="#ffe659" />
+              <span class="custom-wheel"></span>
+            </label>
+          </fieldset>
+          <div class="sign-field pair" data-appearance>
+            <label>Opacity (%)<input data-style="opacity" type="number" min="5" max="100" value="45" /></label>
+            <label data-angle>Rotation (°)<input data-style="angle" type="number" min="-180" max="180" value="0" /></label>
+
+          </div>
+          <div class="sign-field" data-note-block>
+            <label>Note text
+              <textarea data-note rows="2" maxlength="500" autocomplete="off" placeholder="Check this figure"></textarea>
+            </label>
+          </div>
+          <div class="sign-field" data-ink-block>
+            <label>Stroke width
+              <select data-stroke>
+                <option value="2" selected>Medium</option>
+                <option value="1">Thin</option>
+                <option value="4">Thick</option>
+                <option value="8">Extra thick</option>
+              </select>
+            </label>
+          </div>
+          <div class="sign-field" data-shape-block>
+            <label><input type="checkbox" data-filled /> Filled shape</label>
+          </div>
+        </section>
+        <p data-redact-warning hidden>Redaction converts all pages to images and removes searchable text.</p>
+        <div class="document-group">
+        <details class="document-tools">
+          <summary><Icon name="layers" size={19} />Pages &amp; search<Icon name="chevron" size={16} /></summary>
+          <div class="sign-field">
+            <label>Find in PDF<input type="text" data-find /></label>
+            <button class="button secondary" data-command="Find next">Find next</button>
+            <button class="button secondary" data-command="Recognize text">Recognize text</button>
+            <small role="status" data-ocr-status>English scans · up to 10 pages</small>
+            <div class="thumbs" data-thumbs></div>
+            <div class="actions">
+              {['Add page','Copy page','Rotate page','Delete page','Move earlier','Move later'].map(label => <button class="button secondary" data-command={label}>{label}</button>)}
+            </div>
+            <label>Crop each edge (%)<input type="number" min="0" max="40" value="0" data-crop /></label>
+          </div>
+        </details>
+        <details class="document-tools">
+          <summary><Icon name="text" size={19} />Watermark<Icon name="chevron" size={16} /></summary>
+          <div class="sign-field">
+            <label>Text on all pages<input type="text" maxlength="80" data-watermark /></label>
+            <label>Watermark opacity<input type="range" min="5" max="100" value="25" data-wm-opacity /></label>
+          </div>
+        </details>
         </div>
-        <div class="sign-field" data-shape-block>
-          <label><input type="checkbox" data-filled /> Filled shape</label>
-        </div>
-        <div class="sign-field">
+        <div class="sign-field export-option">
           <label><input type="checkbox" data-flatten /> Flatten form fields on export</label>
         </div>
-        <div class="sign-field">
+        <div class="sign-field placed">
           <h3>Placed annotations</h3>
-          <ul data-annotations class="edit-list"></ul>
+          <ul data-annotations class="annotation-list"></ul>
         </div>
         <div class="sign-actions">
           <button class="button" type="button" data-save>Save PDF</button>
         </div>
         <p class="sign-error" role="alert" data-error></p>
         <p role="status" data-status></p>
-        <div class="sign-result" data-result hidden>
-          <p class="sign-summary" data-summary></p>
+        <div class="pdf-export" data-result hidden>
+          <PdfReady><span data-summary></span></PdfReady>
           <a class="button" data-download>Download PDF</a>
           <button class="button secondary" type="button" data-adjust>Adjust annotations</button>
           <button class="button secondary" type="button" data-start-over>Start over</button>
@@ -110,35 +204,114 @@ const copy = tool.copy[locale];
 </script>
 
 <style>
-  .sign-actions, .sign-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .sign-page { display: inline-flex; align-items: center; gap: 6px; }
-  .sign-page input {
-    inline-size: 3.25rem; padding: 6px; min-block-size: var(--touch); font: inherit;
-    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+  .edit-panel [hidden] { display: none; }
+  .edit-panel { container-type: inline-size; }
+  .actions, .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .actions button { font-size:.875rem; padding:6px; }
+  .edit-commands, .palette {
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px;
+    margin:0; padding:0; border:0; min-inline-size:0;
   }
+  .edit-commands {
+    background:var(--canvas-soft); padding:4px; border-radius:var(--radius-card);
+  }
+  .edit-commands :is(label,button), .palette label {
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    position:relative; gap:5px; padding:6px 0; min-height:54px;
+    cursor:pointer; color:var(--ink); font:inherit; font-size:.75rem;
+    font-weight:500; line-height:1.25; background:transparent;
+    border:1px solid transparent; border-radius:var(--radius-control);
+  }
+  .edit-commands :is(label,button) { min-height:44px; padding:0; }
+  .shape-picker.document-tools { border:1px solid var(--line); border-radius:var(--radius-control); }
+  .shape-picker summary { padding:0 12px; }
+  .shape-picker .palette { padding:0 6px; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .shape-picker:has(:checked) summary { color:var(--primary); }
+  .shape-picker [data-shape-name] { font-size:.8125rem; }
+  .edit-commands button:disabled { color:var(--muted); opacity:.62; cursor:default; }
+  .edit-commands :is(button:enabled,label):hover { color:var(--primary); background:white; }
+  .edit-commands button[data-command=Delete]:enabled:hover { color:var(--error); }
+  .palette .group-title {
+    grid-column:1/-1; margin-bottom:2px;
+    display:flex; align-items:center; gap:10px;
+    font-size:.8125rem; font-weight:600; color:var(--muted);
+  }
+  .palette .group-title::after { content:''; flex:1; height:1px; background:var(--line); }
+  .palette[data-count="4"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .palette[data-count="3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .palette label:hover { background:var(--canvas-soft); }
+  :is(.edit-commands,.palette,.swatches) label input {
+    position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer;
+  }
+  :is(.edit-commands,.palette,.swatches) label:has(:focus-visible) { outline:2px solid var(--primary); outline-offset:1px; }
+  :is(.edit-commands,.palette) label:has(:checked) {
+    border-color:var(--primary); color:var(--primary); background:var(--hover);
+  }
+  @container (max-width: 365px) {
+    .palette[data-count="4"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .palette label { flex-direction:row; min-height:44px; }
+    .palette[data-count="3"] label,.palette[data-count="6"] label { flex-direction:column; }
+  }
+  .appearance { background:var(--canvas-soft); padding:14px; border-radius:var(--radius-card); min-width:0; }
+  .appearance:has([data-appearance][hidden]) { display:none; }
+  .appearance h3 { display:flex; align-items:center; gap:8px; }
+  .appearance h3 :global(svg) { color:var(--primary); }
+  .appearance .sign-field label, .document-group .sign-field label { font-size:.875rem; }
+  .swatches { border:0; padding:0; margin:10px 0 0; display:flex; flex-wrap:wrap; min-width:0; }
+  .swatches legend { font-size:.875rem; font-weight:500; padding:0; }
+  .swatches label { display:grid; place-items:center; width:44px; height:44px; position:relative; }
+  .swatches span { width:25px; height:25px; border-radius:50%; box-shadow:inset 0 0 0 1px #121d3920; pointer-events:none; }
+  .swatches span.custom-wheel { background:conic-gradient(#e73749,#ffd74b,#2fc580,#2864ef,#a748dc,#e73749); }
+  .swatches label:has(:checked) span, .swatches:not(:has(:checked)) .custom-wheel {
+    box-shadow:0 0 0 3px white, 0 0 0 5px var(--primary);
+  }
+  .document-tools { border-bottom:1px solid var(--line); }
+  .document-tools summary { display:flex; align-items:center; gap:10px; min-height:48px; font-size:.9375rem; font-weight:500; list-style:none; }
+  .document-tools summary::-webkit-details-marker { display:none; }
+  .document-tools summary :global(svg:last-child) { margin-left:auto; color:var(--muted); }
+  .document-tools[open] summary :global(svg:last-child) { transform:rotate(90deg); }
+  .document-tools[open] { padding-bottom:12px; }
+  .edit-panel .export-option, .edit-panel .placed { margin:0; }
+  .placed:has(ul:empty) { display:none; }
+  .edit-panel .sign-actions { margin-top:0; }
+  @media(min-width:900px) {
+    .edit-panel .sign-actions { position:sticky; bottom:-24px; background:white; padding:12px 0 24px; z-index:3; border-top:1px solid var(--line); }
+    .edit-panel { scroll-padding-bottom:92px; }
+  }
+  .thumbs { display:flex; overflow:auto; gap:8px; min-width:0; }
+  .thumbs :global(button) { flex:none; width:72px; padding:4px; background:white; border:1px solid var(--line); }
+  .thumbs :global(button[aria-current]) { border-color:var(--primary); color:var(--primary); }
+  .thumbs :global(canvas) { width:100%; display:block; }
+  .pair input[type=color] { width:100%; height:44px; padding:4px; border:1px solid var(--line); background:white; }
+
+  .sign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .sign-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 12px 0 0; min-inline-size: 0; }
   .sign-field legend { padding: 0; margin-block-end: 2px; font-weight: 500; }
-  .sign-field label { display: grid; gap: 6px; font-weight: 500; color: var(--ink); }
+  .sign-field label { min-width:0; display: grid; gap: 6px; font-weight: 500; color: var(--ink); }
   .sign-field label:has(> input[type='radio'], > input[type='checkbox']) {
     display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); font-weight: 400;
   }
-  .sign-field input[type='text'], .sign-field input[type='number'], .sign-field select {
+  .sign-field input[type='text'], .sign-field input[type='number'], .sign-field select, .sign-field textarea {
     inline-size: 100%; min-block-size: var(--touch); font: inherit; padding: 8px 10px;
-    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+    border: 1px solid var(--line-strong); background-color: var(--canvas); color: var(--ink);
   }
+  .sign-field select { padding-right:30px; background-position:right 8px center; }
+  .sign-field textarea { resize: vertical; }
   .sign-field input[type='radio'], .sign-field input[type='checkbox'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
   .sign-actions { margin-block-start: 16px; }
-  .sign-result:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
-  .sign-summary { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
   .sign-error { color: var(--error); }
   .sign-error:empty, [data-status]:empty, [data-annotation-position]:empty { display: none; }
   [data-annotation-position] { color: var(--muted); font-size: 0.875rem; }
   .edit-preview, .edit-panel { min-inline-size: 0; }
   .edit-stage { display: block; padding: 12px; }
-  .edit-sheet { position: relative; overflow: hidden; margin-inline: auto; background: var(--canvas); }
-  .edit-sheet :global(canvas) { display: block; inline-size: 100%; }
+  .edit-sheet { width: var(--sheet-width); aspect-ratio: 595 / 842; scroll-margin-top: 145px; position: relative; overflow: hidden; margin-inline: auto; background: var(--canvas); }
+  .edit-sheet + .edit-sheet { margin-block-start: 16px; }
+  .edit-sheet :global(canvas) { position: absolute; inset: 0; block-size: 100%; pointer-events: none; z-index: 0; display: block; inline-size: 100%; }
   .annotate-svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
-  .edit-overlay { position: absolute; inset: 0; touch-action: none; cursor: copy; }
+  .edit-overlay { position: absolute; inset: 0; touch-action: auto; cursor: copy; }
+  .edit-stage[data-mode="ink"] .edit-overlay { touch-action: none; cursor: crosshair; }
+  .edit-stage[data-mode="pan"] .edit-overlay { touch-action: none; cursor: grab; }
+  .edit-stage[data-mode="select"] .edit-overlay { cursor: default; }
   .edit-overlay:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
   .edit-overlay :global(.annotation-object) {
     position: absolute; padding: 0; outline: 1px dashed var(--primary); outline-offset: -1px;
@@ -146,15 +319,60 @@ const copy = tool.copy[locale];
     max-inline-size: 100%; overflow: hidden;
   }
   .edit-overlay :global(.annotation-object[data-selected]) { outline-style: solid; box-shadow: 0 0 0 2px var(--primary-tint); }
+  .edit-overlay :global(.annotation-object[data-editing]) { cursor: text; }
   .edit-overlay :global(.annotation-object:focus-visible) { outline: 3px solid var(--primary); outline-offset: -3px; }
+  .edit-overlay :global(.annotation-editor) {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-family: Helvetica, Arial, sans-serif;
+    resize: none;
+    outline: none;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .edit-overlay :global(.annotation-editor::placeholder) { color: rgb(18 29 57 / 55%); }
+  .edit-overlay :global([data-kind="note"] .annotation-editor::placeholder) { color: currentColor; opacity: .75; }
   .edit-resize {
     position: absolute; z-index: 2; inline-size: var(--touch); block-size: var(--touch);
     transform: translate(-50%, -50%); cursor: nwse-resize; touch-action: none;
-    background: var(--primary); color: var(--on-primary); border: 0; font-size: 1rem; line-height: 1;
+    background: var(--primary); color: var(--canvas); border: 0; font-size: 1rem; line-height: 1;
+  }
+  .edit-sheet :global(.annotation-grip) {
+    position:absolute; z-index:3; transform:translate(-50%,-50%);
+    width:12px; height:12px; border-radius:3px; border:1px solid var(--primary);
+    background:white; padding:0; touch-action:none;
   }
   .edit-resize[hidden] { display: none; }
-  .edit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .edit-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
-  .edit-item-actions { display: flex; gap: 8px; }
+  .annotation-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .annotation-list :global(li) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    padding: 2px; background: var(--canvas-soft); border: 1px solid transparent; border-radius: var(--radius-card);
+  }
+  .annotation-list :global(li:has([aria-current])) {
+    background: #e6e9ed;
+    border-color: #000;
+    box-shadow: inset 0 0 0 1px #000;
+  }
+  .annotation-list :global(button) {
+    background: transparent; border: 0; border-radius: var(--radius-control); cursor: pointer;
+    min-height: var(--touch); color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600;
+  }
+  .annotation-list :global(.annotation-select) {
+    display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-align: start; overflow-wrap: anywhere;
+  }
+  .annotation-list :global(svg) { flex: none; width: 18px; height: 18px; }
+  .annotation-list :global(.annotation-select svg),
+  .annotation-list :global(.annotation-select:is(:hover, [aria-current])) { color: var(--primary); }
+  .annotation-list :global(small) { margin-inline-start: auto; white-space: nowrap; font-size: .8125rem; color: var(--muted); font-weight: 500; }
+  .annotation-list :global(.annotation-delete) { display: grid; place-items: center; width: var(--touch); color: var(--muted); }
+  .annotation-list :global(.annotation-delete:is(:hover, :focus-visible)) { background: var(--canvas); color: var(--error); }
+  .annotation-list :global(li:has([aria-current]) :is(.annotation-select, .annotation-delete, small, svg)) { color: #000; }
+  .annotation-list :global(button:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
   .edit-panel h3 { font-size: 1rem; font-weight: 500; margin: 0; }
 </style>

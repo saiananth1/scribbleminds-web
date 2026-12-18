@@ -26,7 +26,7 @@ async function threePagePdf() {
 }
 
 async function addMarkByCoordinates(page: Page) {
-  await page.getByText('Enter coordinates instead').click();
+  await page.locator('summary').filter({ hasText: 'Enter coordinates instead' }).click();
   await page.getByLabel('Left (%)', { exact: true }).fill('10');
   await page.getByLabel('Top (%)', { exact: true }).fill('15');
   await page.getByLabel('Width (%)', { exact: true }).fill('50');
@@ -70,7 +70,7 @@ test('a guest sees a verification readout and downloads text-free pages', async 
   await expect(page.getByText('3 areas marked')).toBeVisible();
 
   await page.getByRole('button', { name: 'Apply redactions' }).click();
-  await expect(page.locator('[data-status]')).toContainText('3 pages, 3 areas blacked out');
+  await expect(page.locator('[data-summary]')).toContainText('3 pages, 3 areas blacked out');
   await expect(page.locator('[data-status]')).toContainText(/no longer be selected/i);
 
   const bytes = await downloadPdf(page);
@@ -93,4 +93,26 @@ test('a guest reviews every mark from one list and jumps to each page', async ({
   await page.getByRole('button', { name: 'Go to area 3 on page 3' }).click();
   await expect(page.getByRole('img', { name: 'Preview of page 3' })).toBeVisible();
   await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(1);
+});
+
+test('draw boxes mode is enabled automatically on load so dragging marks immediately', async ({ page }) => {
+  await page.goto('/app/redact-pdf/');
+  await pickPdf(page, await threePagePdf());
+  await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draw boxes' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Drag immediately without clicking Draw boxes first.
+  const box = (await page.locator('[data-overlay]').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.15);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.27);
+  await page.mouse.up();
+  await expect(page.getByText('1 area marked')).toBeVisible();
+  await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(1);
+
+  // Switching to Scroll page pauses drawing; clicking Draw boxes re-enables it.
+  await page.getByRole('button', { name: 'Scroll page' }).click();
+  await expect(page.getByRole('button', { name: 'Draw boxes' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Draw boxes' }).click();
+  await expect(page.getByRole('button', { name: 'Draw boxes' })).toHaveAttribute('aria-pressed', 'true');
 });

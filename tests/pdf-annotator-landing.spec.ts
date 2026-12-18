@@ -120,6 +120,7 @@ test('pdf-annotator fixture runs through the real controls: highlight, draw, not
   await placeAt(page, 0.6, 0.6);
   await expect(page.locator('[data-annotations]')).toContainText('Note');
 
+  await page.locator('[data-shapes] summary').click();
   await page.getByLabel('Rectangle', { exact: true }).check();
   await placeAt(page, 0.55, 0.75);
   await expect(page.locator('[data-annotation]')).toHaveCount(4);
@@ -156,8 +157,10 @@ test('pdf-annotator fixture runs through the real controls: highlight, draw, not
   await page.getByLabel('Note', { exact: true }).check();
   const noteBox = (await page.locator('[data-overlay]').boundingBox())!;
   await page.locator('[data-overlay]').click({ position: { x: noteBox.width * 0.6, y: noteBox.height * 0.6 } });
-  await expect(page.locator('[data-annotation]')).toHaveCount(0);
-  await expect(page.locator('[data-error]')).toContainText('Type the note text you want to add first.');
+  await expect(page.locator('[data-annotation]')).toHaveCount(1);
+  await expect(page.locator('[data-inline-editor]')).toBeFocused();
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await expect(page.locator('[data-error]')).toContainText('has no text. Type the note wording first.');
 });
 
 test('pdf-annotator landing reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {

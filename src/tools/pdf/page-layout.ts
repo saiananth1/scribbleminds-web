@@ -188,12 +188,15 @@ export function editTextLayout(page: PageSize, text: string, face: StandardFonts
 export function noteLayout(page: PageSize, width: number, text: string) {
   const available = page.width * width;
   const pad = Math.min(6, available * 0.12, page.height * 0.1);
-  const inner = available - 2 * pad;
+  const inner = Math.max(1, available - 2 * pad);
+  const paragraphs = text.replace(/\r\n?/g, '\n').split('\n');
   let size = Math.min(11, inner / 1.1);
-  let lines = wrapText(text, inner, size, StandardFonts.Helvetica);
-  while (lines.length * size * 1.35 + 2 * pad > page.height) {
+  const layoutLines = (pt: number) =>
+    paragraphs.flatMap((paragraph) => (paragraph ? wrapText(paragraph, inner, pt, StandardFonts.Helvetica) : ['']));
+  let lines = layoutLines(size);
+  while (lines.length * size * 1.35 + 2 * pad > page.height && size > 2) {
     size *= 0.9;
-    lines = wrapText(text, inner, size, StandardFonts.Helvetica);
+    lines = layoutLines(size);
   }
   const lineHeight = size * 1.35;
   return { size, pad, lines, lineHeight, height: (lines.length * lineHeight + pad * 2) / page.height };

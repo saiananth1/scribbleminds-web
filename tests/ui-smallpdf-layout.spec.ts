@@ -104,7 +104,7 @@ test('PDF Converter opens Smallpdf-style workspace after upload', async ({ page 
   await page.getByRole('button', { name: 'Upload again' }).click();
   await (await reupload).setFiles({ name: 'next.txt', mimeType: 'text/plain', buffer: Buffer.from('Second upload.') });
   await expect(page.locator('[data-converter-meta]')).toContainText('next.txt');
-  await expect(page.locator('[data-converter-heading]')).toContainText('Convert to PDF');
+  await expect(page.locator('[data-converter-heading]')).toHaveText('Settings');
   await expect(page.locator('[data-panel]:visible')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Reset tool' }).click();
@@ -360,19 +360,60 @@ test('app workspace lists every tool in card grids inside the app shell', async 
   await expect(page.getByRole('button', { name: 'Upload again' })).toHaveCount(0);
   await expect(page.locator('.site-header .app-header-title')).toHaveText('Home');
   await expect(page.locator('.site-footer')).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Most Popular PDF Tools', level: 2 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'More tools', level: 2 })).toBeVisible();
-  await page.getByRole('link', { name: 'Browse by category' }).click();
-  await page.getByRole('navigation', { name: 'More tools' }).getByRole('link', { name: 'Image tools' }).click();
-  await expect(page).toHaveURL(/#app-image-heading$/);
+  await expect(page.getByRole('heading', { name: 'Most Popular PDF Tools', level: 2 })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'More tools' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Browse by category' })).toHaveCount(0);
+  const heroLayout = await page.locator('.app-directory-heading').evaluate((header) => {
+    const box = header.getBoundingClientRect();
+    const title = header.querySelector('h1')!.getBoundingClientRect();
+    const search = header.querySelector('.search-field--catalog')!.getBoundingClientRect();
+    const center = (rect: DOMRect) => rect.left + rect.width / 2;
+    return {
+      centered: [title, search].every((rect) => Math.abs(center(rect) - center(box)) < 2),
+      stacked: title.bottom <= search.top,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  expect(heroLayout).toEqual({ centered: true, stacked: true, overflow: false });
+  const filters = page.getByRole('group', { name: 'Filter tools' });
+  await expect(filters).toBeVisible();
+  await expect(filters).toHaveCSS('border-bottom-color', 'rgb(200, 210, 226)');
+  await expect(filters.getByRole('button', { name: 'Popular', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(filters.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  if (!isMobile) {
+    for (const label of ['PDF', 'Image', 'Text', 'Developer']) {
+      await expect(filters.getByRole('button', { name: label, exact: true })).toBeVisible();
+    }
+    await filters.getByRole('button', { name: 'Image', exact: true }).click();
+    await expect(filters.getByRole('button', { name: 'Image', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  } else {
+    await filters.getByLabel('Filter by category').selectOption('Image tools');
+  }
+  await expect(page.getByRole('heading', { name: 'Image tools', level: 2 })).toBeVisible();
+  await expect(page.locator('#app-grid').getByRole('link', { name: 'Compress image', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show more tools' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show more tools' }).click();
+  expect(await page.locator('#app-grid .app-card').count()).toBeGreaterThan(24);
+  await filters.getByLabel('Filter by category').selectOption('Security & Privacy tools');
+  await expect(page.getByRole('heading', { name: 'Security & Privacy tools', level: 2 })).toBeVisible();
+  await filters.getByRole('button', { name: 'Popular', exact: true }).click();
+  await expect(filters.getByRole('button', { name: 'Popular', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const saveMerge = page.locator('#app-grid [data-slug="merge-pdf"] [data-save]');
+  await saveMerge.click();
+  await expect(saveMerge).toHaveAttribute('aria-pressed', 'true');
+  await filters.getByRole('button', { name: 'Saved', exact: true }).click();
+  await expect(page.locator('#app-grid').getByRole('link', { name: 'Merge PDFs', exact: true })).toBeVisible();
+  await page.locator('#app-grid [data-slug="merge-pdf"] [data-save]').click();
+  await expect(page.locator('[data-no-results]')).toBeVisible();
+  await filters.getByRole('button', { name: 'Popular', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search tools' });
   await search.fill('resize image');
-  await expect(page.locator('#image-grid').getByRole('link', { name: 'Resize image', exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'More tools' })).toBeHidden();
+  await expect(page.locator('#app-grid').getByRole('link', { name: 'Resize image', exact: true })).toBeVisible();
+  await expect(page.locator('#app-grid').getByRole('link', { name: 'Resize image', exact: true })).toHaveAttribute('href', '/app/resize-image/');
   await page.getByRole('button', { name: 'Clear search', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'More tools' })).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'Popular', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const cards = page.locator('.app-grid .app-card');
-  expect(await cards.count()).toBeGreaterThan(100);
+  expect(await cards.count()).toBeGreaterThanOrEqual(20);
   await expect(page.locator('.app-glyph').first()).toHaveCSS('border-radius', '0px');
   const brokenIcons = await page.locator('.app-glyph').evaluateAll(async (imgs) => {
     const wait = (img: HTMLImageElement) => (img.complete ? Promise.resolve() : new Promise((r) => {
@@ -553,7 +594,7 @@ test('merge and compression landing pages explain their actual outputs', async (
   await expect(page).toHaveTitle('Compress PDF — Compare Three Compression Levels | Scribbleminds');
   const levels = page.locator('#choose-level').locator('..').getByRole('article');
   await expect(levels.filter({ has: page.getByRole('heading', { name: 'Basic', exact: true }) })).toContainText(/selectable text/i);
-  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Moderate', exact: true }) })).toContainText('without searchable text');
+  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Moderate', exact: true }) })).toContainText('keeping searchable text');
   await expect(levels.filter({ has: page.getByRole('heading', { name: 'Strong', exact: true }) })).toContainText('Fine print');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -926,4 +967,132 @@ test('category and tool landing banners share an inset frame and centered contro
     expect(metrics, path).toMatchObject({ centered: true, stacked: true, hintInsideFrame: true, overflow: false });
     if (!isMobile) expect(metrics.titleLines, path).toBe(1);
   }
+});
+
+test('PDF tools use the primary blue Choose button inside the app while keeping landing banners white', async ({ page }) => {
+  const appPdfRoutes = [
+    '/app/compress-pdf/',
+    '/app/split-pdf/',
+    '/app/pdf-converter/',
+    '/app/pdf-to-pdfa/',
+    '/app/word-to-pdf/',
+    '/app/merge-pdf/',
+    '/app/pdf-viewer/',
+    '/app/rotate-pdf-pages/',
+    '/app/edit-pdf/',
+    '/app/sign-pdf/',
+    '/app/redact-pdf/',
+    '/app/fill-pdf-form/',
+    '/app/pdf-annotator/',
+    '/app/pdf-presentation/',
+    '/app/pdf-header-footer/',
+    '/app/pdf-to-text/',
+    '/app/pdf-resize/',
+  ];
+  for (const path of appPdfRoutes) {
+    await page.goto(path);
+    const choose = page.locator(':is(.tool-hero-drop .hero-choose, .wb-drop-choose):visible').first();
+    await expect(choose, path).toBeVisible();
+    await expect(choose, path).toHaveCSS('background-color', 'rgb(38, 84, 236)');
+    await expect(choose, path).toHaveCSS('border-color', 'rgb(38, 84, 236)');
+    await expect(choose, path).toHaveCSS('color', 'rgb(255, 255, 255)');
+  }
+
+  // Workbench PDF tool reset to app-empty also uses primary blue.
+  const pdf = await PDFDocument.create();
+  pdf.addPage([200, 200]);
+  const samplePdf = Buffer.from(await pdf.save());
+  await page.goto('/app/pdf-to-text/');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sample.pdf',
+    mimeType: 'application/pdf',
+    buffer: samplePdf,
+  });
+  await expect(page.locator('.wb-shell')).toHaveAttribute('data-wb-stage', 'workspace');
+  await page.locator('[data-app-reset]').click();
+  const resetChoose = page.locator('.wb-shell[data-wb-stage="app-empty"] .wb-drop-choose');
+  await expect(resetChoose).toBeVisible();
+  await expect(resetChoose).toHaveCSS('background-color', 'rgb(38, 84, 236)');
+  await expect(resetChoose).toHaveCSS('color', 'rgb(255, 255, 255)');
+
+  // Public PDF landing pages keep the white CTA on the saturated red hero banner.
+  for (const path of ['/pdf-tools/compress-pdf/', '/pdf-tools/merge-pdf/', '/pdf-tools/pdf-presentation/', '/pdf-tools/pdf-header-footer/', '/pdf-tools/pdf-to-text/']) {
+    await page.goto(path);
+    const choose = page.locator(':is(.tool-hero-drop .hero-choose, .wb-drop-choose):visible').first();
+    await expect(choose, path).toBeVisible();
+    await expect(choose, path).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  }
+
+  // Resetting a PDF tool from its public landing enters app-empty with the blue button.
+  await page.goto('/pdf-tools/compress-pdf/');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sample.pdf',
+    mimeType: 'application/pdf',
+    buffer: samplePdf,
+  });
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await page.locator('[data-app-reset]').click();
+  const appEmptyChoose = page.locator('.tool-hero-drop .hero-choose');
+  await expect(appEmptyChoose).toBeVisible();
+  await expect(appEmptyChoose).toHaveCSS('background-color', 'rgb(38, 84, 236)');
+  await expect(appEmptyChoose).toHaveCSS('color', 'rgb(255, 255, 255)');
+
+  // Non-PDF app routes remain unaffected.
+  await page.goto('/app/compress-image/');
+  await expect(page.locator('.tool-hero-drop .hero-choose')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});
+
+test('PDF tools show a uniform Settings heading in the right pane', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([200, 200]);
+  const pdfFile = {
+    name: 'sample.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await pdf.save()),
+  };
+
+  const cases: readonly { path: string; heading: string; iconContainer: string }[] = [
+    { path: '/app/pdf-header-footer/', heading: '.converter-panel > h2[data-title]', iconContainer: '.converter-panel > h2[data-title]' },
+    { path: '/app/compress-pdf/', heading: '[data-generic-workspace] .converter-panel > h3', iconContainer: '[data-generic-workspace] .converter-panel > h3' },
+    { path: '/app/pdf-converter/', heading: '[data-converter-heading]', iconContainer: '[data-converter-heading]' },
+    { path: '/app/crop-pdf-pages/', heading: '.pdf-studio-head h2', iconContainer: '.pdf-studio-head' },
+    { path: '/app/pdf-viewer/', heading: '.pdf-studio-head h2', iconContainer: '.pdf-studio-head' },
+    { path: '/app/edit-pdf/', heading: '.edit-panel > h2[data-title]', iconContainer: '.edit-panel > h2[data-title]' },
+    { path: '/app/sign-pdf/', heading: '.sign-panel > h2[data-title]', iconContainer: '.sign-panel > h2[data-title]' },
+    { path: '/app/redact-pdf/', heading: '.redact-panel > h2[data-title]', iconContainer: '.redact-panel > h2[data-title]' },
+    { path: '/app/pdf-annotator/', heading: '.edit-panel > h2[data-title]', iconContainer: '.edit-panel > h2[data-title]' },
+  ];
+
+  for (const { path, heading, iconContainer } of cases) {
+    await page.goto(path);
+    await page.locator('input[type=file]').first().setInputFiles(pdfFile);
+    const locator = page.locator(heading);
+    await expect(locator, path).toBeVisible();
+    await expect(locator, path).toHaveText('Settings');
+    const icon = page.locator(`${iconContainer} svg`).first();
+    await expect(icon.locator('circle[r="3"]'), path).toBeVisible();
+    await expect(icon, path).toHaveCSS('color', 'rgb(18, 29, 57)');
+    await expect(page.locator(`${iconContainer} img.tool-glyph`), path).toHaveCount(0);
+  }
+
+  // Fill PDF form requires an interactive form field to enter its workspace.
+  const formPdf = await PDFDocument.create();
+  const formPage = formPdf.addPage([200, 200]);
+  formPdf.getForm().createTextField('name').addToPage(formPage, { x: 20, y: 120, width: 120, height: 24 });
+  await page.goto('/app/fill-pdf-form/');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'form.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await formPdf.save()),
+  });
+  const formHeading = page.locator('.converter-panel > h2[data-title]');
+  await expect(formHeading).toBeVisible();
+  await expect(formHeading).toHaveText('Settings');
+  await expect(formHeading.locator('svg circle[r="3"]')).toBeVisible();
+  await expect(formHeading.locator('img.tool-glyph')).toHaveCount(0);
+
+  // Non-PDF browser tools keep their action title.
+  await page.goto('/app/compress-image/');
+  await page.locator('input[type=file]').first().setInputFiles(pngFixture);
+  await expect(page.locator('[data-generic-workspace] .converter-panel > h3')).not.toHaveText('Settings');
 });

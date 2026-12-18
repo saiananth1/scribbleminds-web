@@ -14,7 +14,7 @@ const exampleCsv = fileURLToPath(new URL('./fixtures/examples/csv-to-pdf/team.cs
 const examplePdf = fileURLToPath(new URL('./fixtures/examples/csv-to-pdf/team.pdf', import.meta.url));
 const INPUT_BYTES = 166;
 const OUTPUT_BYTES = 1339;
-const CLIPPED = 'A very long project reference that keeps going …';
+const NOTE = 'A very long project reference that keeps going beyond forty eight characters';
 
 interface PdfItem { str: string; x: number; y: number }
 
@@ -61,7 +61,7 @@ test('csv-to-pdf landing presents the compact guide and matches page metadata', 
   await expectCompactLanding(page, '/pdf-tools/csv-to-pdf/');
 });
 
-test('csv-to-pdf test fixture runs through the real controls: quoted commas, clipped cell, fixed comma delimiter, refusals', async ({ page }) => {
+test('csv-to-pdf test fixture runs through the real controls: quoted commas, wrapped cell, fixed comma delimiter, refusals', async ({ page }) => {
   test.setTimeout(120_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -69,7 +69,7 @@ test('csv-to-pdf test fixture runs through the real controls: quoted commas, cli
   });
 
   // Worked example through the real controls: %PDF, one Letter page, quoted
-  // comma kept in one cell, escaped quotes collapsed, long cell clipped.
+  // comma kept in one cell, escaped quotes collapsed, long cell wrapped.
   await page.goto('/pdf-tools/csv-to-pdf/');
   await chooseCsv(page, 'team.csv', await readFile(exampleCsv));
   const downloaded = await convertAndDownload(page, 'team.pdf');
@@ -80,17 +80,16 @@ test('csv-to-pdf test fixture runs through the real controls: quoted commas, cli
   expect(downloadedDoc.getPage(0).getSize()).toMatchObject({ width: 612, height: 792 });
   const read = await pdfjsRead(downloaded);
   expect(read.numPages).toBe(1);
-  expect(read.pages[0].items.map((item) => item.str)).toEqual([
+  expect(read.pages[0].items.slice(0, 10).map((item) => item.str)).toEqual([
     'name', 'team', 'note',
     'Reyes, Amelia', 'Lisbon', 'Said "ready" on Friday',
     'Jonas', 'Oslo',
-    'Priya', 'Porto', CLIPPED,
+    'Priya', 'Porto',
   ]);
   expect(read.pages[0].items[0].x).toBeCloseTo(40, 2);
   expect(read.pages[0].items[1].x).toBeCloseTo(220, 2);
   expect(read.pages[0].items[2].x).toBeCloseTo(400, 2);
-  // The clipped remainder is not in the PDF.
-  expect(read.pages[0].text).not.toContain('beyond forty eight');
+  expect(read.pages[0].items.slice(10).map(item => item.str).join('').replace(/\s/g, '')).toBe(NOTE.replace(/\s/g, ''));
 
   // Semicolon file: fixed comma only, so each line is a single cell.
   await page.goto('/pdf-tools/csv-to-pdf/');
@@ -115,43 +114,37 @@ test('csv-to-pdf test fixture runs through the real controls: quoted commas, cli
   await expect(page.getByRole('alert')).toHaveText('Choose a nonempty, valid UTF-8 document.', { timeout: 60000 });
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 
-  // 13 columns in the widest row: refused as invalid, no download.
+  // Columns beyond the first printable section continue on a new page.
   await page.goto('/pdf-tools/csv-to-pdf/');
-  const wide = `${Array.from({ length: 13 }, (_, i) => `c${i}`).join(',')}\nx,y\n`;
-  await chooseCsv(page, 'wide.csv', Buffer.from(wide, 'utf-8'));
-  await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose a nonempty, valid UTF-8 document.', { timeout: 60000 });
-  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
+  const wide = Array.from({ length: 13 }, (_, i) => 'c' + i).join(',');
+  await chooseCsv(page, 'wide.csv', Buffer.from(wide));
+  const sections = await pdfjsRead(await convertAndDownload(page, 'wide.pdf'));
+  expect(sections.pages[0].text).toContain('c11');
+  expect(sections.pages[1].text).toBe('c12');
 
   // Unsupported character: whole file refused, no download.
   await page.goto('/pdf-tools/csv-to-pdf/');
   await chooseCsv(page, 'emoji.csv', Buffer.from('name,note\nAna,ok 🚀\n', 'utf-8'));
   await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('The document contains characters outside the supported Western European font.', { timeout: 60000 });
+  await expect(page.getByRole('alert')).toHaveText('A cell contains an unsupported character or line break. Check for emoji and multiline values.', { timeout: 60000 });
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 
   // Quoted line break: parses as one cell, then refused as unsupported character.
   await page.goto('/pdf-tools/csv-to-pdf/');
   await chooseCsv(page, 'break.csv', Buffer.from('"line1\nline2",x\ny,z\n', 'utf-8'));
   await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('The document contains characters outside the supported Western European font.', { timeout: 60000 });
+  await expect(page.getByRole('alert')).toHaveText('A cell contains an unsupported character or line break. Check for emoji and multiline values.', { timeout: 60000 });
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 
-  // 201 non-empty rows: refused with the pages wording, no download.
-  await page.goto('/pdf-tools/csv-to-pdf/');
-  const many = ['h1,h2', ...Array.from({ length: 200 }, (_, i) => `r${i},v`)].join('\n') + '\n';
-  await chooseCsv(page, 'many.csv', Buffer.from(many, 'utf-8'));
-  await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('This document would exceed 50 PDF pages. Split it into smaller files.', { timeout: 60000 });
-  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
-
-  // Over 256 KiB: stopped when chosen, before conversion; no workspace run.
-  await page.goto('/pdf-tools/csv-to-pdf/');
-  const oversize = Buffer.from(`h\n${'a'.repeat(262144)}\n`, 'utf-8');
-  expect(oversize.length).toBeGreaterThan(262144);
-  await chooseCsv(page, 'oversize.csv', oversize);
-  await expect(page.locator('[data-group-error]')).toContainText('exceeds 256 KB. Choose a smaller file.');
-  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
+  // One upload crosses the previous byte, row, cell and page caps.
+  await page.goto('/app/csv-to-pdf/');
+  const many = Array.from({ length: 2500 }, (_, i) => 'row' + i + ',' + 'a'.repeat(108)).join('\n');
+  expect(Buffer.byteLength(many)).toBeGreaterThan(262144);
+  await chooseCsv(page, 'many.csv', Buffer.from(many));
+  const large = await pdfjsRead(await convertAndDownload(page, 'many.pdf'));
+  expect(large.numPages).toBeGreaterThan(50);
+  expect(large.pages.flatMap(p => p.items).filter(item => item.str.startsWith('row'))).toHaveLength(2500);
+  expect(large.pages.at(-1)?.text).toContain('row2499');
 
   expect(uploads).toEqual([]);
 });
@@ -182,12 +175,48 @@ test('wide CSV header and body values stay inside all twelve columns', async ({ 
     const sheet = await (await task.promise).getPage(1);
     const content = await sheet.getTextContent();
     const cells = content.items.flatMap(item => 'str' in item && item.str.trim() ? [item] : []);
-    expect(cells).toHaveLength(24);
+    expect(cells.map(cell => cell.str).join('')).toBe('W'.repeat(24 * 48));
     cells.forEach((cell, index) => {
-      expect(cell.str).toMatch(/^W+(…|\.\.\.)$/);
+      expect(cell.str).toMatch(/^W+$/);
       expect(cell.transform[4] + cell.width).toBeLessThanOrEqual(36 + (index % 12 + 1) * 45 - 3.9);
     });
   } finally {
     await task.destroy();
   }
+});
+
+test('currency symbols and multilingual names survive CSV conversion as searchable text', async ({ page }) => {
+  await page.goto('/app/csv-to-pdf/');
+  const symbols = ['₹', '₾', '؋', '฿', '৳', '៛', 'රු', 'ރ', '﷼', '₴', '₩', '₵', '₺', '₽', 'تومان', 'лв', 'Kč', 'đồng', 'ʻ', 'Adıyaman', 'Çankırı', 'Bà Rịa-Vũng Tàu', 'Bình Định'];
+  const csv = ['ID,Symbol', ...symbols.map((symbol, i) => [i, symbol].join(','))].join('\n');
+  await chooseCsv(page, 'currency.csv', Buffer.from(csv));
+  const result = await pdfjsRead(await convertAndDownload(page, 'currency.pdf'));
+  const text = result.pages[0].text.replace(/\s/g, '');
+  for (const symbol of symbols) expect(text).toContain(symbol.replace(/\s/g, ''));
+  expect(text).not.toMatch(/[\u0000-\u001f\ufffd]/);
+});
+
+test('CSV preview shows only the first 50 rows and exports the full table', async ({ page }) => {
+  await page.goto('/app/csv-to-pdf/');
+  const rows = ['Code,Symbol,Name', 'INR,₹,"Rupee, Indian"', '', ...Array.from({ length: 60 }, (_, i) => 'code' + i + ',€,Euro')];
+  await chooseCsv(page, 'sample.csv', Buffer.from(rows.join('\r\n')));
+  const preview = page.locator('.csv-preview');
+  await expect(preview.locator('tr')).toHaveCount(50);
+  await expect(preview.locator('caption')).toHaveText('First 50 rows');
+  const captionBelowTable = await preview.evaluate((table) => {
+    const caption = table.querySelector('caption')!.getBoundingClientRect();
+    const lastRow = table.querySelector('tbody tr:last-child')!.getBoundingClientRect();
+    return caption.top >= lastRow.bottom - 1;
+  });
+  expect(captionBelowTable).toBe(true);
+  await expect(preview.locator('th')).toHaveText(['Code', 'Symbol', 'Name']);
+  await expect(preview.locator('tbody tr').first().locator('td')).toHaveText(['INR', '₹', 'Rupee, Indian']);
+  await expect(preview.locator('tr').last()).toContainText('code47');
+  await expect(preview).not.toContainText('code48');
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(preview).toHaveCSS('font-size', '17.5px');
+  await page.locator('[data-zoom-fit]').click();
+  await expect(preview).toHaveCSS('font-size', '14px');
+  const result = await pdfjsRead(await convertAndDownload(page, 'sample.pdf'));
+  expect(result.pages.at(-1)?.text).toContain('code59');
 });

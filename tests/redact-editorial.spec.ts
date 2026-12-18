@@ -46,7 +46,7 @@ test('redact-pdf worked example replays: one box on every page leaves empty extr
   await pick(page, await threePagePdf());
   await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
 
-  await page.getByText('Enter coordinates instead').click();
+  await page.locator('summary').filter({ hasText: 'Enter coordinates instead' }).click();
   await page.getByLabel('Left (%)', { exact: true }).fill('10');
   await page.getByLabel('Top (%)', { exact: true }).fill('15');
   await page.getByLabel('Width (%)', { exact: true }).fill('50');
@@ -58,7 +58,7 @@ test('redact-pdf worked example replays: one box on every page leaves empty extr
   await expect(page.getByText('3 areas marked')).toBeVisible();
 
   await page.getByRole('button', { name: 'Apply redactions' }).click();
-  await expect(page.locator('[data-status]')).toContainText('3 pages, 3 areas blacked out');
+  await expect(page.locator('[data-summary]')).toContainText('3 pages, 3 areas blacked out');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('link', { name: /Download PDF/ }).click();

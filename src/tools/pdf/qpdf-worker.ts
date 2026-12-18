@@ -1,4 +1,5 @@
 import { configure, encrypt, decrypt, optimize, QpdfError, run, type Permissions } from '@arshad-shah/qpdf-wasm';
+import { resourcePatch, type ResourceTable } from './compress-resources';
 import wasmUrl from '@arshad-shah/qpdf-wasm/qpdf.wasm?url';
 
 export type QpdfRequest =
@@ -16,17 +17,39 @@ self.onmessage = async ({ data }: MessageEvent<QpdfRequest>) => {
     if (data.operation === 'compress') {
       const inspection = await run([
         '--json', '--json-key=encrypt', '--json-key=pages',
-        'input.pdf',
+        // Keep encoded resources in the worker's in-memory filesystem. Inline
+        // base64 output can exhaust mobile memory even for a small document.
+        '--json-key=qpdf', '--json-stream-data=file', '--json-stream-prefix=resource',
+        '--decode-level=none', 'input.pdf',
       ], { 'input.pdf': input });
       if (inspection.exitCode !== 0) {
+        if (/invalid password|incorrect password/i.test(inspection.stderr)) {
+          return sendError('This PDF is encrypted. Choose an unlocked copy and try again.');
+        }
         throw new QpdfError('QPDF_ERROR', 'Invalid input');
       }
-      const { encrypt: security, pages } = JSON.parse(inspection.stdout) as {
+      const { encrypt: security, pages, qpdf } = JSON.parse(inspection.stdout) as {
         encrypt: { encrypted: boolean };
         pages: unknown[];
+        qpdf: ResourceTable;
       };
       if (security.encrypted) return sendError('Choose an unlocked PDF to compress.');
       if (!pages.length || pages.length > 100) return sendError('Choose a PDF with 1 to 100 pages.');
+      const patch = resourcePatch(qpdf, inspection.files);
+      if (patch) {
+        // Apply the reference changes in the same pass as structural cleanup.
+        const updated = await run([
+          'input.pdf', '--update-from-json=patch.json', '--object-streams=generate',
+          '--compress-streams=y', '--recompress-flate', '--compression-level=9',
+          '--remove-unreferenced-resources=yes', 'output.pdf',
+        ], { 'input.pdf': input, 'patch.json': patch });
+        const candidate = updated.files['output.pdf'];
+        if (updated.exitCode === 0 && candidate?.length && candidate.length < input.length) {
+          const bytes = candidate.buffer as ArrayBuffer;
+          self.postMessage({ bytes } satisfies QpdfReply, { transfer: [bytes] });
+          return;
+        }
+      }
       const result = await optimize(input, {
         objectStreams: 'generate',
         compressStreams: true,

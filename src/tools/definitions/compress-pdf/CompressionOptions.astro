@@ -1,0 +1,118 @@
+---
+import type { BrowserToolCopy, ToolField } from '../../types';
+
+interface Props {
+  field: Extract<ToolField, { kind: 'radio' }>;
+  copy: NonNullable<BrowserToolCopy['fields']>[string];
+}
+
+const { field, copy } = Astro.props;
+const hints: Record<string, string> = {
+  basic: 'Keeps text selectable and images sharp.',
+  moderate: 'Shrinks photos and scans. Keeps text selectable.',
+  strong: 'Reduces image detail. Keeps text selectable.',
+};
+---
+<div data-option>
+  <div class="levels" role="radiogroup" aria-label={copy.label}>
+    {field.values.map((level) => (
+      <div class="level">
+        <label>
+          <input type="radio" name={field.id} value={level} checked={field.initial === level}
+            aria-describedby={`level-${level}-hint field-level-error`} />
+          {copy.choices?.[level] ?? level}
+          {level === 'basic' && <span class="badge" aria-hidden="true">Lossless</span>}
+        </label>
+        <p id={`level-${level}-hint`}>{hints[level]}</p>
+      </div>
+    ))}
+  </div>
+  <p id="field-level-error" data-option-error class="error" hidden></p>
+</div>
+<div class="estimate" data-compress-estimate role="status" aria-atomic="true" hidden>
+  <span data-estimate-label>Estimated size</span>
+  <div class="sizes">
+    <strong data-estimate-size></strong>
+    <s><span class="visually-hidden">Original size </span><span data-estimate-original></span></s>
+    <span data-estimate-delta></span>
+  </div>
+  <div class="track" aria-hidden="true"><span data-estimate-bar></span></div>
+</div>
+<style>
+  .levels { display: grid; gap: 8px; }
+  .level { display: contents; }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 54px;
+    padding: 10px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  label:hover { border-color: var(--primary); }
+  label:has(:checked) {
+    background: var(--hover);
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  input {
+    margin: 0;
+    inline-size: 20px;
+    block-size: 20px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .badge {
+    margin-inline-start: auto;
+    padding: 2px 9px;
+    border-radius: 1rem;
+    color: #106340;
+    background: #d8f4e5;
+    font-size: .8125rem;
+  }
+  .level p {
+    display: none;
+    order: 1;
+    margin: 2px 0 0;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .level:has(:checked) p { display: block; }
+  .estimate {
+    padding: 14px 16px;
+    background: var(--hover);
+    border-radius: var(--radius-card);
+    color: var(--text);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .estimate[data-reduced] { background: #e9f8f0; }
+  .sizes {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-block-start: 4px;
+    min-block-size: 1.75rem;
+  }
+  strong { font-size: 1.1875rem; line-height: 1.45; color: var(--ink); }
+  s { color: var(--muted); }
+  [data-estimate-delta] { font-weight: 600; margin-inline-start: auto; }
+  [data-reduced] [data-estimate-delta] { color: #106340; }
+  .track {
+    background: #bcebd2;
+    margin-block-start: 10px;
+    height: 7px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .track span { display: block; height: 100%; background: #15905a; border-radius: inherit; }
+  .estimate:not([data-reduced]) s, .estimate:not([data-reduced]) .track { display: none; }
+  .estimate[aria-busy="true"] .sizes { visibility: hidden; }
+  .estimate[aria-busy="true"] .track { display: block; background: var(--line); }
+  .estimate[aria-busy="true"] .track span { display: none; }
+</style>

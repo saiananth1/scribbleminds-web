@@ -1,8 +1,10 @@
 ---
+import PdfReady from './PdfReady.astro';
 import PreviewToolbar from './PreviewToolbar.astro';
 import UploadArt from './UploadArt.astro';
 import Icon from './Icon.astro';
 import ImagePreview from './ImagePreview.astro';
+import CompressionOptions from '../tools/definitions/compress-pdf/CompressionOptions.astro';
 import SizePresets from '../tools/definitions/compress-image/SizePresets.astro';
 import ToolField from './ToolField.astro';
 import ToolGlyph from './ToolGlyph.astro';
@@ -75,13 +77,15 @@ const config = {
           </div>
           <aside class="converter-panel">
             <h2 class="sr-heading" tabindex="-1" data-generic-title>{copy.title}</h2>
-            <h3><ToolGlyph slug={tool.slug} size={28} /> {copy.action}</h3>
+            <h3>{tool.category === 'pdf' ? <Icon name="settings" size={22} /> : <ToolGlyph slug={tool.slug} size={28} />} {tool.category === 'pdf' ? 'Settings' : copy.action}</h3>
             {fields.length > 0 && (
               <div class="tool-hero-options">
                 <fieldset class="settings">
                   <legend class="visually-hidden">{text.outputOptions}</legend>
                   <div class="settings-grid">
-                    {fields.map((field) => (
+                    {fields.map((field) => tool.slug === 'compress-pdf' && field.kind === 'radio' ? (
+                      <CompressionOptions field={field} copy={copy.fields![field.id]} />
+                    ) : (
                       <ToolField field={field} copy={copy.fields![field.id]}>
                         {tool.slug === 'watermark-pdf' && field.id === 'text' && (
                           <p class="stamp-counter" data-stamp-counter aria-live="polite">0 / 80</p>
@@ -106,9 +110,6 @@ const config = {
                 <p class="split-preview" data-split-preview role="status" aria-atomic="true"></p>
               </div>
             )}
-            {tool.slug === 'compress-pdf' && (
-              <p class="compress-estimate" data-compress-estimate role="status" hidden></p>
-            )}
             <div class="converter-panel-actions">
               <div class="action-row">
                 <button class="button" type="submit" data-run disabled>{copy.action}</button>
@@ -119,7 +120,9 @@ const config = {
                 <ul data-error-links hidden></ul>
               </div>
               <section class="results" data-results aria-labelledby="result-title" hidden>
-                <h2 id="result-title">{text.result}</h2>
+                {tool.category === 'pdf' ? (
+                  <div id="result-title" data-pdf-ready><PdfReady><span data-output-size></span></PdfReady></div>
+                ) : <h2 id="result-title">{text.result}</h2>}
                 <ul data-result-list></ul>
               </section>
             </div>
@@ -137,7 +140,7 @@ const config = {
             </div>
           </div>
           <aside class="converter-panel">
-            <h3 data-converter-heading><ToolGlyph slug={tool.slug} size={28} /> Convert to:</h3>
+            <h3 data-converter-heading><Icon name="settings" size={22} /> Settings</h3>
             <div data-panel="pdf" hidden>
               <ul class="converter-tiles" role="list">
                 {(['jpg', 'png'] as const).map((value) => (
@@ -198,7 +201,9 @@ const config = {
                 <ul data-error-links hidden></ul>
               </div>
               <section class="results" data-results aria-labelledby="converter-result-title" hidden>
-                <h2 id="converter-result-title">{text.result}</h2>
+                {tool.category === 'pdf' ? (
+                  <div id="converter-result-title" data-pdf-ready><PdfReady><span data-output-size></span></PdfReady></div>
+                ) : <h2 id="converter-result-title">{text.result}</h2>}
                 <ul data-result-list></ul>
               </section>
             </div>
@@ -237,8 +242,8 @@ const config = {
 </script>
 <style>
   .converter-margin { display: grid; gap: 4px; margin-block-start: 10px; font-weight: 500; }
-  .results :global(.result-continue) { font-size: 0.875rem; color: var(--text); margin-block: 8px; }
-  .results :global(.result-continue a) { color: var(--primary); }
+  .results :global(.result-continue:not(.compress-continue)) { font-size: 0.875rem; color: var(--text); margin-block: 8px; }
+  .results :global(.result-continue:not(.compress-continue) a) { color: var(--primary); }
   .workflow { min-inline-size: 0; overflow-x: clip; border: 0; background: transparent; }
   .noscript-note { padding: 16px; color: var(--error); }
   fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
@@ -278,11 +283,37 @@ const config = {
   .split-break-list .button[aria-pressed='true'] { background: var(--primary-tint); border-color: var(--primary); color: var(--ink); }
   .split-preview { font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; margin: 0; }
   .split-preview[data-error] { color: var(--error); }
-  .compress-estimate { font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; margin: 0; }
-  .compress-estimate:not([hidden]) { display: block; padding-block-start: 4px; }
+  .converter-panel:has([data-run][data-converted]) :global([data-compress-estimate]) { display: none; }
+  @keyframes workflow-spin {
+    to { transform: rotate(360deg); }
+  }
   form[aria-busy='true'] [data-run] { cursor: progress; }
+  form[aria-busy='true'] [data-run]::before {
+    content: '';
+    inline-size: 1em;
+    block-size: 1em;
+    flex: none;
+    border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-block-start-color: var(--primary);
+    border-radius: 50%;
+    animation: workflow-spin 700ms linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    form[aria-busy='true'] [data-run]::before { animation: none; }
+  }
   .status, .form-error { overflow-wrap: anywhere; }
   .status:not(:empty) { font-weight: 500; color: var(--ink); }
+  form[aria-busy='true'] .converter-panel .status:not(:empty) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--primary);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+  }
   .form-error[data-visible] { border-inline-start: 3px solid var(--error); background: var(--error-surface); padding: 12px; color: var(--error); }
   .form-error a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
   .results, .results :global(.compress-card), .results :global(.compress-menu) {
@@ -321,11 +352,62 @@ const config = {
   }
   .results :global(.result-notice-dismiss) { min-block-size: var(--touch); }
   .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: 100%; }
-  .results :global([data-compress-result]) { display: grid; gap: 12px; inline-size: 100%; }
+  .converter-panel .results [data-result-list] { gap: 8px; }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result])) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 10px;
+    min-inline-size: 0;
+    padding: 8px 10px;
+    background: var(--canvas-soft);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--line);
+  }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]) > div:not(.result-actions)) {
+    min-inline-size: 0;
+    flex: 1 1 9rem;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]):has(.result-image, .compress-card) > div:not(.result-actions)) {
+    flex-basis: 100%;
+  }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]) .result-actions) {
+    inline-size: auto;
+    max-inline-size: 100%;
+    flex: 0 0 auto;
+  }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]) .result-actions > .button) {
+    inline-size: auto;
+    max-inline-size: 100%;
+    min-block-size: var(--touch);
+    padding: 6px 12px;
+    font-size: 0.875rem;
+  }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]):has(> .result-actions:only-child)) {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]):has(> .result-actions:only-child) .result-actions),
+  .converter-panel .results [data-result-list] > :global(li:not([data-compress-result]):has(> .result-actions:only-child) .result-actions > .button) {
+    inline-size: 100%;
+    min-block-size: 48px;
+    padding: 10px 16px;
+    font-size: 1rem;
+  }
+  .results :global([data-compress-result]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    inline-size: 100%;
+  }
   .results :global(.compress-done) { display: grid; gap: 8px; }
-  .results :global(.compress-done-line),
-  .results :global(.compress-filename) { margin: 0; overflow-wrap: anywhere; }
-  .results :global(.compress-done-line) { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .results:has([data-pdf-ready]) { border:0; padding:0; }
+  .converter-panel-actions:has([data-pdf-ready]) [data-run][data-converted] { display:none; }
+  .results:has([data-pdf-ready]) :global(.compress-card) { padding:0; background:none; border:0; margin:0; }
   .results :global(.compress-card) {
     display: grid;
     gap: 8px;
@@ -340,32 +422,45 @@ const config = {
   .results :global(.compress-delta) { font-variant-numeric: tabular-nums; }
   .results :global(.compress-bar) { block-size: 8px; background: var(--canvas); border: 1px solid var(--line-strong); }
   .results :global(.compress-bar span) { display: block; block-size: 100%; background: var(--primary); }
-  .results :global(.compress-guidance) { font-size: 0.875rem; }
-  .results :global(.compress-guidance a) { color: var(--primary); display: inline-flex; min-block-size: var(--touch); align-items: center; }
-  .results :global(.compress-retry) {
+  .results :global(.compress-retry-line) { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: .875rem; }
+  .results :global(.compress-retry-line > *) {
+    display: inline-flex;
+    align-items: center;
     background: none;
     border: 0;
     padding: 0;
     min-block-size: var(--touch);
     color: var(--primary);
     text-decoration: underline;
+    text-underline-offset: 3px;
     cursor: pointer;
     font: inherit;
-    text-align: start;
   }
   .results :global(.compress-retry:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
-  .results :global(.compress-split) { position: relative; display: flex; }
+  .results :global(.compress-split) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 48px; }
   .results :global(.compress-split > a.button) {
-    flex: 1;
+    min-inline-size: 0;
     border-start-end-radius: 0;
     border-end-end-radius: 0;
   }
   .results :global(.compress-split > .compress-chevron) {
+    padding-inline: 0;
+    border-inline-start: 1px solid #ffffff66;
     border-start-start-radius: 0;
     border-end-start-radius: 0;
   }
   .results :global(.compress-chevron) { min-inline-size: var(--touch); }
-  .results :global(.compress-export) { position: relative; display: grid; }
+  .results :global(.compress-secondary-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .results :global(.compress-secondary-row:not(:has(.compress-export))) {
+    grid-template-columns: auto;
+    justify-content: end;
+  }
+  .results :global(.compress-export) { position: relative; display: grid; min-inline-size: 0; }
   .results :global(.compress-menu) {
     position: absolute;
     inset-block-start: calc(100% + 4px);
@@ -379,7 +474,7 @@ const config = {
     padding: 4px;
     z-index: 5;
   }
-  .results :global(.compress-export .compress-menu) { inline-size: 100%; }
+  .results :global(.compress-export .compress-menu) { inline-size: 100%; min-inline-size: 11rem; max-inline-size: none; }
   .results :global(.compress-menu-item) {
     inline-size: 100%;
     text-align: start;
@@ -394,7 +489,15 @@ const config = {
   }
   .results :global(.compress-menu-item:hover) { background: var(--hover); }
   .results :global(.compress-menu-item:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
-  .results :global(.compress-icons) { display: flex; flex-wrap: wrap; gap: 8px; }
+  .results :global(.compress-icons) { display: flex; align-items: stretch; gap: 8px; }
+  .results :global(.compress-icon-btn) {
+    inline-size: 48px;
+    min-inline-size: 48px;
+    min-block-size: 48px;
+    padding: 0;
+    flex: none;
+  }
+  .results :global(.compress-icon-btn svg) { display: block; }
   .results :global(.compress-continue) { display: grid; gap: 8px; }
   .results :global(.compress-continue-heading) { margin: 0; font-weight: 600; }
   .results :global(.compress-continue-list) { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

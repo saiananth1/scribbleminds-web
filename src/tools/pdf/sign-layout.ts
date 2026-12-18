@@ -7,15 +7,15 @@ export const styleFonts = {
   bold: StandardFonts.CourierOblique,
 } as const;
 
-/** The signature, rule and dated label move as one block, measured from its top left. */
+/** The signature, rule and optional dated label move as one block, measured from its top left. */
 export function signatureLayout(page: PageSize, anchor: { x: number; y: number; scale: number },
-  name: string, style: keyof typeof styleFonts, aspect?: number) {
+  name: string, style: keyof typeof styleFonts, aspect?: number, includeDate = true) {
   const date = new Date().toISOString().slice(0, 10);
-  const label = aspect ? `Signed on ${date}` : `Signed by ${name} on ${date}`;
+  const label = includeDate ? (aspect ? `Signed on ${date}` : `Signed by ${name} on ${date}`) : '';
   const margin = Math.min(8, page.width * 0.04, page.height * 0.04);
   const available = page.width - 2 * margin;
-  const labelUnits = textUnits(label);
-  const labelSize = Math.min(9, available / labelUnits, page.height * 0.12);
+  const labelUnits = label ? textUnits(label) : 0;
+  const labelSize = label ? Math.min(9, available / labelUnits, page.height * 0.12) : 0;
   const labelWidth = labelUnits * labelSize;
   const units = textUnits(name, styleFonts[style]);
   const size = Math.min(28 * anchor.scale, available / (units + 0.65), page.height * 0.45);
@@ -26,7 +26,7 @@ export function signatureLayout(page: PageSize, anchor: { x: number; y: number; 
   const offset = aspect ? 0 : size * 0.15;
   const ruleWidth = aspect ? markWidth : markWidth + size * 0.65;
   const width = Math.max(labelWidth, ruleWidth);
-  const height = markHeight + labelSize * 1.9;
+  const height = includeDate ? markHeight + labelSize * 1.9 : aspect ? markHeight : markHeight + Math.min(2, size * 0.1);
   const left = Math.min(page.width - margin - width, Math.max(margin, anchor.x * page.width));
   const top = Math.min(page.height - margin - height, Math.max(margin, anchor.y * page.height));
   return { left, top, width, height, size, offset, markWidth, markHeight, ruleWidth,

@@ -2,7 +2,7 @@ import { fileSize, messages, type Locale } from '../../i18n';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
 import { continueHref, continueTargetsFor, imagesContinueTargets, scanContinueTargets, type ContinueTarget } from '../continue-links';
-import { fileStem, summarizeResults } from '../result-summary';
+import { fileStem } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
 import type { FitMargin, PageOrientation, Paper } from './image-pdf';
@@ -10,6 +10,46 @@ import { attachPagePreview } from './page-preview';
 import { cropSides, normalizeRotation, type CropMargins, type PageEdit } from './page-state';
 import type { WorkspaceMode } from './tool-definitions';
 import { attachCropHandles } from './crop-handles';
+import { attachEditorExportActions } from './editor-export-actions';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const CONTINUE_ICON_PATHS: Record<string, readonly string[]> = {
+  'compress-pdf': ['M4 14h6v6', 'M20 10h-6V4', 'M14 10l7-7', 'M3 21l7-7'],
+  'merge-pdf': ['M12 3l9 5-9 5-9-5 9-5z', 'M3 13l9 5 9-5', 'M3 17l9 5 9-5'],
+  'split-pdf': ['M16 3h5v5', 'M8 3H3v5', 'M12 22V8.3a4 4 0 0 0-1.17-2.83L3 3', 'M21 3l-7.83 2.47A4 4 0 0 0 12 8.3'],
+  'organize-pdf': ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
+  'delete-pdf-pages': ['M3 6h18', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'],
+  'rotate-pdf-pages': ['M21 12a9 9 0 1 1-3-6.7L21 8', 'M21 3v5h-5'],
+  'extract-pdf-pages': ['M14 3h7v7', 'M10 14L21 3', 'M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5'],
+  'crop-pdf-pages': ['M6 2v14a2 2 0 0 0 2 2h14', 'M18 22V8a2 2 0 0 0-2-2H2'],
+  'pdf-ocr': ['M3 7V5a2 2 0 0 1 2-2h2', 'M17 3h2a2 2 0 0 1 2 2v2', 'M21 17v2a2 2 0 0 1-2 2h-2', 'M7 21H5a2 2 0 0 1-2-2v-2', 'M7 12h10', 'M7 9h6', 'M7 15h8'],
+  'protect-pdf': ['M7 11V7a5 5 0 0 1 10 0v4', 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z'],
+  'sign-pdf': ['M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z'],
+};
+
+function createContinueIcon(slug: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', '18');
+  svg.setAttribute('height', '18');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const paths = CONTINUE_ICON_PATHS[slug] ?? [
+    'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z',
+    'M14 2v6h6',
+  ];
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
 
 function button(text: string, label: string, action: () => void) {
   const element = document.createElement('button');
@@ -56,17 +96,13 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const results = root.querySelector<HTMLElement>('[data-results]')!;
   const downloads = root.querySelector<HTMLUListElement>('[data-downloads]')!;
   const toolText = messages(locale).tool;
-  const summary = document.createElement('p');
-  summary.className = 'pdf-result-summary';
-  summary.setAttribute('data-result-summary', '');
-  summary.hidden = true;
-  results.insertBefore(summary, downloads);
+  const summary = results.querySelector<HTMLElement>('[data-result-summary]')!;
   const zipRow = document.createElement('div');
   zipRow.className = 'pdf-result-zip';
   zipRow.hidden = true;
   const zipButton = document.createElement('button');
   zipButton.type = 'button';
-  zipButton.className = 'button secondary';
+  zipButton.className = 'button';
   zipButton.textContent = toolText.downloadAll;
   zipButton.setAttribute('aria-label', toolText.downloadAll);
   zipRow.append(zipButton);
@@ -79,6 +115,14 @@ export function attachPdfWorkspace(root: HTMLElement) {
   startOver.className = 'button secondary';
   startOver.textContent = toolText.startOver;
   resetRow.append(startOver);
+  const exportActions = attachEditorExportActions({
+    container: results,
+    anchor: downloads,
+    status,
+    error,
+    isBusy: () => job !== undefined,
+    onDelete: () => startOver.click(),
+  });
   const continueNav = document.createElement('nav');
   continueNav.className = 'pdf-result-continue';
   continueNav.setAttribute('data-result-continue', '');
@@ -90,6 +134,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
   let lastArtifacts: ToolResult[] = [];
   let separateOutput = false;
   const original = root.querySelector<HTMLAnchorElement>('[data-original]');
+  const viewerInfo = root.querySelector<HTMLElement>('[data-viewer-info]');
+  const viewerFileEl = root.querySelector<HTMLElement>('[data-viewer-file]');
+  const viewerPagesEl = root.querySelector<HTMLElement>('[data-viewer-pages]');
+  const viewerSizeEl = root.querySelector<HTMLElement>('[data-viewer-size]');
+  const viewerDimsEl = root.querySelector<HTMLElement>('[data-viewer-dims]');
   const cropMask = root.querySelector<HTMLElement>('[data-crop-mask]');
   const cropShade = root.querySelector<HTMLElement>('[data-crop-shade]');
   const sheet = root.querySelector<HTMLElement>('[data-sheet]');
@@ -130,8 +179,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
       separateOutput = separate.checked;
       afterChange();
     });
-    const toolbar = run.closest('.pdf-studio-toolbar');
-    (toolbar ?? run.closest('.pdf-actions'))?.before(outputFieldset);
+    const anchor = run.closest('.pdf-studio-actions') ?? run.closest('.pdf-studio-toolbar') ?? run.closest('.pdf-actions');
+    anchor?.before(outputFieldset);
   }
   const rotateButtons = root.querySelectorAll<HTMLButtonElement>('[data-rotate]');
   const reupload = root.querySelector<HTMLButtonElement>('[data-pdf-reupload]');
@@ -194,9 +243,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
     void pdf?.close().catch(() => {});
     pdf = undefined;
     pages = [];
+    if (viewerInfo) viewerInfo.hidden = true;
   }
 
   function clearResults() {
+    exportActions.clear();
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     downloads.replaceChildren();
@@ -213,45 +264,51 @@ export function attachPdfWorkspace(root: HTMLElement) {
   }
 
   /**
-   * Ticket-12 continue targets for the scan/images workspaces, rendered in
-   * the shared result nav. Target lists live in continue-links.ts (the same
-   * module as the generic continueTargetsFor set) so hrefs go through the
-   * shared continueHref helper; scan chains into OCR (the searchable-text
-   * path) plus border/rotation/compression follow-ups, multi-photo PDFs chain
-   * into merge/compress/reorder. Plain navigation, no blob handoff.
+   * Renders the shared follow-up tool tiles inside `.pdf-result-continue`.
+   * Inline SVG glyphs avoid extra network requests during local-only tests.
+   * Plain navigation, no file-byte carry-over.
    */
-  function renderContinueLinks() {
+  function renderContinueLinks(headingText: string, targets: readonly ContinueTarget[]) {
     continueNav.replaceChildren();
     const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
-    const targets = mode === 'scan' ? scanContinueTargets : imagesContinueTargets;
     const heading = document.createElement('p');
     heading.className = 'pdf-result-continue-heading';
-    heading.textContent = mode === 'scan'
-      ? 'Need searchable text or tighter borders? Continue with the finished scan next:'
-      : 'Need to combine or shrink this PDF? Merge, compress, or reorder it next:';
-    const list = document.createElement('ul');
-    list.className = 'pdf-result-continue-list';
+    heading.textContent = headingText;
+    const links = document.createElement('ul');
+    links.className = 'pdf-result-continue-list';
     for (const target of targets) {
       const item = document.createElement('li');
       const link = document.createElement('a');
-      link.className = 'button secondary';
+      link.className = 'pdf-continue-tile';
       link.href = continueHref(target, isApp);
-      link.textContent = target.label;
       link.setAttribute('aria-label', toolText.continueIn(target.label));
+      const glyph = document.createElement('span');
+      glyph.className = 'pdf-continue-glyph';
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.append(createContinueIcon(target.slug));
+      const name = document.createElement('span');
+      name.className = 'pdf-continue-name';
+      name.textContent = target.label;
+      const chevron = document.createElement('span');
+      chevron.className = 'pdf-continue-chevron';
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.textContent = '›';
+      link.append(glyph, name, chevron);
       item.append(link);
-      list.append(item);
+      links.append(item);
     }
-    continueNav.append(heading, list);
+    continueNav.append(heading, links);
     continueNav.hidden = false;
   }
 
   function showResults(artifacts: readonly ToolResult[]) {
     lastArtifacts = artifacts.map((artifact) => ({ ...artifact }));
+    const multi = artifacts.length > 1;
     for (const { blob, filename } of artifacts) {
       const url = URL.createObjectURL(blob);
       urls.add(url);
       const link = document.createElement('a');
-      link.className = 'button';
+      link.className = multi ? 'button secondary' : 'button';
       link.href = url;
       link.download = filename;
       link.textContent = 'Download PDF';
@@ -262,59 +319,46 @@ export function attachPdfWorkspace(root: HTMLElement) {
       const actions = document.createElement('div');
       actions.className = 'pdf-actions';
       actions.append(link);
-      row.append(label, actions);
+      link.title = filename;
+      if (multi) row.append(label);
+      row.append(actions);
       downloads.append(row);
     }
-    summary.textContent = summarizeResults(
-      locale,
-      files.map((file) => ({ name: file.name, size: file.size })),
-      lastArtifacts.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
-    );
-    summary.hidden = false;
-    if (mode === 'images' || mode === 'scan') {
-      renderContinueLinks();
+    const single = artifacts.length === 1 ? artifacts[0] : undefined;
+    if (single && (/\.pdf$/i.test(single.filename) || single.blob.type === 'application/pdf')) {
+      exportActions.setResult(single.blob, single.filename);
     } else {
-      const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
-      continueNav.replaceChildren();
-      // Merge and Organize sequence whole files or pages, so their results
-      // signpost the dedicated page tools instead of the generic set. Links
-      // navigate only; no file bytes carry over to the next tool.
-      const companions: { heading: string; targets: ContinueTarget[] } | undefined = mode === 'merge'
-        ? {
-          heading: 'Need page-level changes? ',
-          targets: [
-            { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
-            { slug: 'split-pdf', label: 'Split PDF', category: 'pdf' },
-            { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
-          ],
-        }
-        : mode === 'organize'
-          ? {
-            heading: 'Need changes? ',
-            targets: [
-              { slug: 'delete-pdf-pages', label: 'Delete pages', category: 'pdf' },
-              { slug: 'rotate-pdf-pages', label: 'Rotate pages', category: 'pdf' },
-              { slug: 'extract-pdf-pages', label: 'Extract pages', category: 'pdf' },
-            ],
-          }
-          : undefined;
-      const heading = document.createElement('p');
-      heading.className = 'pdf-result-continue-heading';
-      heading.textContent = companions?.heading ?? toolText.continueHeading;
-      const links = document.createElement('ul');
-      links.className = 'pdf-result-continue-list';
-      for (const target of companions?.targets ?? continueTargetsFor(lastArtifacts)) {
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        link.className = 'button secondary';
-        link.href = continueHref(target, isApp);
-        link.textContent = target.label;
-        link.setAttribute('aria-label', toolText.continueIn(target.label));
-        item.append(link);
-        links.append(item);
-      }
-      continueNav.append(heading, links);
-      continueNav.hidden = false;
+      exportActions.clear();
+    }
+    const total = artifacts.reduce((bytes, item) => bytes + item.blob.size, 0);
+    summary.textContent = multi
+      ? `${artifacts.length} files · ${fileSize(total, locale)}`
+      : fileSize(total, locale);
+    summary.hidden = false;
+    if (mode === 'scan') {
+      renderContinueLinks(
+        'Need searchable text or tighter borders? Continue with the finished scan next:',
+        scanContinueTargets,
+      );
+    } else if (mode === 'images') {
+      renderContinueLinks(
+        'Need to combine or shrink this PDF? Merge, compress, or reorder it next:',
+        imagesContinueTargets,
+      );
+    } else if (mode === 'merge') {
+      renderContinueLinks('Need page-level changes? ', [
+        { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
+        { slug: 'split-pdf', label: 'Split PDF', category: 'pdf' },
+        { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+      ]);
+    } else if (mode === 'organize') {
+      renderContinueLinks('Need changes? ', [
+        { slug: 'delete-pdf-pages', label: 'Delete pages', category: 'pdf' },
+        { slug: 'rotate-pdf-pages', label: 'Rotate pages', category: 'pdf' },
+        { slug: 'extract-pdf-pages', label: 'Extract pages', category: 'pdf' },
+      ]);
+    } else {
+      renderContinueLinks(toolText.continueHeading, continueTargetsFor(lastArtifacts));
     }
     if (lastArtifacts.length > 1) {
       zipButton.onclick = () => void (async () => {
@@ -350,6 +394,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
     results.hidden = false;
     resultsReady = true;
     run.setAttribute('data-converted', 'true');
+    if (isStudio) {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      results.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+    }
   }
 
   function readMargins(): CropMargins {
@@ -436,6 +484,18 @@ export function attachPdfWorkspace(root: HTMLElement) {
     // preview (Previous/Next/page number/Preview button) scrolls the matching
     // row into view inside the scrollable list only.
     (rows[index] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
+    if (viewer && viewerInfo && pdf && files[0]) {
+      viewerInfo.hidden = false;
+      if (viewerFileEl) viewerFileEl.textContent = files[0].name;
+      if (viewerPagesEl) viewerPagesEl.textContent = `${index + 1} / ${pdf.pageCount}`;
+      if (viewerSizeEl) viewerSizeEl.textContent = fileSize(files[0].size, locale);
+      const activePdf = pdf;
+      const pageNum = pages[index]?.source ?? index + 1;
+      void activePdf.pageSize(pageNum).then((size) => {
+        if (pdf !== activePdf || !viewerDimsEl) return;
+        viewerDimsEl.textContent = `${Math.round(size.width)} × ${Math.round(size.height)} pt`;
+      }).catch(() => {});
+    }
     updateCrop();
   }
 
@@ -1298,7 +1358,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
       }
       current.signal.throwIfAborted();
       showResults(artifacts);
-      status.textContent = 'Your PDF is ready to download.';
+      status.textContent = '';
     } catch (cause) {
       if (!current.signal.aborted) error.textContent = message(cause);
       status.textContent = '';

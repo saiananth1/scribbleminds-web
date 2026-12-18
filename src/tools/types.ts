@@ -42,6 +42,7 @@ export type IconName =
   | 'compress'
   | 'file-text'
   | 'sliders'
+  | 'settings'
   | 'wand'
   | 'eye'
   | 'share'

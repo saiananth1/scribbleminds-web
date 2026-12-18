@@ -1,6 +1,6 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { textUnits } from '../pdf/page-layout';
-import { DocumentError, PdfText, pdfFilename } from './text-pdf';
+import { csvRows } from './csv-rows';
+import { PDFDocument, type PDFFont, StandardFonts, rgb } from 'pdf-lib';
+import { DocumentError, pdfFilename } from './text-pdf';
 
 const margin = 36;
 const usable = 612 - margin * 2;
@@ -8,82 +8,100 @@ const headerSize = 10;
 const cellSize = 9;
 const rowHeight = 16;
 
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  let i = 0;
-  const pushCell = () => { row.push(cell); cell = ''; };
-  const pushRow = () => { rows.push(row); row = []; };
-  while (i < text.length) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '"') {
-        if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
-        quoted = false; i += 1; continue;
-      }
-      cell += char; i += 1; continue;
+export function parseCsv(text: string) {
+  const parser = csvRows();
+  parser.write(text);
+  return parser.finish();
+}
+
+// Emit one printable line at a time, even for cells spanning several pages.
+function* wrapCell(value: string, font: PDFFont, fallback: Map<string, PDFFont>, size: number, maxWidth: number) {
+  const rtl = /^[\p{Script=Arabic}\p{Script=Thaana}. ]+$/u.test(value);
+  let runs: { font: PDFFont; text: string }[] = [];
+  let used = 0;
+  for (const ch of value) {
+    const face = fallback.get(ch) ?? font;
+    const advance = face.widthOfTextAtSize(ch, size);
+    if (runs.length && used + advance > maxWidth) {
+      yield rtl ? runs.reverse() : runs;
+      runs = [];
+      used = 0;
     }
-    if (char === '"') { quoted = true; i += 1; continue; }
-    if (char === ',') { pushCell(); i += 1; continue; }
-    if (char === '\n') { pushCell(); pushRow(); i += 1; continue; }
-    cell += char; i += 1;
+    const last = runs.at(-1);
+    if (last?.font === face) last.text += ch;
+    else runs.push({ font: face, text: ch });
+    used += advance;
   }
-  pushCell();
-  if (row.length > 1 || row[0].trim() !== '' || rows.length === 0) pushRow();
-  return rows.filter((r) => r.some((c) => c.trim() !== ''));
+  yield rtl ? runs.reverse() : runs;
 }
 
 export async function csvPdf(text: string, signal: AbortSignal) {
   if (!text.trim()) throw new DocumentError('invalid');
-  const rows = parseCsv(text.replace(/\r\n?/g, '\n'));
+  const rows = parseCsv(text);
   if (!rows.length) throw new DocumentError('invalid');
-  const columns = Math.max(...rows.map((r) => r.length));
-  if (columns < 1 || columns > 12) throw new DocumentError('invalid');
-  if (rows.length > 200) throw new DocumentError('pages');
+  const columns = rows.reduce((max, row) => Math.max(max, row.length), 0);
   const document = await PDFDocument.create();
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
-  const writer = new PdfText(document, regular);
-  const colWidth = usable / columns;
-  const renderRow = (cells: string[], header: boolean) => {
-    if (writer.y - rowHeight < margin) writer.nextPage();
-    const font = header ? bold : regular;
-    const face = header ? StandardFonts.HelveticaBold : StandardFonts.Helvetica;
-    const maxSize = header ? headerSize : cellSize;
-    const maxWidth = colWidth - 8;
-    for (let c = 0; c < columns; c += 1) {
-      const value = (cells[c] ?? '').trim();
-      if (![...value].every((ch) => (writer.characters as Set<number>).has(ch.codePointAt(0)!))) {
-        throw new DocumentError('characters');
-      }
-      const x = margin + c * colWidth;
-      writer.page.drawRectangle({ x, y: writer.y - rowHeight, width: colWidth, height: rowHeight, borderWidth: 0.75, borderColor: rgb(0.65, 0.65, 0.65) });
-      if (value) {
-        // Keep the existing character cap and shorten further when even 7.5 pt would overflow.
-        let shown = value.length > 48 ? `${value.slice(0, 47)}…` : value;
-        let units = textUnits(shown, face);
-        if (units * 7.5 > maxWidth) {
-          units = textUnits('…', face);
-          let end = 0;
-          for (const char of value) {
-            const advance = textUnits(char, face);
-            if (end >= 47 || (units + advance) * 7.5 > maxWidth) break;
-            units += advance;
-            end++;
-          }
-          shown = value.slice(0, end) + '…';
-        }
-        const size = Math.min(maxSize, maxWidth / units);
-        writer.page.drawText(shown, { x: x + 4, y: writer.y - rowHeight + 4, size, font });
-      }
-      signal.throwIfAborted();
+  const supported = new Set(regular.getCharacterSet());
+  const missing = new Set<string>();
+  for (const row of rows) for (const cell of row) {
+    for (const ch of cell.trim()) {
+      if (!supported.has(ch.codePointAt(0)!)) missing.add(ch);
     }
-    writer.y -= rowHeight;
-  };
-  renderRow(rows[0], true);
-  for (const row of rows.slice(1)) renderRow(row, false);
+  }
+  const fallback = missing.size
+    ? await (await import('./csv-fonts')).csvFonts(document, missing, signal)
+    : new Map<string, PDFFont>();
+  const columnsPerPage = 12;
+  const linesPerPage = Math.floor((792 - 2 * margin) / rowHeight);
+  let lastYield = performance.now();
+  // Print wide sheets in horizontal sections, keeping each section in row order.
+  for (let start = 0; start < columns; start += columnsPerPage) {
+    const count = Math.min(columnsPerPage, columns - start);
+    const width = usable / count;
+    let page = document.addPage([612, 792]);
+    let remaining = linesPerPage;
+    for (const [index, row] of rows.entries()) {
+      const font = index === 0 ? bold : regular;
+      const size = index === 0 ? headerSize : cellSize;
+      const cells = Array.from({ length: count }, (_, c) =>
+        wrapCell((row[start + c] ?? '').trim(), font, fallback, size, width - 8));
+      let lines = cells.map(cell => cell.next());
+      let height = 0;
+      while (lines.some(line => !line.done)) {
+        signal.throwIfAborted();
+        if (performance.now() - lastYield > 50) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          signal.throwIfAborted();
+          lastYield = performance.now();
+        }
+        if (!remaining) {
+          page = document.addPage([612, 792]);
+          remaining = linesPerPage;
+        }
+        remaining--;
+        height += rowHeight;
+        const y = margin + remaining * rowHeight;
+        for (const [c, line] of lines.entries()) {
+          const x = margin + c * width;
+          let left = x + 4;
+          if (!line.done) for (const run of line.value) {
+            page.drawText(run.text, { x: left, y: y + 4, size, font: run.font });
+            left += run.font.widthOfTextAtSize(run.text, size);
+          }
+        }
+        lines = cells.map(cell => cell.next());
+        if (!remaining || lines.every(line => line.done)) {
+          // Only draw borders at row or page boundaries, never between wrapped lines.
+          for (let c = 0; c < count; c++) {
+            page.drawRectangle({ x: margin + c * width, y, width, height, borderWidth: 0.75, borderColor: rgb(0.65, 0.65, 0.65) });
+          }
+          height = 0;
+        }
+      }
+    }
+  }
   return document.save();
 }
 

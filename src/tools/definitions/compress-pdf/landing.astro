@@ -14,8 +14,8 @@ const { subtitle, ...marketing } = Astro.props.marketing;
 const mobile = await getImage({ src: strength, format: 'webp', quality: 94 });
 const levels = [
   { id: 'basic', name: 'Basic', advice: 'Keep selectable text and sharp graphics in reports and forms.' },
-  { id: 'moderate', name: 'Moderate', advice: 'Start here for scans. Each page becomes an image without searchable text.' },
-  { id: 'strong', name: 'Strong', advice: 'Try this if Moderate is still too big. Fine print may look softer.' },
+  { id: 'moderate', name: 'Moderate', advice: 'Shrink photos and scans while keeping searchable text.' },
+  { id: 'strong', name: 'Strong', advice: 'Try this if Moderate is still too big. Fine print in scans may look softer.' },
 ] as const;
 const tools = [
   { slug: 'delete-pdf-pages', name: 'Delete PDF Pages', use: 'Remove blank or unwanted pages.' },
@@ -29,8 +29,8 @@ const guides = [
   { slug: 'combine-scans-and-photos-into-one-pdf', art: 'images-to-pdf', title: 'Turn phone photos and scans into one PDF' },
 ];
 const needs: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'sliders', title: 'Three compression modes', body: 'Switch between lossless Basic cleanup and Moderate or Strong JPEG page rebuilds in the same workspace.' },
-  { icon: 'eye', title: 'Live size estimate first', body: 'An approximate byte estimate appears as you switch levels, followed by the measured before-and-after bar.' },
+  { icon: 'sliders', title: 'Three compression modes', body: 'Keep image quality with Basic or shrink embedded images with Moderate and Strong.' },
+  { icon: 'eye', title: 'Live size estimate first', body: 'Compare sizes as you switch levels. If savings fall below 1%, you keep the original file.' },
   { icon: 'download', title: 'Retry or export images', body: 'Switch strength without re-picking the file, print up to 30 pages, or export pages via Export As.' },
 ];
 ---
@@ -73,14 +73,14 @@ const needs: { icon: IconName; title: string; body: string }[] = [
 
   <section aria-labelledby="how-it-works">
     <h2 id="how-it-works" tabindex="-1">What happens to the fine print?</h2>
-    <p>Basic preserves the sharp edges of digital text. Moderate and Strong turn letters into pixels. Zoom in to check small numbers and footnotes before sending.</p>
+    <p>Digital text stays sharp and selectable at every level. In a scanned document the letters are part of the image, so check small numbers and footnotes after compression.</p>
     <div class="zoom" aria-hidden="true">
       <div>
         <svg viewBox="0 0 96 96" width="96" height="96" fill="none">
           <circle cx="48" cy="48" r="45" fill="#DEE8FF" />
           <path d="M23 72 42 23H54L73 72H62L58 61H38L34 72ZM41 52H55L48 33Z" fill="currentColor" fill-rule="evenodd"/>
         </svg>
-        Basic
+        Digital text
       </div>
       <div>
         <svg viewBox="0 0 96 96" width="96" height="96" fill="none">
@@ -88,19 +88,19 @@ const needs: { icon: IconName; title: string; body: string }[] = [
           <path fill="currentColor" fill-rule="evenodd" d="M24 72V60H30V48H36V36H42V24H54V36H60V48H66V60H72V72H60V60H36V72ZM42 54H54V48H51V39H45V48H42Z"/>
           <path fill="currentColor" opacity=".35" d="M36 36V30H42V36ZM54 36V30H60V36ZM30 48V42H36V48ZM60 48V42H66V48ZM24 60V54H30V60ZM66 60V54H72V60Z"/>
         </svg>
-        Moderate &amp; Strong
+        Compressed scan
       </div>
     </div>
     <div class="technical">
       <h3 id="technical-title" tabindex="-1">Technical details and limits</h3>
-      <p><strong>Basic</strong> uses qpdf to remove unused data and compress the PDF structure without redrawing pages. {Object.values(COMPRESS_LEVELS).map(({ label, maxSide, quality }) => `${label} rebuilds every page as a JPEG at ${Math.round(quality * 100)}% quality, up to ${maxSide.toLocaleString('en-US')} px on the long edge.`).join(' ')}</p>
-      <p>Both image settings estimate the finished size from the first page. They remove searchable text, working links, bookmarks and interactive form fields — and any level can invalidate a digital signature.</p>
+      <p><strong>Basic</strong> uses qpdf to remove unused data, reuse identical embedded images and fonts, and compress the PDF structure without redrawing pages. {Object.values(COMPRESS_LEVELS).map(({ label, maxSide, ppi, quality }) => `${label} targets ${ppi} PPI at the largest displayed size (up to ${maxSide.toLocaleString('en-US')} px) using ${Math.round(quality * 100)}% JPEG quality for photos.`).join(' ')} Strictly black-and-white scans are packed losslessly at 1 bit per pixel.</p>
+      <p>Images with transparency or special color settings are left alone. Rewriting a PDF can invalidate a digital signature.</p>
     </div>
   </section>
 
   <section class="guide-tip" aria-labelledby="compress-example-title">
     <h2 id="compress-example-title" tabindex="-1">Example: digital report vs. scanned packet</h2>
-    <p>Open a 10-page digital report under <strong>Basic</strong> and qpdf keeps fonts, links, and page size exact; if savings are under 5%, the Done card suggests switching levels or trimming pages with <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>. Open a 10-page phone scan under <strong>Moderate</strong> (up to 1,700 px at 78% JPEG quality) or <strong>Strong</strong> (up to 1,100 px at 62%), and the workspace estimates total bytes from page 1 before rebuilding pages as images.</p>
+    <p>For a text-only report, start with <strong>Basic</strong>. For a packet of scanned receipts, try <strong>Moderate</strong> and check the totals at full size. If <strong>Strong</strong> makes them hard to read, switch back and remove blank sheets with <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>.</p>
     <p>Check whether images or fonts drive the file size with <a href="/pdf-tools/pdf-size-analyzer/">PDF Size Analyzer</a>, and unlock password-protected PDFs with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> first.</p>
   </section>
 

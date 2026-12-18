@@ -123,6 +123,22 @@ test('txt-to-pdf landing reflows at tablet and desktop widths without horizontal
   }
 });
 
+test('txt-to-pdf converts multilingual Unicode text and currency symbols to searchable PDF text', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/app/txt-to-pdf/');
+  const tokens = ['₹1,250', '₺420', '₴900', '₽500', '฿300', 'Adıyaman', 'Bình Định', 'Привет', 'Москва'];
+  const content = `Invoice total: ${tokens.join(' · ')}\n`;
+  await chooseTxt(page, 'multilingual.txt', Buffer.from(content, 'utf-8'));
+  const downloaded = await convertAndDownload(page, 'multilingual.pdf');
+  const read = await pdfjsRead(downloaded);
+  expect(read.numPages).toBe(1);
+  const compact = read.pages[0].text.replace(/\s+/g, '');
+  for (const token of tokens) {
+    expect(compact).toContain(token.replace(/\s+/g, ''));
+  }
+  expect(compact).not.toMatch(/[\u0000-\u001f\ufffd]/);
+});
+
 test('app workspace for txt-to-pdf stays noindex and carries no landing guide', async ({ page }) => {
   await page.goto('/app/txt-to-pdf/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

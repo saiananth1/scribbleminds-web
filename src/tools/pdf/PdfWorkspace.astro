@@ -1,7 +1,7 @@
 ---
+import PdfReady from '../../components/PdfReady.astro';
 import UploadArt from '../../components/UploadArt.astro';
 import Icon from '../../components/Icon.astro';
-import ToolGlyph from '../../components/ToolGlyph.astro';
 import { type Locale } from '../../i18n';
 import type { CustomTool } from '../types';
 import { extendedImageAccept, imageAccept, pdfAccept } from './limits';
@@ -90,9 +90,17 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
           </div>
           <aside class="pdf-studio-sidebar">
             <div class="pdf-studio-head">
-              <ToolGlyph slug={tool.slug} size={28} />
-              <h2>{copy.title}</h2>
+              <Icon name="settings" size={22} />
+              <h2>Settings</h2>
             </div>
+            {viewer && (
+              <dl class="pdf-viewer-info" data-viewer-info hidden>
+                <div><dt>File</dt><dd data-viewer-file></dd></div>
+                <div><dt>Pages</dt><dd data-viewer-pages></dd></div>
+                <div><dt>Size</dt><dd data-viewer-size></dd></div>
+                <div><dt>Page size</dt><dd data-viewer-dims></dd></div>
+              </dl>
+            )}
             {mode === 'crop' && (
               <div class="pdf-crop-controls">
                 <fieldset class="pdf-crop-scope">
@@ -133,40 +141,91 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
             <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
             <p class="pdf-error" data-error role="alert"></p>
             <section class="pdf-results" data-results aria-label="Downloads" hidden>
-              <h2>Downloads</h2>
+              <PdfReady><span data-result-summary></span></PdfReady>
               <ul class="pdf-list" data-downloads></ul>
             </section>
           </aside>
         </div>
       ) : (
         <div class="pdf-grid-studio">
-          <div class="pdf-studio-toolbar">
-            <div class="pdf-actions">
-              <button type="button" class="button secondary" data-pdf-reupload>
-                <Icon name="upload" size={16} />
-                {merge || images ? 'Add more files' : 'Upload again'}
-              </button>
-              {mode === 'organize' && (
-                <button type="button" class="button secondary" data-reset-order aria-label="Reset pages to original order">Reset order</button>
+          <div class="pdf-grid-main">
+            <div class="pdf-studio-toolbar">
+              <div class="pdf-actions">
+                <button type="button" class="button secondary" data-pdf-reupload>
+                  <Icon name="upload" size={16} />
+                  {merge || images ? 'Add more files' : 'Upload again'}
+                </button>
+                {mode === 'organize' && (
+                  <button type="button" class="button secondary" data-reset-order aria-label="Reset pages to original order">Reset order</button>
+                )}
+                {mode === 'scan' && (
+                  <button type="button" class="button secondary" data-use-camera disabled>Use camera</button>
+                )}
+                {selectsPages && (
+                  <>
+                    <button type="button" class="button secondary" data-select-all>Select all</button>
+                    <button type="button" class="button secondary" data-select-none>Clear page selection</button>
+                  </>
+                )}
+              </div>
+            </div>
+            <div class="pdf-grid-stage">
+              <ol class="pdf-list pdf-ordered-list pdf-thumb-grid" data-list aria-label={merge ? 'File order' : 'Pages'}></ol>
+              {!merge && (
+                <div class="pdf-preview pdf-grid-preview-drawer" data-preview-drawer hidden>
+                  <div class="pdf-toolbar">
+                    <div class="pdf-actions">
+                      <button type="button" class="button secondary" data-prev>Previous page</button>
+                      <label class="pdf-page-number">Page <input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
+                      <button type="button" class="button secondary" data-next>Next page</button>
+                    </div>
+                    <div class="pdf-actions">
+                      <button type="button" class="button secondary" data-zoom-out>Zoom out</button>
+                      <span class="pdf-zoom" data-zoom aria-live="polite">100%</span>
+                      <button type="button" class="button secondary" data-zoom-in>Zoom in</button>
+                      <button type="button" class="button secondary" data-zoom-fit>Fit width</button>
+                      <button type="button" class="button secondary" data-close-preview>Close preview</button>
+                    </div>
+                  </div>
+                  <div class="pdf-stage" data-stage tabindex="0" aria-label={images ? "Scrollable image preview" : "Scrollable PDF preview"} role="region">
+                    <div class="pdf-sheet" data-sheet></div>
+                  </div>
+                  <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
+                </div>
               )}
-              {mode === 'scan' && (
-                <button type="button" class="button secondary" data-use-camera disabled>Use camera</button>
-              )}
-              {selectsPages && (
-                <>
-                  <button type="button" class="button secondary" data-select-all>Select all</button>
-                  <button type="button" class="button secondary" data-select-none>Clear page selection</button>
-                </>
-              )}
-              {mode === 'rotate' && (
-                <>
+            </div>
+          </div>
+          <aside class="pdf-studio-sidebar">
+            <div class="pdf-studio-head">
+              <Icon name="settings" size={22} />
+              <h2>Settings</h2>
+            </div>
+            {viewer && (
+              <dl class="pdf-viewer-info" data-viewer-info hidden>
+                <div><dt>File</dt><dd data-viewer-file></dd></div>
+                <div><dt>Pages</dt><dd data-viewer-pages></dd></div>
+                <div><dt>Size</dt><dd data-viewer-size></dd></div>
+                <div><dt>Page size</dt><dd data-viewer-dims></dd></div>
+              </dl>
+            )}
+            {mode === 'rotate' && (
+              <div class="pdf-grid-settings">
+                <p class="pdf-hint">Select one or more pages, then choose Rotate left or Rotate right.</p>
+                <div class="pdf-rotate-pair">
                   <button type="button" class="button secondary" data-rotate="-90">Rotate left</button>
                   <button type="button" class="button secondary" data-rotate="90">Rotate right</button>
-                </>
-              )}
-              {images && (
-                <>
-                <label class="pdf-paper pdf-paper-inline">
+                </div>
+              </div>
+            )}
+            {mode === 'delete' && (
+              <p class="pdf-hint">Select the pages you want to remove, then save your updated PDF.</p>
+            )}
+            {mode === 'organize' && (
+              <p class="pdf-hint">Drag pages or use Move left and Move right to set the final order.</p>
+            )}
+            {images && (
+              <div class="pdf-grid-settings">
+                <label class="pdf-paper">
                   <span>Paper size</span>
                   <select data-paper>
                     <option value="fit" selected={mode === 'images'}>Fit each image</option>
@@ -174,14 +233,14 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
                     <option value="letter">US Letter</option>
                   </select>
                 </label>
-                <label class="pdf-paper pdf-paper-inline">
+                <label class="pdf-paper">
                   <span>Orientation</span>
                   <select data-orientation>
                     <option value="portrait" selected>Portrait</option>
                     <option value="landscape">Landscape</option>
                   </select>
                 </label>
-                <label class="pdf-paper pdf-paper-inline">
+                <label class="pdf-paper">
                   <span>Margins</span>
                   <select data-fit-margin>
                     <option value="none" selected>None</option>
@@ -189,44 +248,18 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
                     <option value="large">Large</option>
                   </select>
                 </label>
-                </>
-              )}
+              </div>
+            )}
+            <div class="pdf-studio-actions">
+              <button type="button" class="button pdf-studio-submit" data-run>{workspaceActions[mode]}</button>
             </div>
-            <div class="pdf-actions">
-              <button type="button" class="button" data-run>{workspaceActions[mode]}</button>
-            </div>
-          </div>
-          <div class="pdf-grid-stage">
             <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
             <p class="pdf-error" data-error role="alert"></p>
             <section class="pdf-results" data-results aria-label="Downloads" hidden>
-              <h2>Downloads</h2>
+              <PdfReady><span data-result-summary></span></PdfReady>
               <ul class="pdf-list" data-downloads></ul>
             </section>
-            <ol class="pdf-list pdf-ordered-list pdf-thumb-grid" data-list aria-label={merge ? 'File order' : 'Pages'}></ol>
-            {!merge && (
-              <div class="pdf-preview pdf-grid-preview-drawer" data-preview-drawer hidden>
-                <div class="pdf-toolbar">
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary" data-prev>Previous page</button>
-                    <label class="pdf-page-number">Page <input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
-                    <button type="button" class="button secondary" data-next>Next page</button>
-                  </div>
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary" data-zoom-out>Zoom out</button>
-                    <span class="pdf-zoom" data-zoom aria-live="polite">100%</span>
-                    <button type="button" class="button secondary" data-zoom-in>Zoom in</button>
-                    <button type="button" class="button secondary" data-zoom-fit>Fit width</button>
-                    <button type="button" class="button secondary" data-close-preview>Close preview</button>
-                  </div>
-                </div>
-                <div class="pdf-stage" data-stage tabindex="0" aria-label={images ? "Scrollable image preview" : "Scrollable PDF preview"} role="region">
-                  <div class="pdf-sheet" data-sheet></div>
-                </div>
-                <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
-              </div>
-            )}
-          </div>
+          </aside>
         </div>
       )}
     </fieldset>
@@ -238,8 +271,6 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
   document.querySelectorAll<HTMLElement>('[data-pdf-workspace]').forEach(attachPdfWorkspace);
 </script>
 <style is:global>
-  .pdf-result-continue { margin-block-start: 8px; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
-  .pdf-result-continue a { color: var(--primary); }
   .pdf-scale-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border: 1px solid var(--line-strong); background: var(--tag-bg); border-radius: var(--rounded-xs); color: var(--text); }
   .pdf-workspace { min-inline-size: 0; border: 0; background: transparent; }
   .pdf-drawer { padding: 20px; }
@@ -254,18 +285,245 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
   .pdf-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .pdf-controls { border: 0; padding: 0; margin: 16px 0 0; min-inline-size: 0; }
   .pdf-controls legend { padding: 0; margin-block-end: 8px; font-size: 1.125rem; font-weight: 500; color: var(--ink); }
-  .pdf-output-mode { border: 0; padding: 0; margin: 16px 0 0; min-inline-size: 0; display: grid; gap: 4px; }
+  .pdf-output-mode { border: 0; padding: 0; margin: 16px 0 0; min-inline-size: 0; display: grid; gap: 8px; }
   .pdf-output-mode legend { padding: 0; margin-block-end: 4px; font-size: 1rem; font-weight: 500; color: var(--ink); }
+  .pdf-studio-sidebar .pdf-output-mode { margin: 0; }
+  .pdf-studio-sidebar .pdf-output-mode legend {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-block-end: 6px;
+  }
+  .pdf-studio-sidebar .pdf-output-mode .pdf-radio {
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--canvas);
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .pdf-studio-sidebar .pdf-output-mode .pdf-radio:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .pdf-grid-settings { display: grid; gap: 12px; min-inline-size: 0; }
+  .pdf-studio-sidebar .pdf-paper { max-inline-size: none; }
+  .pdf-studio-sidebar .pdf-paper span { font-size: 0.875rem; font-weight: 500; color: var(--ink); }
+  .pdf-studio-sidebar .pdf-paper select { inline-size: 100%; min-block-size: var(--touch); }
+  .pdf-rotate-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pdf-rotate-pair .button { inline-size: 100%; min-block-size: var(--touch); padding-inline: 8px; }
+  .pdf-viewer-info {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--canvas-softer);
+    font-size: 0.8125rem;
+  }
+  .pdf-viewer-info[hidden] { display: none; }
+  .pdf-viewer-info > div {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+  }
+  .pdf-viewer-info dt { color: var(--muted); font-weight: 500; }
+  .pdf-viewer-info dd {
+    margin: 0;
+    color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .pdf-studio-actions:has(> [data-run][data-converted]:only-child) { display: none; }
+  .pdf-studio-sidebar .pdf-status { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .pdf-studio-sidebar .pdf-status:empty { display: none; }
+  .pdf-studio-sidebar .pdf-error:not(:empty) { margin: 0; }
+  .pdf-studio-sidebar .pdf-error:empty { display: none; }
+  [data-pdf-workspace="merge"] .pdf-studio-sidebar:has([data-merge-tally]:not([hidden])) .pdf-status {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .pdf-radio { display: flex; align-items: center; gap: 8px; min-height: var(--touch); overflow-wrap: anywhere; }
   .pdf-radio input { inline-size: 18px; block-size: 18px; margin: 0; flex: none; }
-  .pdf-list { padding: 0; list-style: none; background: var(--canvas); border: 1px solid var(--line); }
+  .pdf-list { padding: 0; list-style: none; background: var(--canvas); border: 1px solid var(--line); border-radius: var(--radius-card); }
   .pdf-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 12px; overflow-wrap: anywhere; }
   .pdf-list > li + li { border-block-start: 1px solid var(--line); }
   .pdf-list > li > span { min-inline-size: 0; }
   .pdf-status { overflow-wrap: anywhere; }
   .pdf-run, .pdf-results, .pdf-status:not(:empty), .pdf-error:not(:empty) { margin-block-start: 16px; }
-  .pdf-error:not(:empty) { padding: 12px; border-inline-start: 3px solid var(--error); background: var(--error-surface); color: var(--error); overflow-wrap: anywhere; }
-  .pdf-results h2 { margin-block-end: 8px; }
+  .pdf-error:not(:empty) { padding: 12px; border-inline-start: 3px solid var(--error); border-radius: var(--radius-control); background: var(--error-surface); color: var(--error); overflow-wrap: anywhere; }
+  [data-run][data-converted] { display: none; }
+
+  /* Post-export result chrome (matches BrowserWorkflow & custom PDF editors) */
+  .pdf-results:not([hidden]) {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+  .pdf-studio-sidebar .pdf-results { margin-block-start: 0; }
+  .pdf-results [data-downloads] {
+    margin: 0;
+    border-radius: var(--radius-card);
+  }
+  .pdf-results [data-downloads]:has(> li:only-child) {
+    background: transparent;
+    border: 0;
+    margin-block: 4px 0;
+  }
+  .pdf-results [data-downloads] > li:only-child {
+    padding: 0;
+  }
+  .pdf-results [data-downloads] > li:only-child a.button {
+    inline-size: 100%;
+    min-block-size: 48px;
+  }
+  .pdf-results [data-downloads] > li:not(:only-child) {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .pdf-results [data-downloads] > li:not(:only-child) .pdf-actions .button.secondary {
+    min-block-size: var(--touch);
+    padding: 6px 12px;
+    font-size: 0.875rem;
+  }
+  .pdf-results .pdf-result-zip { margin-block: 4px 0; }
+  .pdf-results .pdf-result-zip .button { min-block-size: 48px; }
+  .pdf-results .pdf-result-reset { margin-block: 0; }
+  .pdf-studio-sidebar .pdf-results .pdf-result-zip .button,
+  .pdf-studio-sidebar .pdf-results .pdf-result-reset .button {
+    inline-size: 100%;
+    justify-self: stretch;
+  }
+  .pdf-results .editor-secondary-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .pdf-results .editor-secondary-row[hidden] { display: none; }
+  .pdf-results .compress-export { position: relative; display: grid; min-inline-size: 0; }
+  .pdf-results .compress-export > .button { inline-size: 100%; min-block-size: 48px; font-size: 0.9375rem; }
+  .pdf-results .compress-menu {
+    position: absolute;
+    inset-block-start: calc(100% + 4px);
+    inset-inline-start: 0;
+    display: grid;
+    inline-size: 100%;
+    min-inline-size: 11rem;
+    max-inline-size: calc(100vw - 32px);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-card);
+    padding: 4px;
+    z-index: 5;
+  }
+  .pdf-results .compress-menu[hidden] { display: none; }
+  .pdf-results .compress-menu-item {
+    inline-size: 100%;
+    text-align: start;
+    background: var(--canvas);
+    border: 0;
+    border-radius: var(--radius-control);
+    padding: 0 12px;
+    min-block-size: var(--touch);
+    cursor: pointer;
+    font: inherit;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .pdf-results .compress-menu-item:hover { background: var(--hover); }
+  .pdf-results .compress-menu-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .pdf-results .compress-icons { display: flex; align-items: stretch; gap: 8px; }
+  .pdf-results .compress-icon-btn {
+    inline-size: 48px;
+    min-inline-size: 48px;
+    min-block-size: 48px;
+    padding: 0;
+    flex: none;
+  }
+  .pdf-results .compress-icon-btn svg { display: block; }
+  .pdf-results .pdf-result-continue {
+    margin-block: 4px 0;
+    font-size: 0.875rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .pdf-results .pdf-result-continue-heading {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .pdf-results .pdf-result-continue-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 8px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .pdf-studio-sidebar .pdf-results .pdf-result-continue-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pdf-results .pdf-result-continue-list li {
+    display: block;
+    min-inline-size: 0;
+  }
+  .pdf-results .pdf-continue-tile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-block-size: var(--touch);
+    padding: 4px 12px 4px 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--canvas);
+    color: var(--ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: border-color var(--ease), background-color var(--ease);
+  }
+  .pdf-results .pdf-continue-tile:hover {
+    border-color: var(--primary);
+    background: var(--hover);
+  }
+  .pdf-results .pdf-continue-tile:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  .pdf-results .pdf-continue-glyph {
+    display: grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    flex-shrink: 0;
+    border-radius: calc(var(--radius-control) - 2px);
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+    color: var(--primary);
+  }
+  .pdf-results .pdf-continue-name {
+    font-weight: 500;
+    min-inline-size: 0;
+  }
+  .pdf-results .pdf-continue-chevron {
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: 1.25rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
   .pdf-editor { display: grid; gap: 16px; min-inline-size: 0; }
   .pdf-settings { min-inline-size: 0; display: grid; align-content: start; gap: 8px; }
   .pdf-ordered-list { max-block-size: 24rem; overflow: auto; overscroll-behavior: contain; }
@@ -275,21 +533,21 @@ const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept 
   .pdf-ordered-list .pdf-checkbox { display: inline-flex; align-items: center; gap: 8px; min-height: var(--touch); }
   .pdf-checkbox input { inline-size: 18px; block-size: 18px; margin: 0; }
   .pdf-paper { display: grid; gap: 4px; max-width: 15rem; }
-  .pdf-margins { min-width: 0; border: 1px solid var(--line); margin: 8px 0 0; background: var(--canvas); padding: 12px; }
+  .pdf-margins { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-control); margin: 8px 0 0; background: var(--canvas); padding: 12px; }
   .pdf-margins legend { padding-inline: 4px; margin: 0; font-size: 1rem; }
   .pdf-margin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-block-start: 8px; }
   .pdf-margin-grid label { display: grid; gap: 4px; }
   .pdf-margin-grid span { text-transform: capitalize; }
-  .pdf-margin-grid input { min-inline-size: 0; width: 100%; min-height: var(--touch); border: 1px solid var(--control); padding: 6px 8px; }
+  .pdf-margin-grid input { min-inline-size: 0; width: 100%; min-height: var(--touch); border: 1px solid var(--control); border-radius: var(--radius-control); padding: 6px 8px; }
   .pdf-sheet { overflow: hidden; }
   .pdf-crop-mask { position: absolute; z-index: 1; border: 2px dashed var(--primary); box-shadow: 0 0 0 100vmax rgb(5 28 44 / 45%); pointer-events: auto; touch-action: none; cursor: move; }
   .pdf-crop-mask .pdf-crop-handle { padding: 0; font: inherit; color: inherit; }
   .pdf-crop-mask .pdf-crop-handle:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
   .pdf-crop-warning:not([hidden]) { display: block; margin-block-start: 8px; padding: 8px 12px; border-inline-start: 3px solid var(--error); background: var(--error-surface); color: var(--error); }
-  .pdf-preview { border: 1px solid var(--line); background: var(--canvas); min-inline-size: 0; }
+  .pdf-preview { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--canvas); min-inline-size: 0; }
   .pdf-toolbar { display: flex; gap: 8px 20px; flex-wrap: wrap; justify-content: space-between; padding: 12px; }
   .pdf-page-number { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
-  .pdf-page-number input { width: 4.25rem; min-height: var(--touch); padding: 4px 8px; border: 1px solid var(--control); }
+  .pdf-page-number input { width: 4.25rem; min-height: var(--touch); padding: 4px 8px; border: 1px solid var(--control); border-radius: var(--radius-control); }
   .pdf-zoom { min-inline-size: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
   .pdf-stage { overflow: auto; display: grid; place-items: start center; padding: 16px; background: var(--canvas-soft); min-block-size: 160px; }
   .pdf-sheet { position: relative; max-inline-size: none; justify-self: safe center; }

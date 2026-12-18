@@ -8,7 +8,7 @@ export default defineTool({
   workflow: 'custom',
   copy: { en: {
     title: 'Annotate PDF',
-    description: 'Highlight PDF text regions, draw freehand strokes, add sticky notes, and place rectangles, ellipses, and arrows in your browser. Download or share the annotated copy.',
+    description: 'Add text, images and notes to a PDF. Highlight, underline, draw, redact or organize pages in your browser.',
     searchTerms: ['annotate pdf', 'highlight pdf', 'draw on pdf', 'pdf markup', 'add sticky note pdf', 'pdf shapes'],
     processingNote: 'This tool processes files on your device.',
     limitations: [
@@ -17,14 +17,14 @@ export default defineTool({
       'Notes use a built-in Latin font up to 500 characters. Some characters outside Latin text and common punctuation are unavailable.',
       'The optional flatten pass reuses Flatten tool behaviour for standard form fields; signature, hidden, or appearance-less fields stay interactive.',
     ],
-    instructions: ['Choose an unlocked PDF.', 'Pick highlight, draw, note, rectangle, ellipse, or arrow, then work on the page preview.', 'Drag or use the arrow keys to move an annotation, resize with the handle or the plus and minus keys, then save and download the annotated PDF.'],
+    instructions: ['Choose an unlocked PDF.', 'Choose a tool in Settings and click or draw on the page.', 'Drag or use the arrow keys to move an annotation, resize with the handle or the plus and minus keys, then save and download the annotated PDF.'],
     marketing: {
       subtitle: 'Highlight text, draw freehand, or add notes, arrows and shapes to a PDF.',
       features: [
         {
           icon: 'pen',
           title: 'Highlights, Ink, Notes & Shapes',
-          body: 'Drag-free translucent highlights over key passages, sketch freehand strokes in four colours and three widths, stick a 500-character note anywhere, or point with rectangles, ellipses, and arrows.',
+          body: 'Highlight a passage, underline a phrase or draw an arrow. Adjust the color and opacity to keep the underlying text readable.',
         },
         {
           icon: 'shield',
@@ -34,7 +34,7 @@ export default defineTool({
         {
           icon: 'devices',
           title: 'Works on Phones, Tablets & Computers',
-          body: 'Place items with a tap or click, draw with a finger or stylus, drag them into position, or operate everything from the keyboard. The preview zooms from 50% to 500% with a fit-width control so small text stays legible.',
+          body: 'Tap to place a box, drag to move it, or use the arrow keys for small adjustments. The preview zooms from 50% to 500% with a fit-width control so small text stays legible.',
         },
         {
           icon: 'layers',
@@ -54,14 +54,14 @@ export default defineTool({
         },
         {
           icon: 'download',
-          title: 'Save the result',
-          body: 'Save the annotated PDF straight to your device.',
+          title: 'Search scanned pages',
+          body: 'Find a phrase in Pages & search. For scanned English documents of up to 10 pages, choose Recognize text first.',
         },
       ],
       howToHeading: 'How to Annotate a PDF Online for Free',
       howToSteps: [
         'Choose or drag an unlocked PDF (up to 10 MB and 100 pages) into the drop zone.',
-        'Pick highlight, draw, note, rectangle, ellipse, or arrow, then work on the page preview.',
+        'Choose a tool in Settings and click or draw on the page.',
         'Drag annotations to move them, pull the resize handle or use the arrow and plus/minus keys, and type your note wording.',
         'Select Save PDF, then download your annotated copy.',
       ],
@@ -78,7 +78,7 @@ export default defineTool({
         },
         {
           question: 'Can I draw freehand on a phone or tablet?',
-          answer: 'Yes. Choose Draw and sketch directly on the page preview with a finger, stylus, or mouse. Pick from four ink colours and three stroke widths before you start.',
+          answer: 'Yes. Choose Draw and sketch directly on the page preview with a finger, stylus, or mouse. Choose a preset or custom color and one of four stroke widths.',
         },
         {
           question: 'Are my files uploaded to Scribbleminds?',

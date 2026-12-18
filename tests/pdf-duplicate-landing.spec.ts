@@ -120,10 +120,18 @@ function zeroPagePdf() {
 async function runAndDownload(page: Page) {
   const run = page.locator('[data-wb-run]');
   await run.click();
-  await expect(page.locator('[data-wb-meta]')).toHaveText('Exported 6 page(s).', { timeout: 60_000 });
+  await expect(page.locator('[data-wb-meta]')).toHaveText('Exported 6 pages.', { timeout: 60_000 });
+  await expect(page.locator('.wb-stamp-title')).toHaveText('PDF ready');
+  await expect(page.locator('[data-wb-output]')).toBeHidden();
   await expect(run).toBeEnabled();
   const link = page.getByRole('link', { name: 'Download notes-input-duplicate.pdf', exact: true });
   await expect(link).toBeVisible();
+  expect((await link.boundingBox())!.height).toBeLessThanOrEqual(56);
+  const secondary = page.locator('.wb-pdf-result .editor-secondary-row');
+  await expect(secondary).toBeVisible();
+  await expect(secondary.getByRole('button', { name: 'Export As', exact: true })).toBeVisible();
+  await expect(secondary.getByRole('button', { name: /^Print result/ })).toBeVisible();
+  await expect(secondary.getByRole('button', { name: 'Delete result', exact: true })).toBeVisible();
   return download(page, link);
 }
 

@@ -25,7 +25,7 @@ const EXPECTED_PAGES = [
 const EXPECTED_FULL = '--- Page 1 ---\nAlpha first line Alpha second line Hello frag\n\n'
   + '--- Page 2 ---\nLeft column one Right column one Left column two Right column two\n\n'
   + '--- Page 3 ---\n';
-const EXPECTED_META = 'Extracted 20 words from 3 page(s).';
+const EXPECTED_META = 'Extracted 20 words from 3 pages.';
 
 /** Same calls and joining as the processor: getTextContent per page, items
  * mapped to str ('' when absent), joined with ' ', whitespace collapsed. */
@@ -100,6 +100,7 @@ test('test fixture runs through the real controls: exact text download, refusals
   await expect(page.locator('[data-wb-meta]')).toHaveText(EXPECTED_META, { timeout: 60_000 });
   await expect(page.locator('[data-wb-run]')).toBeEnabled();
   expect(await page.locator('[data-wb-output] .wb-pre').textContent()).toBe(EXPECTED_FULL);
+  await expect(page.locator('.wb-pdf-result .editor-secondary-row')).toBeHidden();
   const downloaded = await runAndDownloadText(page, 'notes.txt');
   expect(downloaded).toBe(EXPECTED_FULL);
 
@@ -108,7 +109,7 @@ test('test fixture runs through the real controls: exact text download, refusals
   await page.goto('/pdf-tools/pdf-to-text/');
   await page.locator('input[type=file]').setInputFiles({ name: 'zero.pdf', mimeType: 'application/pdf', buffer: zeroPagePdf() });
   await page.locator('[data-wb-run]').click();
-  await expect(page.locator('[data-wb-meta]')).toHaveText('Extracted 0 words from 0 page(s).', { timeout: 60_000 });
+  await expect(page.locator('[data-wb-meta]')).toHaveText('Extracted 0 words from 0 pages.', { timeout: 60_000 });
   expect(await runAndDownloadText(page, 'zero.txt')).toBe('');
 
   // Non-PDF bytes named .pdf: refused with the PDF.js message, no download.
@@ -135,11 +136,10 @@ test('test fixture runs through the real controls: exact text download, refusals
   await expect(page.locator('[data-wb-error]')).toHaveText('No password given');
   await expect(page.locator('[data-wb-actions] a')).toHaveCount(0);
 
-  // Running in the app workspace before choosing a file hits the guard.
+  // App route starts on the clean picker screen until a PDF is chosen.
   await page.goto('/app/pdf-to-text/');
-  await page.locator('[data-wb-run]').click();
-  await expect(page.locator('[data-wb-error]')).toBeVisible();
-  await expect(page.locator('[data-wb-error]')).toHaveText('Choose an unlocked PDF file first.');
+  await expect(page.locator('.wb-shell')).toHaveAttribute('data-wb-stage', 'app-empty');
+  await expect(page.locator('[data-wb-run]')).toBeHidden();
   await expect(page.locator('[data-wb-actions] a')).toHaveCount(0);
 
   expect(uploads).toEqual([]);

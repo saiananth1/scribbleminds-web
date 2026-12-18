@@ -1,56 +1,80 @@
-import { PDFDocument } from 'pdf-lib';
-import { ToolError, type ToolProcessor, type ToolResult } from '../../types';
-import { savePdf } from '../../pdf/edit-pdf';
-import { addResult, checkPageCount, pdfStem } from '../../pdf/pdf-files';
-import { COMPRESS_LEVELS, parseCompressLevel } from '../../pdf/compress-levels';
-import { openLocalPdf } from '../../pdf/local-pdf';
-import { compressPdf } from '../../pdf/qpdf-client';
-import { addRasterPage } from '../../pdf/raster-pdf';
+import { ToolError, type ToolProcessor } from '../../types';
+import { pdfStem, readPdfBytes } from '../../pdf/pdf-files';
+import { COMPRESS_LEVELS, parseCompressLevel, type CompressLevel } from '../../pdf/compress-levels';
+import { runQpdf } from '../../pdf/qpdf-client';
 
-const rasterTimeoutMs = 60_000;
+// A File is immutable. Reuse the measured candidate for export, keeping at most
+// one image variant and the lossless pass while this file is still selected.
+interface Candidates {
+  lossless: Blob;
+  variant?: { level: CompressLevel; blob: Blob };
+}
+const candidates = new WeakMap<File, Candidates>();
+
+function worthwhile(candidate: Blob, baseline: Blob) {
+  return candidate.size > 0 && candidate.size <= baseline.size * 0.99;
+}
+
+async function clean(file: File, signal: AbortSignal) {
+  const bytes = (await readPdfBytes(file, signal)).buffer as ArrayBuffer;
+  const disposers: Array<() => void> = [];
+  try {
+    const output = await runQpdf({ operation: 'compress', bytes }, {
+      signal, onDispose: (dispose) => disposers.push(dispose),
+    });
+    return new Blob([output], { type: 'application/pdf' });
+  } finally {
+    for (const dispose of disposers) dispose();
+  }
+}
+
+export interface PreparedCompression {
+  blob: Blob;
+  /** True when Moderate or Strong could not improve on Basic's lossless output. */
+  sameAsBasic: boolean;
+}
+
+export async function prepareCompression(file: File, level: CompressLevel, signal: AbortSignal): Promise<PreparedCompression> {
+  signal.throwIfAborted();
+  let cached = candidates.get(file);
+  if (!cached) {
+    // qpdf also validates the input, encryption and page count before any fallback.
+    const cleaned = await clean(file, signal);
+    signal.throwIfAborted();
+    cached = { lossless: worthwhile(cleaned, file) ? cleaned : file };
+    candidates.set(file, cached);
+  }
+  if (level === 'basic') return { blob: cached.lossless, sameAsBasic: false };
+  if (cached.variant?.level === level) {
+    return { blob: cached.variant.blob, sameAsBasic: cached.variant.blob === cached.lossless };
+  }
+
+  const { compressImages } = await import('../../pdf/compress-images');
+  let best = cached.lossless;
+  try {
+    const output = await compressImages(best, COMPRESS_LEVELS[level], signal);
+    if (output && worthwhile(output, best)) best = output;
+  } catch {
+    // If the second parser cannot safely rewrite the document, keep the
+    // validated lossless version. Cancellation must never publish a result.
+    signal.throwIfAborted();
+  }
+  signal.throwIfAborted();
+  cached.variant = { level, blob: best };
+  return { blob: best, sameAsBasic: best === cached.lossless };
+}
 
 export const process: ToolProcessor = async (job) => {
-  const level = parseCompressLevel(job.fields.level);
-  if (level === 'basic') return compressPdf(job);
-
-  // Moderate and Strong rebuild every page as a capped-resolution JPEG so the
-  // output is genuinely smaller; text becomes pixels by design. Page sizes are
-  // preserved, and input limits are unchanged (one unlocked PDF, 100 pages).
   const file = job.files.pdf[0];
-  const settings = COMPRESS_LEVELS[level];
   const controller = new AbortController();
-  let timedOut = false;
+  job.signal.throwIfAborted();
   const cancel = () => controller.abort(job.signal.reason);
   job.signal.addEventListener('abort', cancel, { once: true });
-  const timer = window.setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, rasterTimeoutMs);
-  const signal = controller.signal;
+  const timer = window.setTimeout(() => controller.abort(new ToolError('Processing took too long. Try a smaller PDF.')), 60_000);
   try {
-    const local = await openLocalPdf(file, { signal, maxPages: 100 });
-    try {
-      checkPageCount(local.pageCount, 100);
-      const output = await PDFDocument.create();
-      for (let page = 1; page <= local.pageCount; page += 1) {
-        signal.throwIfAborted();
-        await addRasterPage(output, local, page, signal, [], {
-          maxSide: settings.maxSide,
-          quality: settings.quality,
-          scale: 4,
-        });
-      }
-      const saved = await savePdf(output, `${pdfStem(file.name)}-compressed.pdf`, signal);
-      saved.note = `${settings.label} compression · ${local.pageCount} ${local.pageCount === 1 ? 'page' : 'pages'} · pages rebuilt as images, text not selectable`;
-      const artifacts: ToolResult[] = [];
-      addResult(artifacts, saved);
-      return artifacts;
-    } finally {
-      await local.close().catch(() => {});
-    }
-  } catch (error) {
-    if (timedOut) throw new ToolError('Processing took too long. Try a smaller PDF.');
-    throw error;
+    const { blob } = await prepareCompression(file, parseCompressLevel(job.fields.level), controller.signal);
+    const filename = blob === file ? file.name : `${pdfStem(file.name)}-compressed.pdf`;
+    return [{ blob, filename }];
   } finally {
     window.clearTimeout(timer);
     job.signal.removeEventListener('abort', cancel);

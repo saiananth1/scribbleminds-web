@@ -11,8 +11,8 @@ export class DocumentError extends Error {
   constructor(readonly key: string) { super(key); }
 }
 
-export function decodeText(bytes: Uint8Array) {
-  if (!bytes.length || bytes.length > textLimit) throw new DocumentError('invalid');
+export function decodeText(bytes: Uint8Array, maxBytes = textLimit) {
+  if (!bytes.length || bytes.length > maxBytes) throw new DocumentError('invalid');
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -28,8 +28,13 @@ export class PdfText {
   y = 0;
   readonly characters: Set<number>;
 
-  constructor(readonly document: PDFDocument, readonly font: PDFFont, readonly width = letter[0] as number,
-    readonly height = letter[1] as number) {
+  constructor(
+    readonly document: PDFDocument,
+    readonly font: PDFFont,
+    readonly width = letter[0] as number,
+    readonly height = letter[1] as number,
+    readonly fallback: Map<string, PDFFont> = new Map(),
+  ) {
     this.characters = new Set(font.getCharacterSet());
     this.nextPage();
   }
@@ -40,19 +45,47 @@ export class PdfText {
     this.y = this.height - margin;
   }
 
+  private faceFor(char: string): PDFFont {
+    const face = this.fallback.get(char);
+    if (face) return face;
+    if (this.characters.has(char.codePointAt(0)!)) return this.font;
+    throw new DocumentError('characters');
+  }
+
+  private splitRuns(text: string): { font: PDFFont; text: string }[] {
+    const runs: { font: PDFFont; text: string }[] = [];
+    for (const char of text) {
+      const face = this.faceFor(char);
+      const last = runs.at(-1);
+      if (last?.font === face) last.text += char;
+      else runs.push({ font: face, text: char });
+    }
+    return runs;
+  }
+
+  private measure(text: string, size: number): number {
+    if (!text) return 0;
+    if (!this.fallback.size) return this.font.widthOfTextAtSize(text, size);
+    let width = 0;
+    for (const run of this.splitRuns(text)) {
+      width += run.font.widthOfTextAtSize(run.text, size);
+    }
+    return width;
+  }
+
   wrap(line: string, width: number, size: number): string[] {
     const runs: string[] = [];
     let current = '';
     let used = 0;
     for (const char of line.replace(/\t/g, '    ')) {
-      if (!this.characters.has(char.codePointAt(0)!)) throw new DocumentError('characters');
-      const advance = this.font.widthOfTextAtSize(char, size);
+      const face = this.faceFor(char);
+      const advance = face.widthOfTextAtSize(char, size);
       if (used + advance > width) {
         const space = current.lastIndexOf(' ');
         if (space > 0) {
           runs.push(current.slice(0, space));
           current = current.slice(space + 1);
-          used = this.font.widthOfTextAtSize(current, size);
+          used = this.measure(current, size);
         } else {
           runs.push(current);
           current = '';
@@ -65,17 +98,41 @@ export class PdfText {
     runs.push(current);
     return runs;
   }
+
+  drawLine(line: string, x: number, y: number, size: number) {
+    if (!this.fallback.size) {
+      this.page.drawText(line, { x, y, size, font: this.font });
+      return;
+    }
+    const runs = this.splitRuns(line);
+    if (/^[\p{Script=Arabic}\p{Script=Thaana}. ]+$/u.test(line)) runs.reverse();
+    let left = x;
+    for (const run of runs) {
+      this.page.drawText(run.text, { x: left, y, size, font: run.font });
+      left += run.font.widthOfTextAtSize(run.text, size);
+    }
+  }
 }
 
 export async function textPdf(text: string, signal: AbortSignal) {
   if (!text.trim()) throw new DocumentError('invalid');
   const document = await PDFDocument.create();
-  const writer = new PdfText(document, await document.embedFont(StandardFonts.Helvetica));
+  const regular = await document.embedFont(StandardFonts.Helvetica);
+  const supported = new Set(regular.getCharacterSet());
+  const missing = new Set<string>();
+  for (const char of text) {
+    if (char === '\n' || char === '\t') continue;
+    if (!supported.has(char.codePointAt(0)!)) missing.add(char);
+  }
+  const fallback = missing.size
+    ? await (await import('./csv-fonts')).csvFonts(document, missing, signal)
+    : new Map<string, PDFFont>();
+  const writer = new PdfText(document, regular, letter[0], letter[1], fallback);
   for (const line of text.split('\n')) {
     signal.throwIfAborted();
     for (const wrapped of writer.wrap(line, letter[0] - 2 * margin - 2, fontSize)) {
       if (writer.y - lineHeight < margin) writer.nextPage();
-      if (wrapped.trim()) writer.page.drawText(wrapped, { x: margin, y: writer.y - fontSize, size: fontSize, font: writer.font });
+      if (wrapped.trim()) writer.drawLine(wrapped, margin, writer.y - fontSize, fontSize);
       writer.y -= lineHeight;
     }
   }

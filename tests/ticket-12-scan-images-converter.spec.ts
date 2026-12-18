@@ -86,7 +86,7 @@ test('converter image panel offers orientation and margins with continue links',
   const png = await readFile(new URL('./fixtures/red-and-transparent.png', import.meta.url));
   await pick(page, 'Choose file', [{ name: 'import.png', mimeType: 'image/png', buffer: png }]);
   await expect(page.locator('.converter-scope')).toHaveCount(0);
-  await expect(page.getByText('Convert to PDF:')).toBeVisible();
+  await expect(page.locator('[data-converter-heading]')).toHaveText('Settings');
   await page.getByRole('button', { name: 'Landscape' }).click();
   await page.locator('[data-converter-margin]').selectOption('small');
   await page.getByRole('button', { name: 'Convert file' }).click();
@@ -100,7 +100,7 @@ test('converter shows the PDF output without extra instructions or OCR promises'
   await page.goto('/pdf-tools/pdf-converter/');
   const txt = Buffer.from('hello converter');
   await pick(page, 'Choose file', [{ name: 'note.txt', mimeType: 'text/plain', buffer: txt }]);
-  await expect(page.locator('[data-converter-heading]')).toContainText('Convert to PDF');
+  await expect(page.locator('[data-converter-heading]')).toHaveText('Settings');
   await expect(page.locator('.converter-panel-note')).toHaveCount(0);
   await expect(page.getByText('searchable PDF')).toHaveCount(0);
 });

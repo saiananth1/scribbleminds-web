@@ -10,14 +10,16 @@ const messages = {
 export function documentDefinition(slug: string, format: string, accept: string[], description: string,
   limitations: string[], processorMessages: Record<string, string> = {}) {
   const title = `Convert ${format} to PDF`;
+  const maxBytes = format === 'CSV' ? Number.MAX_SAFE_INTEGER : textLimit;
   return defineTool({
     slug, category: 'pdf', workflow: 'browser',
-    maxTotalBytes: textLimit,
-    inputs: [{ id: 'document', accept, minFiles: 1, maxFiles: 1, maxFileBytes: textLimit }],
+    maxTotalBytes: maxBytes,
+    inputs: [{ id: 'document', accept, minFiles: 1, maxFiles: 1, maxFileBytes: maxBytes }],
     copy: { en: {
       title, description, searchTerms: [`${format.toLowerCase()} to pdf`, 'convert document'],
       processingNote: 'This tool processes files on your device.',
-      limitations: [`Choose a UTF-8 file up to 256 KiB. The PDF can contain up to ${pageLimit} pages.`,
+      limitations: format === 'CSV' ? limitations : [
+        `Choose a UTF-8 file up to 256 KiB. The PDF can contain up to ${pageLimit} pages.`,
         'The built-in font supports Western European text.', ...limitations],
       instructions: [`Choose or drop a ${format} file.`, `Select ${title}.`, 'Download the PDF.'],
       action: title, download: 'Download PDF', success: 'Your PDF is ready to download.',

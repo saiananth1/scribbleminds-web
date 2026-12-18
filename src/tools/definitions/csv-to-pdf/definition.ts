@@ -6,7 +6,8 @@ const base = documentDefinition(
   'CSV',
   ['.csv'],
   'Turn a CSV spreadsheet into a printable PDF table in your browser.',
-  ['Renders up to 200 rows and 12 columns with equal column widths.', 'Long cell values are clipped to fit the table.'],
+  ['Use a comma-separated UTF-8 file. Large tables need more browser memory.'],
+  { characters: 'A cell contains an unsupported character or line break. Check for emoji and multiline values.' },
 );
 
 export default defineTool({
@@ -31,12 +32,12 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Consistent Column Sizing & Overflow Protection',
-            body: 'Columns share the printable page width evenly so tables stay balanced when viewed or printed. Values that exceed the column width or the 48-character limit end in an ellipsis.',
+            body: 'Columns share the printable page width evenly so tables stay balanced when viewed or printed. Long values wrap inside each cell. Extra columns continue on additional pages.',
           },
           {
             icon: 'pdf',
             title: 'Searchable Vector Table Text Across Multiple Pages',
-            body: 'Every cell is drawn using real embedded Helvetica text rather than a flat screenshot, letting colleagues search entries, copy table values, and print clean multi-page reports up to 50 pages.',
+            body: 'Search for currency codes, copy amounts and select text directly in the PDF. The converter embeds extra fonts when needed for symbols such as ₹, ₾ and ៛.',
           },
           {
             icon: 'layers',
@@ -56,8 +57,7 @@ export default defineTool({
         ],
         howToHeading: 'How to Convert a CSV Spreadsheet to PDF for Free',
         howToSteps: [
-          'Drop a valid UTF-8 .csv file (up to 256 KiB) into the upload box, or click Choose CSV to browse your device.',
-          'Check that your spreadsheet contains up to 200 non-empty rows, 12 or fewer columns, and Western European characters.',
+          'Drop a valid UTF-8 .csv file into the upload box, or click Choose CSV to browse your device.',
           'Click Convert CSV to PDF to parse quoted cells and lay out the bordered table locally in your browser.',
           'Download your printable PDF table immediately.',
         ],
@@ -67,12 +67,12 @@ export default defineTool({
           {
             question: 'How many rows, columns, and bytes can CSV to PDF handle?',
             answer:
-              'Each conversion accepts one non-empty UTF-8 .csv file up to 256 KiB, with up to 200 non-empty rows and between 1 and 12 columns. PDF output is capped at 50 US Letter portrait pages; larger datasets should be split into smaller CSV files first.',
+              'There are no fixed CSV size, row, column or PDF page limits. Available memory on your device determines how large a file you can convert.',
           },
           {
             question: 'How does the tool format long cell text and columns?',
             answer:
-              'The usable US Letter width is divided equally across all detected columns, with a bold first row for headers and 0.75 pt borders around every cell. Each cell holds up to 48 characters. Values too wide for the column at 7.5 pt are shortened with an ellipsis (…).',
+              'Long values wrap onto additional lines. Wide tables print in groups of 12 columns. For example, a 15-column sheet prints columns 1–12 first, then columns 13–15.',
           },
           {
             question: 'Are quoted fields with commas and empty rows handled properly?',
@@ -82,7 +82,7 @@ export default defineTool({
           {
             question: 'Which character sets and spreadsheet formats are supported?',
             answer:
-              'Upload comma-separated UTF-8 .csv files containing ASCII or Western European characters supported by the embedded Helvetica fonts. Native .xlsx workbooks, semicolon-separated variants, emoji, and non-Latin scripts are not supported here.',
+              'Use a comma-separated UTF-8 CSV. The converter supports international currency symbols, accented Latin text, Cyrillic and Arabic. Some scripts, emoji and line breaks inside cells are unsupported.',
           },
           {
             question: 'Does Scribbleminds upload my CSV data to the cloud?',

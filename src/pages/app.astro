@@ -1,49 +1,35 @@
 ---
 import CatalogNoResults from '../components/CatalogNoResults.astro';
-import ToolFilter from '../components/ToolFilter.astro';
+import CatalogSearchBar from '../components/CatalogSearchBar.astro';
 import ToolGlyph from '../components/ToolGlyph.astro';
 import Icon from '../components/Icon.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { defaultLocale, localizedPath, messages } from '../i18n';
 import { listTools } from '../tools/catalog';
-import { toolCategories, type ToolDefinition } from '../tools/types';
+import { featuredTools } from '../tools/featured';
+import { toolCategories } from '../tools/types';
 import '../styles/tool-workspace.css';
 import '../styles/catalog-pages.css';
 
 const locale = defaultLocale;
 const tools = listTools(locale);
-const text = messages(locale);
+const { homepage: text, categories } = messages(locale);
+const featuredSlugs = Object.keys(featuredTools);
+const shortcuts = ['pdf', 'image', 'text', 'developer'] as const;
 const bySlug = new Map(tools.map((tool) => [tool.slug, tool]));
-
-const popularSlugs = [
-  'merge-pdf',
-  'compress-pdf',
-  'pdf-converter',
-  'split-pdf',
-  'sign-pdf',
-  'images-to-pdf',
-  'unlock-pdf',
-  'protect-pdf',
-  'pdf-to-jpg',
-  'rotate-pdf-pages',
-  'crop-pdf-pages',
-  'extract-pdf-pages',
-];
-const popular = popularSlugs
+const featured = featuredSlugs
   .map((slug) => bySlug.get(slug))
-  .filter((tool): tool is ToolDefinition => Boolean(tool));
-const popularSet = new Set(popular.map((tool) => tool.slug));
-const more = tools
-  .filter((tool) => !popularSet.has(tool.slug))
-  .sort((a, b) => a.copy[locale].title.localeCompare(b.copy[locale].title, locale));
-const groups = toolCategories.map((category) => ({
-  id: category,
-  heading: text.categories[category].title,
-  items: more.filter((tool) => tool.category === category),
-})).filter(({ items }) => items.length);
-const directorySections = [{ id: 'popular', heading: 'Most Popular PDF Tools', items: popular }, ...groups];
-const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' ');
+  .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
+const searchIndex = tools.map((tool) => ({
+  slug: tool.slug,
+  title: tool.copy[locale].title,
+  description: tool.copy[locale].description,
+  href: localizedPath(`/app/${tool.slug}/`, locale),
+  category: categories[tool.category].title,
+  terms: tool.copy[locale].searchTerms.join(' '),
+}));
+const searchIndexJson = JSON.stringify(searchIndex);
 ---
 <SiteLayout
   title="App workspace"
@@ -57,41 +43,279 @@ const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' '
   <div class="container workspace utility app-home">
     <header class="app-directory-heading">
       <h1>Tool workspace</h1>
-      <ToolFilter label={text.homepage.search} controls={searchableGrids} showLabel={false} />
-      <a class="app-category-jump" href="#app-more-heading">Browse by category <Icon name="arrow" size={18} /></a>
+      <form class="catalog-search-wrap" role="search" data-app-search hidden>
+        <CatalogSearchBar inputId="app-search" controls="app-grid" label={text.search} asReset />
+      </form>
     </header>
-    <p role="status" data-filter-status></p>
-    <CatalogNoResults />
-    {directorySections.map(({ id, heading, items }, index) => (
-      <>
-        {index === 1 && (
-          <nav class="app-directory-categories" aria-labelledby="app-more-heading">
-            <h2 id="app-more-heading" tabindex="-1">More tools</h2>
-            <ul>
-              {groups.map((group) => (
-                <li><a href={`#app-${group.id}-heading`}><Icon name={group.id} size={18} />{group.heading}</a></li>
-              ))}
-            </ul>
-          </nav>
-        )}
-        <section aria-labelledby={`app-${id}-heading`} data-filter-section>
-          <h2 id={`app-${id}-heading`} tabindex="-1">{heading}</h2>
-          <ul class="app-grid" id={`${id}-grid`} role="list">
-            {items.map((tool) => (
-              <li data-keywords={`${text.categories[tool.category].title} ${tool.copy[locale].searchTerms.join(' ')}`}>
-                <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
-                  <ToolGlyph slug={tool.slug} size={40} loading={id === 'popular' ? 'eager' : 'lazy'} />
-                  <span>{tool.copy[locale].title}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </>
-    ))}
+    <section class="tool-results" aria-labelledby="app-results-title">
+      <div class="filters" role="group" aria-label="Filter tools" hidden>
+        <button type="button" data-filter="" aria-pressed="true"><Icon name="trending" size={20} />Popular</button>
+        {shortcuts.map((key) => (
+          <button type="button" class="shortcut" data-filter={categories[key].title} aria-pressed="false">
+            <Icon name={key} size={20} />{categories[key].title.replace(/ tools$/i, '')}
+          </button>
+        ))}
+        <label class="more-categories">
+          <span class="wide">{text.more}</span><span class="narrow">{text.allCategories}</span>
+          <Icon name="chevron" size={14} />
+          <select aria-label="Filter by category">
+            <option value="">{text.popular}</option>
+            {toolCategories.map((key) => <option>{categories[key].title}</option>)}
+          </select>
+        </label>
+        <button type="button" data-filter="saved" aria-pressed="false"><Icon name="bookmark" size={19} />{text.saved}</button>
+      </div>
+      <div class="results-heading">
+        <h2 id="app-results-title">{text.popular}</h2>
+        <p role="status" data-search-status data-locale={locale}></p>
+      </div>
+      <CatalogNoResults />
+      <ul class="app-grid" id="app-grid" role="list" aria-labelledby="app-results-title">
+        {featured.map((tool) => (
+          <li>
+            <article class="app-card" data-slug={tool.slug}>
+              <ToolGlyph slug={tool.slug} size={40} loading="eager" />
+              <a class="app-card-link" href={localizedPath(`/app/${tool.slug}/`, locale)}>{tool.copy[locale].title}</a>
+              <button hidden type="button" class="app-card-save" data-save aria-pressed="false" aria-label={`${text.save} ${tool.copy[locale].title}`}>
+                <Icon name="bookmark" size={18} />
+              </button>
+            </article>
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="button secondary more-results" hidden>Show more tools</button>
+    </section>
   </div>
   <WorkspaceRail slug="" category="pdf" locale={locale} active={null} />
 </SiteLayout>
+<script type="application/json" id="app-search-index" set:html={searchIndexJson} />
+<script>
+  import { toolIconPath } from '../tools/tool-icon';
+  import { messages, type Locale } from '../i18n';
+
+  const form = document.querySelector<HTMLFormElement>('[data-app-search]');
+  const grid = document.querySelector<HTMLUListElement>('#app-grid');
+  const filters = document.querySelector<HTMLElement>('.app-home .filters');
+  if (form && grid && filters) {
+    const input = form.querySelector<HTMLInputElement>('input')!;
+    const clear = form.querySelector<HTMLButtonElement>('.search-clear')!;
+    const heading = document.querySelector<HTMLHeadingElement>('#app-results-title')!;
+    const status = document.querySelector<HTMLElement>('[data-search-status]')!;
+    const empty = document.querySelector<HTMLElement>('[data-no-results]')!;
+    const emptyQuery = empty.querySelector<HTMLElement>('[data-no-results-query]')!;
+    const emptyAlt = empty.querySelector<HTMLElement>('[data-no-results-alt]')!;
+    const suggestLabel = empty.querySelector<HTMLElement>('[data-no-results-suggest-label]');
+    const suggestions = empty.querySelector<HTMLUListElement>('[data-no-results-suggestions]');
+    const clearEmpty = empty.querySelector<HTMLButtonElement>('[data-no-results-clear]');
+    const more = document.querySelector<HTMLButtonElement>('.app-home .more-results')!;
+    const locale = status.dataset.locale as Locale;
+    const text = messages(locale).homepage;
+    const normalize = (value: string) => value.toLocaleLowerCase(locale).normalize('NFKD').replace(/\p{M}+/gu, '');
+    const index = JSON.parse(document.querySelector<HTMLScriptElement>('#app-search-index')!.textContent!) as
+      { slug: string; title: string; description: string; href: string; category: string; terms: string }[];
+    const entries = index.map((entry) => ({
+      ...entry,
+      search: normalize([entry.title, entry.description, entry.terms, entry.category].join(' ')),
+    }));
+    const buttons = Array.from(filters.querySelectorAll<HTMLButtonElement>('[data-filter]'));
+    const select = filters.querySelector('select')!;
+    const featuredNodes = [...grid.children];
+    const storageKey = 'scribbleminds.savedTools';
+    const saved = new Set<string>();
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+      if (Array.isArray(stored)) entries.forEach(({ slug }) => { if (stored.includes(slug)) saved.add(slug); });
+    } catch { /* Saving still works for this visit when browser storage is disabled. */ }
+    const pageSize = 24;
+    let currentMatches: typeof entries = [];
+    let scope = '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    function syncBookmark(item: Element) {
+      const slug = item.querySelector('article')!.dataset.slug!;
+      const button = item.querySelector<HTMLButtonElement>('[data-save]')!;
+      const label = (saved.has(slug) ? text.unsave : text.save) + ' ' + item.querySelector('a')!.textContent;
+      button.setAttribute('aria-pressed', String(saved.has(slug)));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.hidden = false;
+    }
+
+    function buildCard(entry: (typeof entries)[number]) {
+      const item = featuredNodes[0].cloneNode(true) as HTMLLIElement;
+      item.querySelector('article')!.dataset.slug = entry.slug;
+      const img = item.querySelector('img')!;
+      img.src = toolIconPath(entry.slug);
+      img.loading = 'lazy';
+      const link = item.querySelector('a')!;
+      link.href = entry.href;
+      link.textContent = entry.title;
+      syncBookmark(item);
+      return item;
+    }
+
+    function showPage() {
+      const start = grid!.childElementCount;
+      grid!.append(...currentMatches.slice(start, start + pageSize).map(buildCard));
+      more.hidden = grid!.childElementCount >= currentMatches.length;
+      if (start) grid!.children[start].querySelector('a')!.focus();
+    }
+
+    function filter() {
+      const query = normalize(input.value).trim();
+      const terms = query.match(/[\p{L}\p{N}]+/gu) ?? [];
+      const searching = terms.length > 0;
+      const popular = !searching && !scope;
+      clear.hidden = !input.value;
+      buttons.forEach((button) => button.setAttribute('aria-pressed', String(!searching && button.dataset.filter === scope)));
+      select.value = scope === 'saved' ? '' : scope;
+      const category = select.value;
+      const shortcut = buttons.some((button) => button.dataset.filter === category);
+      filters!.querySelector('.wide')!.textContent = !shortcut ? category : text.more;
+      filters!.querySelector('.narrow')!.textContent = category || text.allCategories;
+      select.parentElement!.classList.toggle('selected', !!category);
+      select.parentElement!.classList.toggle('extra', !shortcut);
+      heading.parentElement!.classList.toggle('visually-hidden', popular);
+      if (popular) {
+        more.hidden = true;
+        currentMatches = [];
+        heading.textContent = text.popular;
+        status.textContent = '';
+        empty.hidden = true;
+        featuredNodes.forEach(syncBookmark);
+        grid!.replaceChildren(...featuredNodes);
+        return;
+      }
+      if (searching) {
+        currentMatches = entries.filter((entry) => terms.every((term) => entry.search.includes(term)));
+        const rank = (title: string) => normalize(title).includes(query) ? 2 :
+          Number(terms.every((term) => normalize(title).includes(term)));
+        currentMatches.sort((a, b) => rank(b.title) - rank(a.title));
+      } else {
+        currentMatches = entries.filter((entry) => scope === 'saved' ? saved.has(entry.slug) : entry.category === scope);
+      }
+      heading.textContent = searching ? text.results : scope === 'saved' ? text.saved : scope;
+      status.textContent = '';
+      const noMatches = currentMatches.length === 0;
+      const showEmpty = !popular && noMatches && (searching || scope === 'saved');
+      empty.hidden = !showEmpty;
+      if (clearEmpty) clearEmpty.hidden = !searching;
+      if (searching && noMatches) {
+        emptyQuery.hidden = false;
+        emptyAlt.hidden = true;
+        emptyQuery.textContent = text.noResultsFor(input.value.trim() || input.value);
+        if (suggestions && terms.length) {
+          suggestions.replaceChildren();
+          const ranked = entries
+            .map((entry) => ({
+              entry,
+              score: terms.filter((term) => entry.search.includes(term)).length,
+            }))
+            .filter((row) => row.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 4);
+          for (const { entry } of ranked) {
+            const li = document.createElement('li');
+            const a = document.createElement('a');
+            a.className = 'catalog-no-results__suggestion';
+            a.href = entry.href;
+            const img = document.createElement('img');
+            img.src = toolIconPath(entry.slug);
+            img.width = 36;
+            img.height = 36;
+            img.alt = '';
+            img.className = 'tool-glyph file-icon';
+            img.loading = 'lazy';
+            a.append(img, document.createTextNode(entry.title));
+            li.append(a);
+            suggestions.append(li);
+          }
+          const show = ranked.length > 0;
+          suggestions.hidden = !show;
+          if (suggestLabel) suggestLabel.hidden = !show;
+        }
+      } else if (scope === 'saved' && noMatches) {
+        emptyQuery.hidden = true;
+        emptyAlt.hidden = false;
+        emptyAlt.textContent = text.noSaved;
+        if (suggestions) suggestions.hidden = true;
+        if (suggestLabel) suggestLabel.hidden = true;
+      } else {
+        emptyQuery.hidden = false;
+        emptyAlt.hidden = true;
+        if (suggestions) { suggestions.hidden = true; suggestions.replaceChildren(); }
+        if (suggestLabel) suggestLabel.hidden = true;
+      }
+      grid!.replaceChildren();
+      showPage();
+    }
+
+    function choose(value: string) {
+      clearTimeout(timer);
+      input.value = '';
+      scope = value;
+      filter();
+    }
+    buttons.forEach((button) => button.addEventListener('click', () => choose(button.dataset.filter!)));
+    select.addEventListener('change', () => choose(select.value));
+    grid.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest('[data-save]');
+      if (!button) return;
+      const item = button.closest('li')!;
+      const slug = item.querySelector('article')!.dataset.slug!;
+      if (saved.has(slug)) saved.delete(slug);
+      else saved.add(slug);
+      try { localStorage.setItem(storageKey, JSON.stringify([...saved])); } catch { /* Session only. */ }
+      syncBookmark(item);
+      if (scope === 'saved') {
+        const idx = [...grid.children].indexOf(item);
+        currentMatches = currentMatches.filter((entry) => entry.slug !== slug);
+        item.remove();
+        if (currentMatches.length > grid.childElementCount) grid.append(buildCard(currentMatches[grid.childElementCount]));
+        more.hidden = grid.childElementCount >= currentMatches.length;
+        status.textContent = '';
+        empty.hidden = currentMatches.length > 0;
+        if (currentMatches.length === 0) {
+          emptyQuery.hidden = true;
+          emptyAlt.hidden = false;
+          emptyAlt.textContent = text.noSaved;
+          if (clearEmpty) clearEmpty.hidden = true;
+        }
+        const next = grid.children[idx] ?? grid.lastElementChild;
+        (next?.querySelector<HTMLButtonElement>('[data-save]') ?? buttons.at(-1)!).focus();
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.activeElement === input) form.reset();
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey ||
+        (event.target as Element).closest('input, textarea, select, [contenteditable]')) return;
+      event.preventDefault();
+      input.focus();
+    });
+    more.addEventListener('click', showPage);
+    clearEmpty?.addEventListener('click', () => form.reset());
+    form.addEventListener('reset', (event) => {
+      event.preventDefault();
+      input.value = '';
+      input.focus();
+      clearTimeout(timer);
+      filter();
+    });
+    input.addEventListener('input', () => {
+      scope = '';
+      clearTimeout(timer);
+      timer = setTimeout(filter, 120);
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearTimeout(timer);
+      filter();
+      if (input.value.trim() && currentMatches[0]) window.location.href = currentMatches[0].href;
+    });
+    filters.hidden = form.hidden = false;
+    filter();
+  }
+</script>
 <style>
   .app-home {
     max-inline-size: 72rem;
@@ -100,57 +324,30 @@ const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' '
   }
   .app-directory-heading {
     display: grid;
-    align-items: end;
-    gap: 16px 32px;
-    padding-block-end: 12px;
-    border-block-end: 1px solid var(--line-strong);
+    justify-items: center;
+    text-align: center;
+    gap: 20px;
+    padding-block: clamp(8px, 1.5vw, 16px) clamp(20px, 3vw, 28px);
   }
-  .app-directory-heading h1 { font-size: var(--tool-title); font-weight: 650; letter-spacing: -.045em; line-height: 1.15; }
-  .app-home :global(.catalog-search-wrap) { margin: 0; }
+  .app-directory-heading h1 {
+    font-size: var(--tool-title);
+    font-weight: 650;
+    letter-spacing: -.045em;
+    line-height: 1.15;
+    max-inline-size: 20ch;
+  }
+  .app-home :global(.catalog-search-wrap) {
+    inline-size: min(100%, 38rem);
+    margin: 0;
+  }
   .app-home :global(.search-field--catalog) { background: var(--canvas); }
-  .app-category-jump {
-    display: inline-flex;
-    align-items: center;
-    justify-self: start;
-    gap: 8px;
-    min-block-size: var(--touch);
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-  .app-category-jump svg { transform: rotate(90deg); }
-  .app-home.is-filter-active .app-category-jump,
-  .app-home.is-filter-active .app-directory-categories { display: none; }
-  .app-home [data-filter-status]:not(:empty) { margin-block-start: 12px; color: var(--muted); }
-  .app-home section, .app-directory-categories, .app-home .catalog-no-results { margin-block-start: 32px; }
-  .app-home.is-filter-active section h2 { font-size: 1.125rem; }
-  .app-home h2 {
+  .app-home .filters :is(button, label) { border-radius: 0; }
+  .app-home .tool-results { margin-block-start: 4px; }
+  .app-home .results-heading h2 {
     font-size: 1.375rem;
     font-weight: 620;
     letter-spacing: -0.02em;
-    margin-block-end: 16px;
   }
-  .app-directory-categories ul {
-    list-style: none;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .app-directory-categories a {
-    border-radius: var(--radius-control);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: var(--touch);
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong);
-    background: var(--canvas);
-    text-decoration: none;
-    color: var(--ink);
-    font-size: 0.875rem;
-  }
-  .app-directory-categories a svg { color: var(--primary); }
-  .app-directory-categories a:hover { border-color: var(--primary); background: var(--hover); }
   .app-grid {
     list-style: none;
     margin: 0;
@@ -159,34 +356,55 @@ const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' '
     gap: 12px;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   }
-
   .app-card {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 16px;
+    padding: 14px 10px 14px 16px;
     block-size: 100%;
     min-block-size: 72px;
     background: var(--canvas);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     color: var(--ink);
-    text-decoration: none;
     font-weight: 550;
-    transition: border-color var(--ease), background-color var(--ease);
     font-size: 0.9375rem;
+    transition: border-color var(--ease), background-color var(--ease);
   }
-  .app-card:is(:hover, :focus-visible) {
+  .app-card:is(:hover, :focus-within) {
     border-color: var(--primary);
     background: var(--hover);
   }
+  .app-card-link {
+    flex: 1;
+    min-inline-size: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+  .app-card-link::after { content: ''; position: absolute; inset: 0; }
+  .app-card-save {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 38px;
+    block-size: 38px;
+    margin-inline-end: -2px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: #78859c;
+  }
+  .app-card-save:is(:hover, :focus-visible) { background: var(--canvas); color: var(--primary); }
+  .app-card-save[aria-pressed='true'] { color: var(--primary); }
+  .app-card-save[aria-pressed='true'] :global(svg) { fill: currentColor; }
   @media (min-width: 360px) and (max-width: 39.99rem) {
     .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .app-card { padding: 12px; gap: 8px; font-size: 0.875rem; }
+    .app-card { padding: 10px 6px 10px 10px; gap: 6px; font-size: 0.875rem; }
     .app-card :global(.app-glyph) { inline-size: 28px; block-size: 28px; }
-  }
-  @media (min-width: 64rem) {
-    .app-directory-heading { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 4px; }
-    .app-category-jump { grid-column: 2; }
+    .app-card-save { inline-size: 32px; block-size: 36px; margin-inline-end: -2px; }
   }
 </style>

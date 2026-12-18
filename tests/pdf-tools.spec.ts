@@ -124,6 +124,7 @@ test('a guest splits PDF ranges into separate files and can correct an invalid r
   await expect(page.locator('[data-split-preview]')).toContainText('1 to 4');
   await page.getByRole('button', { name: 'Split PDF' }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
+  await expect(page.getByLabel('Page ranges')).toHaveAttribute('aria-invalid', 'true');
   await page.getByLabel('Page ranges').fill('3-4; 1');
   await page.getByRole('button', { name: 'Split PDF' }).click();
   const links = page.getByRole('link', { name: /Download PDF/ });
@@ -147,6 +148,10 @@ for (const { slug, action, settings, added } of [
     await pick(page, 'Choose PDF', [await sourcePdf('source.pdf', ['First page', 'Second page'])]);
     await page.getByLabel(settings[0], { exact: true }).fill(settings[1]);
     await page.getByRole('button', { name: action }).click();
+    const confirmation = page.locator('[data-pdf-ready]');
+    await expect(confirmation).toContainText('PDF ready');
+    const actions = page.locator('[data-compress-download-split]');
+    expect(Math.abs((await actions.boundingBox())!.width - (await confirmation.boundingBox())!.width)).toBeLessThan(2);
     const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
     const pages = await readPages(result.bytes);
     expect(pages.map(({ text }) => text[0])).toEqual(['First page', 'Second page']);
@@ -187,9 +192,10 @@ function watchFileTraffic(page: Page) {
     const workerModule = url.pathname === '/node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs';
     const asset = viteClient || /^\/_astro\/[\w.-]+\.(?:mjs|js|woff2)$/.test(url.pathname)
       || /^\/pdf-assets\/(?:cmaps|iccs|standard_fonts|wasm)\/[\w.-]+$/.test(url.pathname)
+      || /^\/icons\/tools\/[\w-]+\.svg$/.test(url.pathname)
       || /^\/(?:@id\/__x00__|@vite\/|src\/tools\/|node_modules\/|@fs\/).+\.(?:js|mjs|ts|astro|woff2)$/.test(url.pathname);
     const query = [...url.searchParams].every(([name, value]) => ((name === 'import' || (workerModule && name === 'url')) && !value)
-      || (name === 't' && /^\d+$/.test(value)) || (name === 'v' && /^[a-f0-9]{8}$/.test(value)));
+      || (name === 't' && /^\d+$/.test(value)) || (name === 'v' && /^(?:[a-f0-9]{8}|\d+)$/.test(value)));
     if (url.origin !== origin || request.method() !== 'GET' || request.postData() || !asset || !query) {
       unexpected.push(`${request.method()} ${request.url()}`);
     }
@@ -260,12 +266,14 @@ test('a guest extracts the original JPEG bytes when an image resource is support
 test('extract-images landing explains supported JPEGs, and a text-only PDF gets page-render guidance', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/pdf-tools/extract-pdf-images/');
-  await expect(page).toHaveTitle('Extract Images from PDF — Original Embedded JPEGs | Scribbleminds');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /without re-encoding/);
+  await expect(page).toHaveTitle('Pull Photos from a PDF — Save Each JPEG | Scribbleminds');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /original stored quality/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Extract Images from PDF');
   await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
-  await expect(page.getByRole('table')).toContainText('grayscale JPEG');
-  await expect(page.getByRole('table')).toContainText('PDF to JPG or PDF to PNG');
+  await expect(page.getByText('The tool copies photos the PDF stores as JPEGs.', { exact: false })).toBeVisible();
+  for (const format of ['jpg', 'png']) {
+    await expect(page.locator('#whole-page-instead').locator('..').locator(`a[href="/pdf-tools/pdf-to-${format}/"]`).first()).toBeVisible();
+  }
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   const [, faq] = jsonLd['@graph'];
   expect(faq.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
@@ -383,4 +391,72 @@ test('crop handles work from the keyboard and warn before over-constrained runs'
   ]);
   await expect(page.locator('[data-crop-applied]')).toContainText('Cropped 2 pages by 10% top');
   expect(uploads).toEqual([]);
+});
+
+test('organizer single-PDF results expose Export As, Print, Delete, and icon-tile continue links without 320px overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/app/merge-pdf/');
+  await pick(page, 'Choose PDFs', [
+    await sourcePdf('a.pdf', ['One']),
+    await sourcePdf('b.pdf', ['Two']),
+  ]);
+  await page.getByRole('button', { name: 'Merge PDFs' }).click();
+
+  const results = page.locator('[data-results]');
+  const secondaryRow = results.locator('.editor-secondary-row');
+  await expect(secondaryRow).toBeVisible();
+  await expect(secondaryRow.getByRole('button', { name: 'Export As' })).toBeVisible();
+  await expect(secondaryRow.getByRole('button', { name: /Print result/ })).toBeVisible();
+  await expect(secondaryRow.getByRole('button', { name: 'Delete result' })).toBeVisible();
+
+  // Export As menu opens with JPG and PNG items and fits cleanly inside 320px.
+  await secondaryRow.getByRole('button', { name: 'Export As' }).click();
+  const menu = secondaryRow.locator('[data-compress-export-menu]');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Image (.jpg)' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Image (.png)' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  // Export As PNG downloads a ZIP for the 2-page merged PDF.
+  const [exported] = await Promise.all([
+    page.waitForEvent('download'),
+    menu.getByRole('menuitem', { name: 'Image (.png)' }).click(),
+  ]);
+  expect(exported.suggestedFilename()).toMatch(/merged.*png-pages\.zip$/);
+
+  // Icon-tile continue links preserve accessible names and app routes.
+  const continueNav = results.locator('.pdf-result-continue');
+  await expect(continueNav.locator('.pdf-continue-tile svg')).toHaveCount(3);
+  await expect(continueNav.getByRole('link', { name: 'Reorder pages' })).toHaveAttribute('href', '/app/organize-pdf/');
+
+  // Delete icon triggers Start over, clearing results and hiding the export row.
+  await secondaryRow.getByRole('button', { name: 'Delete result' }).click();
+  await expect(results).toBeHidden();
+  await expect(secondaryRow).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Choose PDFs', exact: true })).toBeVisible();
+});
+
+test('extract-pdf-pages separate mode promotes Download all (.zip) and keeps per-file links compact', async ({ page }) => {
+  await page.goto('/app/extract-pdf-pages/');
+  await pick(page, 'Choose PDF', [await sourcePdf('deck.pdf', ['Alpha', 'Beta', 'Gamma'])]);
+  await page.getByRole('checkbox', { name: 'Select page 1' }).check();
+  await page.getByRole('checkbox', { name: 'Select page 3' }).check();
+  await page.getByRole('radio', { name: /Separate PDF for each chosen page/ }).check();
+  await page.getByRole('button', { name: 'Extract selected pages' }).click();
+
+  const results = page.locator('[data-results]');
+  await expect(results).toBeVisible();
+  const zipBtn = results.locator('.pdf-result-zip button');
+  await expect(zipBtn).toBeVisible();
+  await expect(zipBtn).toHaveClass(/\bbutton\b/);
+  await expect(zipBtn).not.toHaveClass(/\bsecondary\b/);
+
+  const fileLinks = results.locator('[data-downloads] a');
+  await expect(fileLinks).toHaveCount(2);
+  await expect(fileLinks.nth(0)).toHaveClass(/\bbutton\b/);
+  await expect(fileLinks.nth(0)).toHaveClass(/\bsecondary\b/);
+  await expect(fileLinks.nth(1)).toHaveClass(/\bsecondary\b/);
+
+  // Single-PDF Export As / Print / Delete row stays hidden for multi-file outputs.
+  await expect(results.locator('.editor-secondary-row')).toBeHidden();
 });

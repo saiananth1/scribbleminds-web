@@ -12,6 +12,8 @@
     const status = workspace.querySelector<HTMLElement>('[data-status]');
     const errorEl = workspace.querySelector<HTMLElement>('[data-error]');
     const stage = workspace.querySelector<HTMLElement>('.pdf-grid-stage');
+    const sidebar = workspace.querySelector<HTMLElement>('.pdf-studio-sidebar');
+    const sidebarActions = sidebar?.querySelector<HTMLElement>('.pdf-studio-actions');
     if (!list || !status || !stage) return;
     const panel = document.createElement('div');
     panel.setAttribute('data-merge-tally', '');
@@ -25,7 +27,11 @@
     warn.setAttribute('data-merge-warn', '');
     warn.hidden = true;
     panel.append(tally, hint, warn);
-    stage.insertBefore(panel, list);
+    if (sidebar && sidebarActions) {
+      sidebar.insertBefore(panel, sidebarActions);
+    } else {
+      stage.insertBefore(panel, list);
+    }
     const update = (): void => {
       const rows: HTMLElement[] = Array.from(list.querySelectorAll<HTMLElement>(':scope > li:not(.pdf-add-card-item)'));
       const count: number = rows.length;
@@ -82,9 +88,10 @@
   .merge-wrap :global([data-merge-tally]) {
     display: grid;
     gap: 6px;
-    margin: 12px 0;
+    margin: 0;
     padding: 10px 12px;
     border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
     background: var(--canvas-softer);
     font-size: 0.875rem;
     line-height: 1.5;

@@ -103,16 +103,13 @@ test('zip-to-pdf test fixture runs through the real controls: separate PDFs in a
   await page.locator('input[type=file]').setInputFiles(sampleZip);
   await page.getByRole('button', { name: 'Convert ZIP to PDFs', exact: true }).click();
 
-  // Unsupported entries are named while the batch still succeeds. Scoped to the
-  // workspace error slot, because the landing guide quotes the same warning.
+  // Three RTFs and readme.txt convert; the fixture's malformed scan.png stub is skipped cleanly.
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(4, { timeout: 270_000 });
   await expect(page.locator('[data-generic-workspace] [data-error]')).toContainText(
-    'Skipped 2 unsupported files: scan.png, readme.txt',
-    { timeout: 270_000 },
+    'Skipped “scan.png”: it could not be converted.',
   );
-  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(3);
 
-  // Each download is its own one-page PDF with the probe's text and page size.
-  // (Byte sizes are not asserted live: names, pages, dimensions and text are the contract.)
+  // Each RTF download is its own one-page PDF with the probe's text and page size.
   for (const expected of expectedOutputs) {
     const buffer = await downloadPdf(page, expected.file);
     const pages = await pdfPages(buffer);
@@ -120,8 +117,10 @@ test('zip-to-pdf test fixture runs through the real controls: separate PDFs in a
     expect(pages[0]).toMatchObject({ width: 612, height: 792 });
     expect(pages[0].text).toContain(expected.marker);
   }
+  const readmePdf = await downloadPdf(page, 'readme.pdf');
+  expect((await pdfPages(readmePdf))[0].text).toContain('Plain notes.');
 
-  // Download all bundles the three PDFs into <archive>-pages.zip.
+  // Download all bundles all four PDFs into <archive>-pages.zip.
   const [bundle] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download all (.zip)', exact: true }).click(),
@@ -130,6 +129,29 @@ test('zip-to-pdf test fixture runs through the real controls: separate PDFs in a
   const bundled = await readFile((await bundle.path())!);
   expect(bundled.subarray(0, 2).toString()).toBe('PK');
   for (const expected of expectedOutputs) expect(bundled.includes(expected.file)).toBe(true);
+  expect(bundled.includes('readme.pdf')).toBe(true);
+
+  // A ZIP with valid PNG, TXT, CSV, and HTML files converts every entry without skips.
+  const validPng = await readFile(fileURLToPath(new URL('./fixtures/red-and-transparent.png', import.meta.url)));
+  const mixedFastZip = craftZip([
+    { name: 'photo.png', data: validPng },
+    { name: 'notes.txt', data: Buffer.from('Zip text check') },
+    { name: 'sheet.csv', data: Buffer.from('Item,Qty\nPaper,4\n') },
+    { name: 'page.html', data: Buffer.from('<!doctype html><html><body><p>Zip html check</p></body></html>') },
+  ]);
+  await page.goto('/app/zip-to-pdf/');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'bundle.zip',
+    mimeType: 'application/zip',
+    buffer: mixedFastZip,
+  });
+  await page.getByRole('button', { name: 'Convert ZIP to PDFs', exact: true }).click();
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(4, { timeout: 30_000 });
+  await expect(page.locator('[data-generic-workspace] [data-error]')).toBeEmpty();
+  expect((await pdfPages(await downloadPdf(page, 'photo.pdf')))).toHaveLength(1);
+  expect((await pdfPages(await downloadPdf(page, 'notes.pdf')))[0].text).toContain('Zip text check');
+  expect((await pdfPages(await downloadPdf(page, 'sheet.pdf')))[0].text).toContain('Paper');
+  expect((await pdfPages(await downloadPdf(page, 'page.pdf')))[0].text).toContain('Zip html check');
 
   expect(apiTraffic).toEqual([]);
 });
@@ -155,8 +177,8 @@ test('zip-to-pdf refusal paths: empty archive, unsupported-only archive and encr
     name: 'unsupported.zip',
     mimeType: 'application/zip',
     buffer: craftZip([
-      { name: 'readme.txt', data: Buffer.from('plain text only\n') },
-      { name: 'scan.png', data: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) },
+      { name: 'draft.pages', data: Buffer.from('unsupported pages file\n') },
+      { name: 'report.hwp', data: Buffer.from('unsupported hwp file\n') },
     ]),
   });
   await page.getByRole('button', { name: 'Convert ZIP to PDFs', exact: true }).click();

@@ -1,5 +1,6 @@
 import type { Locale } from '../i18n';
-import { headerFooterContinueTargets } from './continue-links';
+import { continueTargetsFor, headerFooterContinueTargets } from './continue-links';
+import { attachEditorExportActions, type EditorExportActions } from './pdf/editor-export-actions';
 import { loadWorkbenchSuite } from './suite/loader';
 import { appendWorkbenchContinue } from './workbench-continue';
 import { defaultZoomIndexFor, releaseFilePreview, renderFilePreview, showAppWorkspaceUrl } from './tool-workspace';
@@ -19,6 +20,74 @@ type WorkbenchStage = 'landing' | 'app-empty' | 'workspace';
 const PREVIEW_MAX_LINES = 600;
 const PREVIEW_MAX_CHARS = 120_000;
 
+async function attachSimpleStampPreview(
+  slug: 'pdf-bates' | 'pdf-add-date',
+  stage: HTMLElement,
+  form: HTMLFormElement,
+  collectValues: () => Record<string, unknown>,
+): Promise<void> {
+  const [{ StandardFonts }, { stampLabelText, textUnits }, { textLayer, addLine }] = await Promise.all([
+    import('pdf-lib'),
+    import('./pdf/page-layout'),
+    import('./pdf/preview-text'),
+  ]);
+  const bates = slug === 'pdf-bates';
+  const attr = bates ? 'data-bates-stamp-preview' : 'data-date-stamp-preview';
+  const fill = bates ? '#262626' : '#333333';
+
+  const paintPaper = (paper: HTMLElement, fallbackIndex: number) => {
+    const width = Number(paper.dataset.width);
+    const height = Number(paper.dataset.height);
+    if (!width || !height) return;
+    const values = collectValues();
+    const prefix = stampLabelText(values.text || (bates ? 'DOC' : new Date().toISOString().slice(0, 10)));
+    const pageNumber = Number(paper.dataset.pageNumber) || fallbackIndex + 1;
+    const text = bates ? `${prefix}-${String(pageNumber).padStart(5, '0')}` : prefix;
+    const existing = paper.querySelector<SVGSVGElement>(`[${attr}]`);
+    if (!text.trim()) {
+      existing?.remove();
+      return;
+    }
+    if (existing && existing.textContent === text) return;
+    const inset = Math.min(20, width * 0.1);
+    const units = Math.max(textUnits(text, StandardFonts.HelveticaBold), 0.001);
+    const size = Math.min(10, (width - 2 * inset) / units, height * 0.15);
+    const length = units * size;
+    const x = Math.max(inset, Math.min(width - (bates ? 160 : 120), width - inset - length));
+    const y = bates ? Math.min(20, height * 0.2) : height - Math.min(28, height * 0.3);
+    const svg = existing ?? textLayer({ width, height });
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute(attr, '');
+    svg.replaceChildren();
+    const label = addLine(svg, text, x, height - y, size, length);
+    label.setAttribute('fill', fill);
+    label.setAttribute('font-weight', '700');
+    if (!existing) paper.append(svg);
+  };
+
+  const repaint = () => {
+    const papers = [...stage.querySelectorAll<HTMLElement>('.preview-paper')];
+    papers.forEach((paper, idx) => paintPaper(paper, idx));
+  };
+
+  form.addEventListener('input', repaint);
+  form.addEventListener('change', repaint);
+  form.addEventListener('reset', () => queueMicrotask(repaint));
+
+  new MutationObserver((records) => {
+    for (const { target, addedNodes } of records) {
+      if (!(target instanceof Element) || !target.matches('.preview-pages')) continue;
+      const papers = [...stage.querySelectorAll<HTMLElement>('.preview-paper')];
+      for (const node of addedNodes) {
+        const paper = node instanceof Element ? node.querySelector<HTMLElement>('.preview-paper') : null;
+        if (paper) paintPaper(paper, Math.max(0, papers.indexOf(paper)));
+      }
+    }
+  }).observe(stage, { childList: true, subtree: true });
+
+  repaint();
+}
+
 export function mountWorkbench(form: HTMLFormElement): void {
   const rawConfig = form.dataset.workbenchTool;
   if (!rawConfig) return;
@@ -37,10 +106,13 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const fileLabel = form.querySelector<HTMLElement>('[data-wb-file-label]');
   const pdfPreview = form.querySelector<HTMLElement>('[data-wb-preview]');
   const previewMeta = pdfPreview?.querySelector<HTMLElement>('[data-generic-meta]');
+  const fileTabs = form.querySelector<HTMLElement>('[data-wb-file-tabs]');
   const importInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-import]');
   const shell = form.closest<HTMLElement>('.wb-shell');
   const appMode = form.dataset.wbApp === 'true';
   const developerTool = form.dataset.wbCategory === 'developer';
+  const pdfTool = form.dataset.wbCategory === 'pdf';
+  const pdfResultHost = outputActionsEl.closest<HTMLElement>('.wb-pdf-result');
 
   let stage: WorkbenchStage = appMode ? (form.dataset.wbStage === 'app-empty' ? 'app-empty' : 'workspace') : 'landing';
   let selectedFiles: File[] = [];
@@ -52,6 +124,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
   let runId = 0;
   let editVersion = 0;
   let stampPreviewReady: Promise<void> | undefined;
+  let exportActions: EditorExportActions | undefined;
 
   const setStage = (next: WorkbenchStage, focusWorkspace = false) => {
     stage = next;
@@ -147,6 +220,11 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
   const renderOutput = (res: WorkbenchOutput) => {
     revokeUrls();
+    exportActions?.clear();
+    const readyTitle = outputMetaEl.closest('.wb-stamp-confirmation')?.querySelector('.wb-stamp-title');
+    if (readyTitle) {
+      readyTitle.textContent = res.downloads?.some(item => /\.pdf$/i.test(item.filename)) ? 'PDF ready' : 'Result ready';
+    }
     outputMetaEl.textContent = res.meta ?? '';
     outputMetaEl.hidden = !res.meta;
     outputStageEl.replaceChildren();
@@ -225,13 +303,8 @@ export function mountWorkbench(form: HTMLFormElement): void {
         link.textContent = res.downloads.length === 1 ? 'Download' : `Download ${item.filename}`;
         outputActionsEl.append(link);
 
-        if (config.slug === 'pdf-header-footer') {
-          link.textContent = 'Download PDF';
-          const resultHost = outputActionsEl.closest<HTMLElement>('.wb-pdf-result');
-          if (resultHost && !resultHost.querySelector('[data-compress-continue]')) {
-            appendWorkbenchContinue(resultHost, headerFooterContinueTargets, appMode);
-          }
-        }
+        if (readyTitle && res.downloads.length === 1 && /\.pdf$/i.test(item.filename)) link.textContent = 'Download PDF';
+        else if (readyTitle && res.downloads.length === 1 && /\.zip$/i.test(item.filename)) link.textContent = 'Download all (.zip)';
 
         if (item.previewKind === 'img') {
           const img = document.createElement('img');
@@ -254,6 +327,18 @@ export function mountWorkbench(form: HTMLFormElement): void {
           outputStageEl.append(video);
         }
       }
+      const pdfDownload = res.downloads.find(
+        (item) => item.blob.type === 'application/pdf' || /\.pdf$/i.test(item.filename),
+      );
+      if (exportActions && pdfDownload) {
+        exportActions.setResult(pdfDownload.blob, pdfDownload.filename);
+      }
+      if (pdfDownload && pdfResultHost && !pdfResultHost.querySelector('[data-compress-continue]')) {
+        const targets = config.slug === 'pdf-header-footer'
+          ? headerFooterContinueTargets
+          : continueTargetsFor([pdfDownload]).filter((t) => t.slug !== config.slug);
+        if (targets.length) appendWorkbenchContinue(pdfResultHost, targets, appMode);
+      }
     }
 
     if (res.document) {
@@ -275,6 +360,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     runId += 1;
     editVersion += 1;
     revokeUrls();
+    exportActions?.clear();
     outputMetaEl.textContent = '';
     outputMetaEl.hidden = true;
     outputActionsEl.replaceChildren();
@@ -303,7 +389,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
       const result = await processor(config.slug, collectValues(), selectedFiles);
       if (currentId !== runId || versionAtStart !== editVersion) return;
       renderOutput(result);
-      if (config.slug === 'pdf-header-footer' && result.downloads?.length) {
+      if (pdfPreview && result.downloads?.length) {
         setStatus('');
         const resultBlock = form.querySelector<HTMLElement>('.wb-pdf-result');
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -325,14 +411,16 @@ export function mountWorkbench(form: HTMLFormElement): void {
         || /\b(best-effort|warnings?:|with warnings)\b/i.test(String(result.meta ?? ''));
       const noMatch = isHeaderOnlyTable || /^(no matches|no match|not found|\(no matches\))$/i.test(resultText) || /^no \w+ match\b/i.test(resultText);
       const isEmpty = !resultText && !result.rows?.length && !result.downloads?.length && !result.document && !result.swatchStyle;
-      setStatus(explicitStatus ?? (outcome ? 'Review result' : noMatch ? 'No matches' : isEmpty ? 'No result' : 'Done'));
+      const status = explicitStatus ?? (outcome ? 'Review result' : noMatch ? 'No matches' : isEmpty ? 'No result' : 'Done');
+      const hasConfirmation = !outputMetaEl.hidden && outputMetaEl.closest('.wb-stamp-confirmation');
+      setStatus(hasConfirmation && status === 'Done' ? '' : status);
     } catch (err) {
       if (currentId !== runId || versionAtStart !== editVersion) return;
       invalidateOutput();
       if (!silent) {
         const rawMsg = (err as Error)?.message || 'Could not process input.';
         const hasGuidance = /\b(check|verify|enter|use|choose|include|add|try|fix|provide)\b/i.test(rawMsg);
-        showError(hasGuidance ? rawMsg : `${rawMsg} Check the highlighted fields, correct the value, then run again.`);
+        showError(config.suite === 'pdf' || hasGuidance ? rawMsg : `${rawMsg} Check the highlighted fields, correct the value, then run again.`);
         setStatus('Check input');
         const emptyRequired = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-wb-field][required]')]
           .find((el) => !el.value.trim());
@@ -375,16 +463,61 @@ export function mountWorkbench(form: HTMLFormElement): void {
     if (entering) setStage('workspace', stage === 'app-empty' || Boolean(pdfPreview));
     if (pdfPreview && previewMeta) {
       showAppWorkspaceUrl(config.slug, config.locale);
-      stampPreviewReady ??= import('./pdf/stamp-preview')
-        .then(({ attachHeaderFooterPreview }) => attachHeaderFooterPreview(pdfPreview, form, collectValues))
-        .catch(() => {
-          stampPreviewReady = undefined;
-          if (stage === 'workspace' && !running) setStatus('Could not load the live stamp preview.');
+      if (config.slug === 'pdf-header-footer') {
+        stampPreviewReady ??= import('./pdf/stamp-preview')
+          .then(({ attachHeaderFooterPreview }) => attachHeaderFooterPreview(pdfPreview, form, collectValues))
+          .catch(() => {
+            stampPreviewReady = undefined;
+            if (stage === 'workspace' && !running) setStatus('Could not load the live stamp preview.');
+          });
+      } else if (config.slug === 'pdf-bates' || config.slug === 'pdf-add-date') {
+        stampPreviewReady ??= attachSimpleStampPreview(config.slug, pdfPreview, form, collectValues)
+          .catch(() => {
+            stampPreviewReady = undefined;
+            if (stage === 'workspace' && !running) setStatus('Could not load the live stamp preview.');
+          });
+      }
+      const isStampTool = config.slug === 'pdf-header-footer' || config.slug === 'pdf-bates' || config.slug === 'pdf-add-date';
+      const isNarrow = window.matchMedia('(max-width: 899px)').matches;
+      const previewOptions = {
+        initialZoomIndex: isStampTool && !isNarrow ? defaultZoomIndexFor(2) : undefined,
+        zoomStorageKey: `preview-zoom:${config.slug}`,
+      };
+      const showPreviewAt = (index: number) => {
+        const target = files[index] ?? files[0];
+        if (!target) return;
+        void renderFilePreview(pdfPreview, previewMeta, [target], config.locale, previewOptions).then(() => {
+          if (files.length > 1) {
+            previewMeta.title = files.map((item, i) => `${i + 1}. ${item.name}`).join('\n');
+            previewMeta.textContent = `${index + 1}/${files.length} · ${target.name}`;
+          }
         });
-      void renderFilePreview(pdfPreview, previewMeta, files, config.locale, {
-        initialZoomIndex: defaultZoomIndexFor(2),
-        zoomStorageKey: 'preview-zoom:pdf-header-footer',
-      });
+      };
+      if (fileTabs) {
+        fileTabs.replaceChildren();
+        if (files.length > 1) {
+          files.forEach((f, idx) => {
+            const tab = document.createElement('button');
+            tab.type = 'button';
+            tab.className = 'wb-file-tab';
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-selected', String(idx === 0));
+            tab.textContent = `${idx + 1}. ${f.name}`;
+            tab.title = f.name;
+            tab.addEventListener('click', () => {
+              fileTabs.querySelectorAll<HTMLButtonElement>('.wb-file-tab').forEach((el, i) => {
+                el.setAttribute('aria-selected', String(i === idx));
+              });
+              showPreviewAt(idx);
+            });
+            fileTabs.append(tab);
+          });
+          fileTabs.hidden = false;
+        } else {
+          fileTabs.hidden = true;
+        }
+      }
+      showPreviewAt(0);
     }
     if (config.liveRun) scheduleRun(entering ? 0 : 60);
     else setStatus('');
@@ -514,10 +647,46 @@ export function mountWorkbench(form: HTMLFormElement): void {
     selectedFiles = [];
     updateFileSelection([]);
     if (pdfPreview) releaseFilePreview(pdfPreview);
+    if (fileTabs) {
+      fileTabs.replaceChildren();
+      fileTabs.hidden = true;
+    }
     invalidateResult();
   };
 
+  if (pdfTool && pdfResultHost) {
+    new MutationObserver(() => {
+      errorEl.hidden = !errorEl.textContent?.trim();
+    }).observe(errorEl, { childList: true, characterData: true, subtree: true });
+    exportActions = attachEditorExportActions({
+      container: pdfResultHost,
+      anchor: outputActionsEl,
+      status: statusEl,
+      error: errorEl,
+      isBusy: () => running,
+      onDelete: () => {
+        resetFormState();
+        if (fileInput) {
+          setStage('app-empty', false);
+          const firstInput = form.querySelector<HTMLElement>('[data-wb-primary] :is(textarea, input:not([type=hidden])), [data-wb-run]');
+          firstInput?.focus();
+        } else {
+          form.querySelector<HTMLElement>('[data-wb-field]')?.focus();
+        }
+      },
+    });
+  }
+
   clearBtn?.addEventListener('click', resetFormState);
+
+  const mdLaunch = form.querySelector<HTMLAnchorElement>('[data-md-launch]');
+  mdLaunch?.addEventListener('click', (e) => {
+    if (stage === 'app-empty') {
+      e.preventDefault();
+      setStage('workspace', false);
+      form.querySelector<HTMLElement>('textarea[data-wb-field]')?.focus();
+    }
+  });
 
   document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
     resetFormState();
@@ -528,7 +697,12 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
   window.addEventListener('pagehide', () => {
     revokeUrls();
+    exportActions?.clear();
     if (pdfPreview) releaseFilePreview(pdfPreview);
+    if (fileTabs) {
+      fileTabs.replaceChildren();
+      fileTabs.hidden = true;
+    }
   }, { once: true });
 
   // Direct /app/ pages need the active workspace header and Reset button, too.

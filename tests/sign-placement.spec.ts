@@ -65,7 +65,7 @@ test('a typed signature can be placed on a chosen page with a live preview befor
   await page.getByLabel('Page number', { exact: true }).press('Enter');
   await expect(page.getByText('Page 1 ready.')).toBeVisible();
   await page.getByLabel('Full name', { exact: true }).fill('Amelia Reyes');
-  await expect(page.getByText('12/80')).toBeVisible();
+  await expect(page.locator('[data-name-count]')).toHaveText('12/80');
   await page.getByLabel('Handwritten').check();
   await page.getByLabel('Signing blue').check();
   await page.locator('[data-overlay]').click({ position: { x: 60, y: 80 } });
@@ -78,7 +78,7 @@ test('a typed signature can be placed on a chosen page with a live preview befor
   // The placed chip is the pre-download preview: sign and verify placement.
   await page.getByRole('button', { name: 'Sign PDF', exact: true }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible();
-  await expect(page.locator('[data-summary]')).toContainText('Done');
+  await expect(page.locator('[data-summary]')).toContainText('Signed on page');
   const signed = await downloadPdf(page);
   expect(await pageCount(signed)).toBe(3);
   const text = await readText(signed);
@@ -209,4 +209,59 @@ test('a guest completes the app sign flow with placement', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign PDF', exact: true }).click();
   const signed = await downloadPdf(page);
   expect((await readText(signed)).join(' ')).toContain('Jordan Lee');
+});
+
+test('unchecking include date line omits the dated label in preview and export', async ({ page }) => {
+  await page.goto('/app/sign-pdf/');
+  await pickPdf(page, await threePagePdf());
+  await expect(page.locator('[data-sheet] canvas')).toBeVisible();
+  await page.getByLabel('Full name', { exact: true }).fill('Amelia Reyes');
+
+  const dateToggle = page.getByLabel('Include date line', { exact: true });
+  await expect(dateToggle).toBeChecked();
+  await expect(page.locator('[data-sig-chip]')).toContainText('Signed by Amelia Reyes on');
+
+  await dateToggle.uncheck();
+  await expect(page.locator('[data-sig-chip]')).toContainText('Amelia Reyes');
+  await expect(page.locator('[data-sig-chip]')).not.toContainText('Signed by');
+
+  await page.getByRole('button', { name: 'Sign PDF', exact: true }).click();
+  const signed = await downloadPdf(page);
+  const text = await readText(signed);
+  expect(text[2]).toContain('Amelia Reyes');
+  expect(text[2]).not.toContain('Signed by');
+});
+
+test('multiple signatures can be placed across pages and exported together', async ({ page }) => {
+  await page.goto('/app/sign-pdf/');
+  await pickPdf(page, await threePagePdf());
+  await expect(page.locator('[data-sheet] canvas')).toBeVisible();
+
+  // Place first signature on page 3 (default last page).
+  await page.getByLabel('Full name', { exact: true }).fill('Amelia Reyes');
+  await page.getByRole('button', { name: 'Add signature to page', exact: true }).click();
+  await expect(page.locator('[data-placed-signatures] li')).toHaveCount(1);
+  await expect(page.locator('[data-placed-signatures]')).toContainText('Amelia Reyes · page 3');
+  await expect(page.locator('[data-pinned-sig]')).toHaveCount(1);
+
+  // Switch to page 1 and place a second signer without date line.
+  await page.getByLabel('Page number', { exact: true }).fill('1');
+  await page.getByLabel('Page number', { exact: true }).press('Enter');
+  await expect(page.getByText('Page 1 ready.')).toBeVisible();
+  await page.getByLabel('Full name', { exact: true }).fill('Jordan Lee');
+  await page.getByLabel('Include date line', { exact: true }).uncheck();
+  await page.locator('[data-overlay]').click({ position: { x: 80, y: 120 } });
+  await page.getByRole('button', { name: 'Add signature to page', exact: true }).click();
+  await expect(page.locator('[data-placed-signatures] li')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Sign PDF', exact: true }).click();
+  await expect(page.locator('[data-summary]')).toContainText('2 signatures placed');
+  const signed = await downloadPdf(page);
+  const text = await readText(signed);
+  expect(text[0]).toContain('Jordan Lee');
+  expect(text[0]).not.toContain('Signed by Jordan Lee');
+  expect(text[1]).not.toContain('Amelia Reyes');
+  expect(text[1]).not.toContain('Jordan Lee');
+  expect(text[2]).toContain('Amelia Reyes');
+  expect(text[2]).toContain('Signed by Amelia Reyes on');
 });

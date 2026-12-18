@@ -5,8 +5,8 @@ import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './t
 import { describeGroup, pageNumbers } from './pdf/page-ranges';
 import { splitEveryN, splitPerFileError } from './pdf/split-groups';
 import { createZipArchive, zipFilename } from './zip';
-import { continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
-import { renderCompressResult, renderStandardResult } from './pdf/compress-result';
+import { compressContinueTargets, continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
+import { renderCompressContinue, renderCompressResult, renderStandardResult } from './pdf/compress-result';
 import { deltaPercent, fileStem, summarizeResults } from './result-summary';
 
 interface WorkflowConfig {
@@ -107,6 +107,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   const controls = form.querySelector<HTMLFieldSetElement>('[data-controls]')!;
   const run = form.querySelector<HTMLButtonElement>('[data-run]')!;
   const result = form.querySelector<HTMLElement>('[data-results]')!;
+  const ready = result.querySelector<HTMLElement>('[data-pdf-ready]');
   const resultList = form.querySelector<HTMLUListElement>('[data-result-list]')!;
   const summary = document.createElement('p');
   summary.className = 'result-summary';
@@ -214,7 +215,9 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     result.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
+    zipButton.className = 'button secondary';
     continueNav.replaceChildren();
+    continueNav.classList.remove('compress-continue');
     continueNav.hidden = true;
     resetRow.hidden = true;
     resultsReady = false;
@@ -258,7 +261,13 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     if (idleRunLabel) run.textContent = busy ? text.processing : idleRunLabel;
   }
 
+  // The mixed converter retains its upload limit for images and PDFs.
+  function uncappedCsv(file: File) {
+    return config.slug === 'pdf-converter' && /\.csv$/i.test(file.name) && file.type !== 'application/pdf';
+  }
+
   function totalWith(group: (typeof fileGroups)[number], files: readonly File[]) {
+    if (files.length === 1 && uncappedCsv(files[0])) return '';
     const total = fileGroups.flatMap((item) => item === group ? [...files] : item.files)
       .reduce((sum, file) => sum + file.size, 0);
     return total > config.maxTotalBytes ? text.totalTooLarge(fileSize(config.maxTotalBytes, config.locale)) : '';
@@ -274,7 +283,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       if (issue) break;
       if (!matchesAccept(file, schema.accept)) issue = text.wrongType(file.name, schema.formats);
       else if (!file.size) issue = text.empty(file.name);
-      else if (file.size > schema.maxFileBytes) issue = text.fileTooLarge(file.name, fileSize(schema.maxFileBytes, config.locale));
+      else if (file.size > schema.maxFileBytes && !uncappedCsv(file)) issue = text.fileTooLarge(file.name, fileSize(schema.maxFileBytes, config.locale));
     }
     issue ||= totalWith(group, files);
     group.error.textContent = issue;
@@ -486,6 +495,16 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
 
     lastOutputs = outputs.map((output) => ({ ...output }));
     lastInputs = fileGroups.flatMap((group) => group.files.map((file) => ({ name: file.name, size: file.size })));
+    if (ready) {
+      const allPdf = outputs.every(item => /\.pdf$/i.test(item.filename));
+      ready.querySelector('.wb-stamp-title')!.textContent = allPdf
+        ? outputs.length === 1 ? 'PDF ready' : 'PDFs ready'
+        : outputs.length === 1 ? 'File ready' : 'Files ready';
+      const total = outputs.reduce((bytes, item) => bytes + item.blob.size, 0);
+      ready.querySelector('[data-output-size]')!.textContent = outputs.length > 1
+        ? `${outputs.length} files · ${fileSize(total, config.locale)}`
+        : config.slug === 'compress-pdf' ? '' : fileSize(total, config.locale);
+    }
     const singleInSingleOut = lastOutputs.length === 1 && lastInputs.length === 1;
     const isCompressSingle = config.slug === 'compress-pdf' && singleInSingleOut;
     if (isCompressSingle) {
@@ -542,17 +561,20 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       result.hidden = false;
       resultsReady = true;
       run.setAttribute('data-converted', 'true');
-      status.textContent = config.success;
-      if (config.slug === 'unlock-pdf') showUnlockedPreview(form, lastOutputs, config.locale);
+      status.textContent = ready ? '' : config.success;
+      if (config.slug === 'unlock-pdf' || form.querySelector('[data-generic-preview] .converter-preview-placeholder')) {
+        showUnlockedPreview(form, lastOutputs, config.locale);
+      }
       result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
       }
     }
     if (!isCompressSingle) {
+    const isMultiPdf = Boolean(ready && outputs.length > 1);
     for (const { blob, filename, exactSize, dimensions, note, notice } of outputs) {
       const row = document.createElement('li');
       const link = document.createElement('a');
-      link.className = 'button';
+      link.className = isMultiPdf ? 'button secondary' : 'button';
       link.textContent = config.download;
       link.setAttribute('aria-label', `${config.download} ${filename}`);
       const url = URL.createObjectURL(blob);
@@ -641,21 +663,21 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       const actions = document.createElement('div');
       actions.className = 'result-actions';
       actions.append(link);
-      row.append(file, actions);
+      link.title = filename;
+      if (!ready || outputs.length > 1 || note || notice || dimensions || isThumbnailRenderable(blob.type)) row.append(file);
+      row.append(actions);
       resultList.append(row);
     }
     }
-    summary.textContent = summarizeResults(
-      config.locale,
-      lastInputs,
-      lastOutputs.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
-    );
-    // Single-file rows already show name + size next to Download, so the
-    // one-line summary would duplicate it (and a % delta is noise for format
-    // conversions like PDF → JPG). Keep it only for multi-file results and
-    // compress-pdf, whose delta test asserts it.
-    summary.hidden = lastOutputs.length === 1 && config.slug !== 'compress-pdf';
+    summary.hidden = !!ready || lastOutputs.length === 1;
+    if (!summary.hidden) {
+      summary.textContent = summarizeResults(
+        config.locale, lastInputs,
+        lastOutputs.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
+      );
+    }
     if (lastOutputs.length > 1) {
+      zipButton.className = ready ? 'button' : 'button secondary';
       const suffix = config.slug === 'split-pdf' ? 'split' : 'pages';
       zipButton.onclick = () => void (async () => {
         zipButton.disabled = true;
@@ -678,7 +700,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
           status.textContent = text.zipReady(lastOutputs.length);
         } catch {
           reportError(text.zipFailed);
-          status.textContent = config.success;
+          status.textContent = ready ? '' : config.success;
         } finally {
           zipButton.disabled = false;
         }
@@ -693,9 +715,20 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     // tool with glyph tiles), so the generic nav stays hidden for it.
     if (config.slug === 'compress-pdf') {
       continueNav.replaceChildren();
+      continueNav.classList.remove('compress-continue');
       continueNav.hidden = true;
+    } else if (ready) {
+      const targets = continueTargetsFor(lastOutputs);
+      const isImageOutput = Boolean(lastOutputs[0]?.blob.type.startsWith('image/'));
+      const primarySlugs = new Set(targets.map((target) => target.slug));
+      const more = isImageOutput
+        ? []
+        : compressContinueTargets.filter((target) => !primarySlugs.has(target.slug));
+      renderCompressContinue(result, isApp, { nav: continueNav, primary: targets, more });
+      continueNav.hidden = false;
     } else {
       const targets = continueTargetsFor(lastOutputs);
+      continueNav.classList.remove('compress-continue');
       continueNav.replaceChildren();
       const heading = document.createElement('p');
       heading.className = 'result-continue-heading';
@@ -719,7 +752,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     result.hidden = false;
     resultsReady = true;
     run.setAttribute('data-converted', 'true');
-    status.textContent = config.success;
+    status.textContent = ready ? '' : config.success;
     result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
@@ -770,7 +803,8 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
     clearSummary();
     clearResult();
-    markOption(target, '');
+    // The split preview already validates these fields on input.
+    if (target !== rangesInput && target !== perInput) markOption(target, '');
     const pair = passwordPair(form);
     if (pair) markOption(pair.confirm, passwordsMatch(pair) ? '' : passwordMismatchMessage);
   }
@@ -789,6 +823,18 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     }
     clearResult();
     clearSummary();
+
+    // Reject invalid ranges before starting an async job. Otherwise a late
+    // error can shift the submit button while the corrected range loses focus.
+    if (splitPageCount && modeSelect && rangesInput && perInput) {
+      const { error } = splitGroupsFor(modeSelect.value, rangesInput.value, perInput.value, splitPageCount);
+      if (error) {
+        const control = modeSelect.value === 'ranges' ? rangesInput : perInput;
+        markOption(control, error);
+        control.focus();
+        return;
+      }
+    }
 
     const issues: ValidationIssue[] = [];
     for (const group of fileGroups) {

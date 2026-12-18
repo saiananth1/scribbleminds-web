@@ -35,7 +35,7 @@ test('landing leads with the level selector guide', async ({ page }) => {
   await expect(levels.locator('h3')).toHaveText(['Basic', 'Moderate', 'Strong']);
   await expect(levels.locator('svg[aria-hidden="true"]')).toHaveCount(3);
   await expect(levels.nth(0)).toContainText('selectable text');
-  await expect(levels.nth(1)).toContainText('without searchable text');
+  await expect(levels.nth(1)).toContainText('keeping searchable text');
   await expect(levels.nth(2)).toContainText('Fine print');
   await expect(page.getByRole('radio')).toHaveCount(0);
 
@@ -131,7 +131,7 @@ test('real browser Basic export still downloads a selectable-text PDF', async ({
   await expect(page).toHaveURL('/app/compress-pdf/');
   await expect(page.locator('.tool-marketing-stack')).toBeHidden();
   await page.getByRole('radio', { name: /Basic/ }).check();
-  await expect(page.locator('[data-compress-estimate]')).toContainText('~', { timeout: 30_000 });
+  await expect(page.locator('[data-estimate-delta]')).toHaveText(/^-?\d+%$/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Compress PDF', exact: true }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible({ timeout: 60_000 });
   const download = page.waitForEvent('download');
