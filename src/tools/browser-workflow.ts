@@ -363,8 +363,9 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
 
   function splitGroupsFor(mode: string, raw: string, perValue: string, count: number): { groups: number[][]; error?: string } {
     if (mode === 'every-n') {
-      const per = Math.floor(Number(perValue));
-      if (!Number.isSafeInteger(per) || per < 1) {
+      const typed = Number(perValue);
+      const per = Math.floor(typed);
+      if (!Number.isSafeInteger(per) || per < 1 || typed !== per) {
         return { groups: [], error: splitPerFileError };
       }
       return { groups: splitEveryN(count, per) };
@@ -407,6 +408,8 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         splitSyncing = true;
         modeSelect.value = 'ranges';
         rangesInput.value = splitBreaksToRanges();
+        // Run the normal option-input path so stale results and the run button reset.
+        rangesInput.dispatchEvent(new Event('input', { bubbles: true }));
         splitSyncing = false;
         paintSplitBreaks();
         updateSplitUI();

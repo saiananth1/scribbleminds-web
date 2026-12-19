@@ -26,7 +26,11 @@ export const process: ToolProcessor = async ({ files, fields, signal }) => {
       : pdf.getPageIndices().map((index) => [index + 1]);
   }
   if (groups.length > pdfLimits.exports) {
-    throw new ToolError('Create up to 30 files per run. Select a smaller set of custom ranges.');
+    throw new ToolError(fields.mode === 'ranges'
+      ? 'Create up to 30 files per run. Select a smaller set of custom ranges.'
+      : fields.mode === 'every-n'
+        ? 'Create up to 30 files per run. Increase Pages per file or use Custom ranges.'
+        : 'Create up to 30 files per run. Choose fewer pages or use Every N pages.');
   }
   const results: ToolResult[] = [];
   for (const [index, numbers] of groups.entries()) {
