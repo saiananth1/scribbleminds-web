@@ -1280,6 +1280,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
     status.textContent = 'Selection cleared.';
     choose.focus();
   });
+  root.querySelector<HTMLButtonElement>('[data-clear-all]')?.addEventListener('click', () => {
+    if (job) return;
+    clear.click();
+  });
   drop.addEventListener('dragover', (event) => {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();

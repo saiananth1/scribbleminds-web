@@ -10,7 +10,8 @@ export const styleFonts = {
 /** The signature, rule and optional dated label move as one block, measured from its top left. */
 export function signatureLayout(page: PageSize, anchor: { x: number; y: number; scale: number },
   name: string, style: keyof typeof styleFonts, aspect?: number, includeDate = true) {
-  const date = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const date = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const label = includeDate ? (aspect ? `Signed on ${date}` : `Signed by ${name} on ${date}`) : '';
   const margin = Math.min(8, page.width * 0.04, page.height * 0.04);
   const available = page.width - 2 * margin;

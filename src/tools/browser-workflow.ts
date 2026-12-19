@@ -273,6 +273,22 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     return total > config.maxTotalBytes ? text.totalTooLarge(fileSize(config.maxTotalBytes, config.locale)) : '';
   }
 
+  // The hero (and its Clear button) is hidden inside the workspace; keep Clear reachable.
+  function syncClearPlacement() {
+    const toolbar = form.querySelector<HTMLElement>('.preview-toolbar');
+    const workspace = document.body.classList.contains('tool-workspace-active')
+      && !document.body.classList.contains('app-empty');
+    for (const group of fileGroups) {
+      if (group.files.length && workspace && toolbar) {
+        group.clear.classList.add('workspace-clear');
+        if (group.clear.parentElement !== toolbar) toolbar.append(group.clear);
+      } else if (group.clear.parentElement !== group.selection) {
+        group.clear.classList.remove('workspace-clear');
+        group.selection.append(group.clear);
+      }
+    }
+  }
+
   function selectFiles(group: (typeof fileGroups)[number], files: File[]) {
     clearSummary();
     clearResult();
@@ -310,11 +326,13 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       void import('./converter-workspace').then(({ hideConverterWorkspace, showConverterWorkspace }) => {
         if (files.length) void showConverterWorkspace(form, files[0]);
         else hideConverterWorkspace(form);
+        syncClearPlacement();
       });
     } else {
       const populated = fileGroups.find((item) => item.files.length);
       if (populated) showGenericWorkspace(form, populated.files);
       else hideGenericWorkspace(form);
+      syncClearPlacement();
     }
     if (splitAssist) {
       splitGeneration += 1;
