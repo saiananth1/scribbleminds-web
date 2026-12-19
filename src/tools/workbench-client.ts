@@ -441,9 +441,9 @@ export function mountWorkbench(form: HTMLFormElement): void {
     }
   };
 
-  const scheduleRun = (delay = 220) => {
+  const scheduleRun = (delay = 220, silent = true) => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => { void execute(true); }, delay);
+    timer = window.setTimeout(() => { void execute(silent); }, delay);
   };
 
   const invalidateResult = () => {
@@ -519,7 +519,8 @@ export function mountWorkbench(form: HTMLFormElement): void {
       }
       showPreviewAt(0);
     }
-    if (config.liveRun) scheduleRun(entering ? 0 : 60);
+    // A newly chosen file should surface its error (encrypted, corrupt, limits).
+    if (config.liveRun) scheduleRun(entering ? 0 : 60, false);
     else setStatus('');
   };
 

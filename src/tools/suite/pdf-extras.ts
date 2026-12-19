@@ -259,6 +259,7 @@ export async function processPdfExtras(
     const found = new Map<string, { subset: boolean; embedded: boolean; subtype: string; count: number }>();
     try {
       const doc = await loadPdfDoc(file);
+      if (doc.isEncrypted) throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
       const recordFont = (dict: PDFDict) => {
         const baseObj = dict.lookup(PDFName.of('BaseFont'));
         const rawName = baseObj instanceof PDFName ? baseObj.decodeText() : '';
@@ -307,7 +308,11 @@ export async function processPdfExtras(
           }
         }
       }
-    } catch { /* fall through to raw scan */ }
+    } catch (cause) {
+      // Encrypted files hide their fonts; report the lock instead of "no fonts".
+      if (cause instanceof Error && cause.message.includes('as an unlocked PDF')) throw cause;
+      /* fall through to raw scan */
+    }
     if (!found.size) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const raw = new TextDecoder('latin1').decode(bytes);
