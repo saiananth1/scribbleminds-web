@@ -45,8 +45,10 @@ export async function csvPdf(text: string, signal: AbortSignal) {
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
   const supported = new Set(regular.getCharacterSet());
   const missing = new Set<string>();
+  // A quoted CSV cell can carry line breaks; the table draws single lines.
+  const cellText = (cell: string) => cell.replace(/\s+/g, ' ').trim();
   for (const row of rows) for (const cell of row) {
-    for (const ch of cell.trim()) {
+    for (const ch of cellText(cell)) {
       if (!supported.has(ch.codePointAt(0)!)) missing.add(ch);
     }
   }
@@ -66,7 +68,7 @@ export async function csvPdf(text: string, signal: AbortSignal) {
       const font = index === 0 ? bold : regular;
       const size = index === 0 ? headerSize : cellSize;
       const cells = Array.from({ length: count }, (_, c) =>
-        wrapCell((row[start + c] ?? '').trim(), font, fallback, size, width - 8));
+        wrapCell(cellText(row[start + c] ?? ''), font, fallback, size, width - 8));
       let lines = cells.map(cell => cell.next());
       let height = 0;
       while (lines.some(line => !line.done)) {
