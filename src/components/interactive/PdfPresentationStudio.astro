@@ -92,6 +92,7 @@ const slug = tool.slug;
         figure.replaceChildren(output.canvas);
         figure.dataset.rendered = '';
         renderedPages.set(figure, output);
+        updateSlideCounter();
       } catch (e) {
         if (session === target) {
           figure.dataset.failed = '';
@@ -128,13 +129,47 @@ const slug = tool.slug;
       }, { rootMargin: '600px 0px' });
       for (const figure of figures) observer.observe(figure);
     };
+    // Live counter: the slide crossing the stage midpoint is the current one.
+    let counterFrame = 0;
+    const updateSlideCounter = () => {
+      if (!stageEl || !session) return;
+      cancelAnimationFrame(counterFrame);
+      counterFrame = requestAnimationFrame(() => {
+        if (!stageEl || !session) return;
+        const figures = stageEl.querySelectorAll<HTMLElement>('.pres-slide-figure');
+        if (!figures.length) return;
+        // Midpoint of whichever region actually scrolls: the stage in fullscreen,
+        // the window in the page layout.
+        const stageRect = stageEl.getBoundingClientRect();
+        const stageScrolls = stageEl.scrollHeight > stageEl.clientHeight + 4;
+        const line = stageScrolls ? stageRect.top + stageEl.clientHeight / 2 : window.innerHeight / 2;
+        let current = 1;
+        figures.forEach((figure, index) => {
+          const rect = figure.getBoundingClientRect();
+          if (!rect.height) return; // Not rendered yet: no reliable position.
+          if (rect.top <= line) current = index + 1;
+        });
+        const label = `Slide ${current} of ${session.pageCount}`;
+        if (counterEl) counterEl.textContent = label;
+        stageEl.dataset.slide = label;
+      });
+    };
+    stageEl?.addEventListener('scroll', updateSlideCounter, { passive: true });
+    window.addEventListener('scroll', updateSlideCounter, { passive: true });
+    document.addEventListener('fullscreenchange', () => {
+      // Fullscreen moves focus to the body; restore it so keys keep working.
+      if (document.fullscreenElement) stageEl?.focus();
+      updateSlideCounter();
+    });
     const loadFile = async (file: File | undefined) => {
       if (!file || !stageEl || !workspaceEl) return;
       setStatus(`Opening ${file.name}…`);
       try {
+        // Open first so a rejected file leaves the current deck usable.
+        const next = await openLocalPdf(file, { maxPages: 500 });
         releaseSlides();
         await session?.close().catch(() => {});
-        session = await openLocalPdf(file, { maxPages: 500 });
+        session = next;
         if (dropEl) dropEl.hidden = true;
         document.body.classList.add('tool-workspace-active');
         document.body.classList.remove('app-empty');
@@ -144,8 +179,8 @@ const slug = tool.slug;
           filenameEl.title = file.name;
         }
         buildSlides();
-        if (counterEl) counterEl.textContent = `${session.pageCount} slide${session.pageCount === 1 ? '' : 's'}`;
-        setStatus(`Presenting ${file.name} (${session.pageCount} slides). Scroll to browse, or press “Present Fullscreen”.`);
+        updateSlideCounter();
+        setStatus(`Presenting ${file.name} (${session.pageCount} slide${session.pageCount === 1 ? '' : 's'}). Scroll to browse, or press “Present Fullscreen”.`);
       } catch (e) {
         setStatus(`Could not open that PDF: ${errText(e)}`);
       }
@@ -167,7 +202,7 @@ const slug = tool.slug;
       try { await stageEl.requestFullscreen(); }
       catch (e) { setStatus(`Fullscreen unavailable: ${errText(e)}`); }
     });
-    root.addEventListener('keydown', (e: KeyboardEvent) => {
+    document.addEventListener('keydown', (e: KeyboardEvent) => {
       if (!session || !stageEl || !document.fullscreenElement) return;
       if (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest('input, button')) return;
       const step = stageEl.clientHeight * 0.9;
@@ -250,6 +285,20 @@ const slug = tool.slug;
     padding: 24px;
     border-radius: 0;
     background: var(--deep-blue);
+  }
+  .pres-stage:fullscreen::after {
+    content: attr(data-slide);
+    position: fixed;
+    inset-block-end: 16px;
+    inset-inline-end: 20px;
+    padding: 6px 12px;
+    border-radius: var(--radius-control);
+    background: rgb(0 0 0 / 60%);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
   }
   .pres-controls-body {
     display: grid;

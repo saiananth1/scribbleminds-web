@@ -14,7 +14,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
       howToHeading: 'Present your PDF slide by slide',
       howToSteps: [
         'Choose a PDF with Choose PDF. Files hold up to 500 pages, and the first slide appears with a slide counter.',
-        'Select Present Fullscreen, then move with the Right and Left arrow keys or the Previous and Next buttons.',
+        'Select Present Fullscreen, then move with the Right and Left arrow keys or scroll the slide list.',
         'Press Escape to leave fullscreen and return to the page.',
       ],
       features: [
@@ -44,7 +44,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
         {
           question: 'What if fullscreen will not start?',
           answer:
-            'Fullscreen depends on the browser, so some windows refuse it. Keep presenting in the page and use the Previous and Next buttons instead.',
+            'Fullscreen depends on the browser, so some windows refuse it. Keep presenting in the page and scroll through the slides instead.',
         },
         {
           question: 'Does presenting change my PDF?',
@@ -52,9 +52,9 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
             'No. The tool only displays pages on your device. There is nothing to save and the file stays as it was.',
         },
         {
-          question: 'Why is the Previous button greyed out?',
+          question: 'How do I know which slide I am on?',
           answer:
-            'It stays disabled on the first slide, and Next stays disabled on the last one. The counter confirms where you are.',
+            'The counter above the controls shows the current slide and the total, and it updates as you scroll or move through fullscreen.',
         },
       ],
       relatedSlugs: ['merge-pdf', 'extract-pdf-pages', 'compress-pdf'],
