@@ -893,7 +893,14 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       if (!job.signal.aborted) {
         renderResults(outputs);
         if (config.slug === 'unlock-pdf') showUnlockedPreview(form, outputs, config.locale);
-        if (warnings.length) reportError(warnings.join(' '));
+        if (warnings.length) {
+          // Warnings accompany a successful result; keep them out of the error box.
+          const note = document.createElement('li');
+          note.className = 'result-notice';
+          note.setAttribute('role', 'status');
+          note.textContent = warnings.join(' ');
+          resultList.append(note);
+        }
       }
     } catch (failure) {
       if (!job.signal.aborted) {
