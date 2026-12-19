@@ -183,17 +183,24 @@ export async function processPdfExtras(
     const version = /%PDF-(\d+\.\d+)/.exec(head)?.[1] ?? '(unknown header)';
     const doc = await loadPdfDoc(file);
     const tail = new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, bytes.length - 2048)));
+    const linearized = /Linearized/.test(head);
+    // Tagged PDFs mark the catalog or carry a structure tree.
+    const markInfo = doc.catalog.lookup(PDFName.of('MarkInfo'));
+    const marked = (markInfo instanceof PDFDict && String(markInfo.lookup(PDFName.of('Marked'))) === 'true')
+      || Boolean(doc.catalog.lookup(PDFName.of('StructTreeRoot')));
+    const metaValue = (value: string | undefined) => doc.isEncrypted ? '(encrypted)' : value || '(unset)';
     return {
-      meta: `PDF ${version}${doc.isEncrypted ? ' · encrypted' : ''}${head.includes('Linearized') || tail.includes('Linearized') ? ' · linearized (fast web view)' : ''}`,
+      meta: `PDF ${version}${doc.isEncrypted ? ' · encrypted' : ''}${linearized ? ' · linearized (fast web view)' : ''}`,
       rows: [
         ['Property', 'Value'],
         ['PDF version (header)', version],
         ['Pages', String(doc.getPageCount())],
         ['Encrypted', doc.isEncrypted ? 'yes' : 'no'],
-        ['Linearized / fast web view', /Linearized/.test(head) ? 'yes' : 'not detected in header'],
+        ['Linearized / fast web view', linearized ? 'yes' : 'not detected in header'],
+        ['Tagged (accessibility)', marked ? 'yes' : 'no'],
         ['Has EOF marker', tail.includes('%%EOF') ? 'yes' : 'missing — file may be truncated'],
-        ['Title', doc.getTitle() || '(unset)'],
-        ['Producer', doc.getProducer() || '(unset)'],
+        ['Title', metaValue(doc.getTitle())],
+        ['Producer', metaValue(doc.getProducer())],
         ['File size', `${(file.size / 1024).toFixed(1)} KB`],
       ],
     };
