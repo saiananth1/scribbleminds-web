@@ -116,6 +116,8 @@ export class PdfText {
 
 export async function textPdf(text: string, signal: AbortSignal) {
   if (!text.trim()) throw new DocumentError('invalid');
+  // Khmer clusters need shaping the fallback fonts cannot do; refuse rather than garble.
+  if (/[\u1780-\u17ff]/.test(text)) throw new DocumentError('characters');
   const document = await PDFDocument.create();
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const supported = new Set(regular.getCharacterSet());
@@ -131,8 +133,12 @@ export async function textPdf(text: string, signal: AbortSignal) {
   for (const line of text.split('\n')) {
     signal.throwIfAborted();
     for (const wrapped of writer.wrap(line, letter[0] - 2 * margin - 2, fontSize)) {
-      if (writer.y - lineHeight < margin) writer.nextPage();
-      if (wrapped.trim()) writer.drawLine(wrapped, margin, writer.y - fontSize, fontSize);
+      // Blank lines never force a page: the trailing newline would otherwise
+      // push a full page over the limit.
+      if (wrapped.trim()) {
+        if (writer.y - lineHeight < margin) writer.nextPage();
+        writer.drawLine(wrapped, margin, writer.y - fontSize, fontSize);
+      }
       writer.y -= lineHeight;
     }
   }
