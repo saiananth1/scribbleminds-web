@@ -27,7 +27,12 @@ async function extractPdfTextPages(file: File): Promise<string[]> {
     disableWorkerRendering: true,
     stopAtErrors: true,
   });
-  const doc = await task.promise;
+  const doc = await task.promise.catch((error: unknown) => {
+    if (error instanceof Error && error.name === 'PasswordException') {
+      throw new Error('This PDF is password-protected. Unlock it first, then try again.');
+    }
+    throw error;
+  });
   try {
     const pages: string[] = [];
     for (let i = 1; i <= doc.numPages; i += 1) {
