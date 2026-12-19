@@ -73,6 +73,23 @@ function parsePageRanges(text: string, total: number): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
+/** BaseFont names from page resources (object streams included), plus a raw scan. */
+function fontNamesOf(doc: PDFDocument, raw: string): Set<string> {
+  const names = new Set<string>();
+  for (const page of doc.getPages()) {
+    const resources = page.node.lookup(PDFName.of('Resources'));
+    const fontDict = resources instanceof PDFDict ? resources.lookup(PDFName.of('Font')) : undefined;
+    if (!(fontDict instanceof PDFDict)) continue;
+    for (const [, ref] of fontDict.entries()) {
+      const descriptor = doc.context.lookup(ref);
+      const baseFont = descriptor instanceof PDFDict ? descriptor.lookup(PDFName.of('BaseFont')) : undefined;
+      if (baseFont instanceof PDFName) names.add(baseFont.decodeText().replace(/^[A-Z]{6}\+/, ''));
+    }
+  }
+  for (const match of raw.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)) names.add(match[1].replace(/^[A-Z]{6}\+/, ''));
+  return names;
+}
+
 function paperName(w: number, h: number): string {
   const key = `${Math.round(w)}x${Math.round(h)}`;
   const table: Record<string, string> = {
@@ -227,19 +244,7 @@ export async function processPdfExtras(
     const catalogKeys = doc.catalog.entries().map(([k]) => k.toString().replace(/^\//, ''));
     // Font dictionaries often live in object streams, so read them from page
     // resources first and only fall back to a raw scan.
-    const fontNames = new Set<string>();
-    for (const page of doc.getPages()) {
-      const resources = page.node.lookup(PDFName.of('Resources'));
-      const fontDict = resources instanceof PDFDict ? resources.lookup(PDFName.of('Font')) : undefined;
-      if (!(fontDict instanceof PDFDict)) continue;
-      for (const [, ref] of fontDict.entries()) {
-        const descriptor = doc.context.lookup(ref);
-        const baseFont = descriptor instanceof PDFDict ? descriptor.lookup(PDFName.of('BaseFont')) : undefined;
-        if (baseFont instanceof PDFName) fontNames.add(baseFont.decodeText().replace(/^[A-Z]{6}\+/, ''));
-      }
-    }
-    for (const match of raw.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)) fontNames.add(match[1].replace(/^[A-Z]{6}\+/, ''));
-    const fonts = [...fontNames];
+    const fonts = [...fontNamesOf(doc, raw)];
     const annotTypes = [...new Set(raw.match(/\/Subtype\s*\/([A-Za-z]+)/g) ?? [])].map((s) => s.replace('/Subtype', '').trim());
     let attachmentCount = 0;
     try {
@@ -270,7 +275,7 @@ export async function processPdfExtras(
     const raw = new TextDecoder('latin1').decode(bytes);
     const streamCount = (raw.match(/\bstream\r?\n/g) ?? []).length;
     const imageCount = (raw.match(/\/Subtype\s*\/Image\b/g) ?? []).length;
-    const fontCount = new Set(raw.match(/\/BaseFont\s*\/([^\s/<>\[\]]+)/g) ?? []).size;
+    const fontCount = fontNamesOf(doc, raw).size;
     const pages = doc.getPageCount();
     return {
       meta: `${(file.size / 1024).toFixed(1)} KB across ${resultCount(pages, 'page')} (~${(file.size / Math.max(1, pages) / 1024).toFixed(1)} KB/page).`,
@@ -516,6 +521,7 @@ export async function processPdfExtras(
 
   if (slug === 'pdf-studio') {
     const doc = await loadPdfDoc(file);
+    if (doc.isEncrypted) throw new Error('This PDF is password-protected. Unlock it first, then try again.');
     const mode = String(values.mode || 'rotate');
     const total = doc.getPageCount();
     let indices = doc.getPageIndices();
@@ -524,12 +530,14 @@ export async function processPdfExtras(
       indices = indices.filter((i) => !drop.has(i));
     } else if (mode === 'extract') {
       const picked = parsePageRanges(String(values.pages || ''), total);
+      if (String(values.pages || '').trim() && !picked.length) throw new Error('No pages matched that selection.');
       indices = picked.length ? picked : indices;
     } else if (mode === 'reverse') {
       indices = [...indices].reverse();
     }
     if (!indices.length) throw new Error('No pages left after applying that operation.');
     const degrees = Math.round(num('degrees', 90));
+    if (mode === 'rotate' && degrees % 90 !== 0) throw new Error('Use a rotation that is a multiple of 90 degrees.');
     const outDoc = await PDFDocument.create();
     const copied = await outDoc.copyPages(doc, indices);
     if (mode === 'rotate') {
