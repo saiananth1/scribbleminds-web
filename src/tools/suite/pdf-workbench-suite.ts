@@ -134,16 +134,21 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
       const { width, height } = p.getSize();
       return `P${i + 1}: ${Math.round(width)}×${Math.round(height)} pt`;
     });
+    // Encrypted metadata is ciphertext; show the lock instead of mojibake.
+    const locked = doc.isEncrypted;
+    const metaValue = (value: string | undefined) => locked ? '(encrypted)' : value || '(unset)';
+    const dateValue = (date: Date | undefined) => locked ? '(encrypted)' : date ? date.toISOString().slice(0, 10) : '(unset)';
     return {
-      meta: `${resultCount(count, 'page')} analyzed`,
+      meta: `${resultCount(count, 'page')} analyzed${locked ? ' · encrypted' : ''}`,
       rows: [
         ['Property', 'Value'],
         ['Pages', String(count)],
-        ['Title', doc.getTitle() || '(unset)'],
-        ['Author', doc.getAuthor() || '(unset)'],
-        ['Subject', doc.getSubject() || '(unset)'],
-        ['Creator / Producer', `${doc.getCreator() || '—'} / ${doc.getProducer() || '—'}`],
-        ['Encrypted flag', doc.isEncrypted ? 'Yes' : 'No'],
+        ['Title', metaValue(doc.getTitle())],
+        ['Author', metaValue(doc.getAuthor())],
+        ['Subject', metaValue(doc.getSubject())],
+        ['Creator / Producer', locked ? '(encrypted)' : `${doc.getCreator() || '—'} / ${doc.getProducer() || '—'}`],
+        ['Created / Modified', `${dateValue(doc.getCreationDate())} / ${dateValue(doc.getModificationDate())}`],
+        ['Encrypted flag', locked ? 'Yes' : 'No'],
         ['Catalog keys', catalogKeys.join(', ')],
         ['Page sizes (sample)', sizes.join(' · ')],
       ],
