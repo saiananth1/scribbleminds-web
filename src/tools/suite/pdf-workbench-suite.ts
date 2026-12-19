@@ -1,7 +1,7 @@
 import { resultCount } from '../result-summary';
 import { beginVisiblePage } from '../pdf/edit-pdf';
 import { headerFooterSettings, headerFooterPositions, headerFooterStampLayout, stampLabelText, textUnits, wrapText } from '../pdf/page-layout';
-import { PDFDocument, StandardFonts, popGraphicsState, rgb } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, popGraphicsState, rgb } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { processPdfExtras } from './pdf-extras';
@@ -178,6 +178,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
   }
 
   if (slug === 'pdf-n-up' || slug === 'pdf-booklet') {
+    if (doc.isEncrypted) throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
     const outDoc = await PDFDocument.create();
     const perPage = slug === 'pdf-booklet' ? 2 : Number(values.perPage) === 4 ? 4 : 2;
     const embedded = [];
@@ -208,17 +209,22 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
         if (idx < 0) continue;
         const pageEmb = embedded[idx];
         if (!pageEmb) continue;
-        const scale = Math.min((cellW - 24) / pageEmb.width, (cellH - 24) / pageEmb.height);
+        const source = doc.getPage(idx);
+        const rotation = ((source.getRotation().angle % 360) + 360) % 360;
+        const sideways = rotation === 90 || rotation === 270;
+        const effectiveW = sideways ? pageEmb.height : pageEmb.width;
+        const effectiveH = sideways ? pageEmb.width : pageEmb.height;
+        const scale = Math.min((cellW - 24) / effectiveW, (cellH - 24) / effectiveH);
         const w = pageEmb.width * scale;
         const h = pageEmb.height * scale;
-        const col = slot % 2;
-        const row = Math.floor(slot / 2);
-        sheet.drawPage(pageEmb, {
-          x: col * cellW + (cellW - w) / 2,
-          y: sheetH - (row + 1) * cellH + (cellH - h) / 2,
-          width: w,
-          height: h,
-        });
+        const boxW = sideways ? h : w;
+        const boxH = sideways ? w : h;
+        const boxX = slot % 2 * cellW + (cellW - boxW) / 2;
+        const boxY = sheetH - (Math.floor(slot / 2) + 1) * cellH + (cellH - boxH) / 2;
+        // drawPage rotates around the origin, so shift the anchor per quarter turn.
+        const x = rotation === 90 || rotation === 180 ? boxX + boxW : boxX;
+        const y = rotation === 180 || rotation === 270 ? boxY + boxH : boxY;
+        sheet.drawPage(pageEmb, { x, y, width: w, height: h, rotate: degrees(rotation) });
       }
     }
     const out = await outDoc.save();
