@@ -71,7 +71,8 @@ export function headerFooterSettings(values: Record<string, unknown>, total: num
     }
   }
   const footer = stampLabelText(values.footer, '').trim();
-  const header = stampLabelText(values.text, footer ? '' : 'DOC');
+  // Whitespace-only header counts as empty, matching the footer and the FAQ.
+  const header = stampLabelText(values.text, '').trim() || (footer ? '' : 'DOC');
   function settings(part: typeof headerFooterPositions[number], text: string, edge: 'top' | 'bottom') {
     const margin = values[`${part}Margin`] ?? values.stampMargin;
     const size = values[`${part}Size`] ?? values.stampSize;
