@@ -111,10 +111,7 @@ export async function readZipEntries(
   const count = directory.getUint16(10, true);
   const centralSize = directory.getUint32(12, true);
   const centralOffset = directory.getUint32(16, true);
-  if (count < 1 || count > zipEntryLimit) {
-    if (count < 1) throw new ZipReadError('invalid', 'This ZIP archive contains no files.');
-    throw new ZipReadError('too-many', `This ZIP holds ${count} files; convert up to ${zipEntryLimit} at a time.`);
-  }
+  if (count < 1) throw new ZipReadError('invalid', 'This ZIP archive contains no files.');
   if (centralOffset + centralSize > bytes.length || centralOffset + centralSize < centralOffset) {
     throw new ZipReadError('invalid', 'This file is not a readable ZIP archive.');
   }
@@ -149,12 +146,18 @@ export async function readZipEntries(
 
   const out: ZipEntry[] = [];
   let total = 0;
-  for (const entry of entries) {
+  // Skip directories, macOS resource forks, and hidden metadata: they are
+  // never convertible documents, so they do not count against the file limit.
+  const kept = entries.filter((entry) => {
+    const base = entry.name.split('/').pop() ?? '';
+    return base && !entry.name.endsWith('/') && !base.startsWith('._') && base !== '.DS_Store';
+  });
+  if (kept.length > zipEntryLimit) {
+    throw new ZipReadError('too-many', `This ZIP holds ${kept.length} files; convert up to ${zipEntryLimit} at a time.`);
+  }
+  for (const entry of kept) {
     signal?.throwIfAborted();
     const base = entry.name.split('/').pop() ?? '';
-    // Skip directories, macOS resource forks, and hidden metadata: they are
-    // never convertible documents.
-    if (!base || entry.name.endsWith('/') || base.startsWith('._') || base === '.DS_Store') continue;
     if (entry.encrypted) throw new ZipReadError('encrypted', `“${base}” is password-protected. Remove the password and try again.`);
     if (entry.method !== 0 && entry.method !== 8) {
       throw new ZipReadError('invalid', `“${base}” uses an unsupported compression method.`);
