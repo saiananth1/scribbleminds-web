@@ -1,0 +1,36 @@
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+const BASE = 'http://127.0.0.1:4361';
+const OUT = new URL('./', import.meta.url).pathname;
+const FIX = '/Users/sai/Documents/Scribbleminds/tests/fixtures/office';
+const MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const browser = await chromium.launch({ channel: 'chrome' });
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })).newPage();
+await page.goto(BASE + '/app/powerpoint-to-pdf/', { waitUntil: 'networkidle' });
+const picker = page.waitForEvent('filechooser');
+await page.getByRole('button', { name: 'Choose PowerPoint', exact: true }).click();
+await (await picker).setFiles({ name: 'deck.pptx', mimeType: MIME, buffer: await readFile(`${FIX}/deck.pptx`) });
+await page.locator('[data-generic-workspace]').waitFor({ state: 'visible' });
+await page.getByRole('button', { name: 'Convert PowerPoint to PDF', exact: true }).click();
+await page.getByRole('link', { name: /Download PDF/ }).waitFor({ state: 'visible', timeout: 420000 });
+const dump = async (tag) => {
+  const info = await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Export As'));
+    const parent = btn?.parentElement;
+    const menu = [...document.querySelectorAll('[role=menu], [role=menuitem], .menu, [data-menu], [popover]')].map((m) => `${m.tagName.toLowerCase()}[${m.getAttribute('role') || ''}]${m.hidden ? '(hidden)' : ''} ${m.textContent.trim().replace(/\s+/g, ' ').slice(0, 80)}`);
+    return { btnFound: !!btn, aria: btn?.getAttribute('aria-expanded'), parentHtml: parent?.outerHTML.slice(0, 700), menus: menu.slice(0, 10) };
+  });
+  console.log(tag, JSON.stringify(info, null, 1));
+};
+await dump('before click');
+await page.getByRole('button', { name: 'Export As' }).click();
+await page.waitForTimeout(100);
+await dump('after click +100ms');
+await page.screenshot({ path: `${OUT}shots/debug-export-100ms.png` });
+await page.waitForTimeout(1000);
+await dump('after +1100ms');
+await page.getByRole('button', { name: 'Export As' }).click();
+await page.waitForTimeout(300);
+await dump('after second click');
+await page.screenshot({ path: `${OUT}shots/debug-export-second.png` });
+await browser.close();

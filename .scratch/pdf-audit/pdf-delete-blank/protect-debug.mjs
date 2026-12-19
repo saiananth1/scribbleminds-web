@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const BASE = 'http://127.0.0.1:4361';
+const CORPUS = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files';
+const b = await chromium.launch();
+const page = await b.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+await page.goto(`${BASE}/pdf-tools/protect-pdf/`, { waitUntil: 'networkidle' });
+console.log('file inputs:', await page.locator('input[type=file]').count());
+await page.setInputFiles('input[type=file]', `${CORPUS}/twelve-pages.pdf`);
+await page.waitForTimeout(3000);
+console.log('stage:', await page.locator('form[data-workbench-tool]').getAttribute('data-wb-stage').catch(() => 'no wb form'));
+const inputs = await page.locator('input').evaluateAll((els) => els.map((e) => ({ type: e.type, name: e.name, id: e.id, label: e.closest('.wb-field')?.querySelector('label')?.textContent?.trim() })));
+console.log('inputs:', JSON.stringify(inputs, null, 1));
+const buttons = await page.locator('button').evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)));
+console.log('visible buttons:', JSON.stringify(buttons));
+await page.screenshot({ path: '/Users/sai/Documents/Scribbleminds/.scratch/pdf-audit/pdf-delete-blank/protect-debug.png', fullPage: false });
+await b.close();

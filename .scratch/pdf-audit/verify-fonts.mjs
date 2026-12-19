@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-fonts/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/protected.pdf');
+await page.waitForTimeout(2500);
+console.log('error:', JSON.stringify((await page.locator('[role=alert], .wb-error, [data-wb-error], .pdf-error').allInnerTexts()).join(' ')));
+console.log('table rows:', await page.locator('.wb-table tr, .pdf-list li').allInnerTexts().catch(() => []));
+await page.goto('http://127.0.0.1:4361/app/pdf-fonts/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForTimeout(2500);
+console.log('simple-3p rows:', (await page.locator('.wb-table tr, .pdf-list li').allInnerTexts().catch(() => [])).slice(0, 3));
+await browser.close();

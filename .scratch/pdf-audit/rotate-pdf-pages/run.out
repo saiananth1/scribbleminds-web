@@ -1,0 +1,92 @@
+Trying to parse invalid object: {"line":15,"column":571,"offset":16})
+Invalid object ref: 5 0 R
+[fixture] acroform.pdf
+[fixture] attachment.pdf
+[fixture] blank-mixed.pdf
+[fixture] corrupt.pdf
+[fixture] images.pdf
+[fixture] mixed-sizes.pdf
+[fixture] not-a-pdf.pdf
+[fixture] one-page.pdf
+[fixture] protected.pdf
+[fixture] rotated.pdf
+[fixture] scanned.pdf
+[fixture] simple-3p.pdf
+[fixture] sixty-pages.pdf
+[fixture] tables.pdf
+[fixture] twelve-pages.pdf
+[fixture] zero-byte.pdf
+[phase] subset
+[phase] stored rotations
+[phase] invalid inputs
+
+=== rotate-pdf-pages audit: 6 failure(s), 64 observation(s), 2 console/network event(s) ===
+
+FAIL [public:zero-byte.pdf] Invalid input leaves stale page rows
+  expected: no rows
+  actual:   12 rows
+
+FAIL [public:subset-simple-3p] Subset rotation wrong
+  expected: [270,90,0]
+  actual:   [0,90,0]
+
+FAIL [public:uncheck-after-rotate] Unchecked page is still rotated on save
+  expected: page 2 stays 0 (unchecked)
+  actual:   [0,90,0]
+
+FAIL [public:clear-selection-after-rotate] Page rotated before Clear page selection is still rotated on save
+  expected: page 2 stays 0 after clearing selection
+  actual:   [0,90,90]
+
+FAIL [public:rotated-stored] Subset on stored rotations wrong
+  expected: [0,180,90,270]
+  actual:   [0,90,90,270]
+
+FAIL [app:main] Export As Image (.jpg) does not produce a JPEG
+  expected: JPEG bytes
+  actual:   [80,75,3]
+
+-- console/network events --
+[desktop-public] console.warning: Warning: Indexing all PDF objects
+[desktop-public] console.warning: Warning: Indexing all PDF objects
+
+-- selected observations --
+[public:acroform.pdf] right-all: {"expected":[90],"actual":[90]}
+[public:acroform.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:attachment.pdf] right-all: {"expected":[90],"actual":[90]}
+[public:attachment.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:blank-mixed.pdf] right-all: {"expected":[90,90,90,90],"actual":[90,90,90,90]}
+[public:blank-mixed.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:corrupt.pdf] error: "This PDF could not be opened. Try saving a fresh copy in your PDF reader."
+[public:images.pdf] right-all: {"expected":[90,90],"actual":[90,90]}
+[public:images.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:mixed-sizes.pdf] right-all: {"expected":[90,90,90,90,90],"actual":[90,90,90,90,90]}
+[public:mixed-sizes.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:not-a-pdf.pdf] error: "This file is not a readable PDF. Choose a valid PDF and try again."
+[public:one-page.pdf] right-all: {"expected":[90],"actual":[90]}
+[public:one-page.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:protected.pdf] error: "This PDF is encrypted. Choose an unlocked copy and try again."
+[public:rotated.pdf] right-all: {"expected":[90,180,270,0],"actual":[90,180,270,0]}
+[public:rotated.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:scanned.pdf] right-all: {"expected":[90],"actual":[90]}
+[public:scanned.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:simple-3p.pdf] right-all: {"expected":[90,90,90],"actual":[90,90,90]}
+[public:simple-3p.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:sixty-pages.pdf] right-all: {"expected":[90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90],"actual":[90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90]}
+[public:sixty-pages.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:tables.pdf] right-all: {"expected":[90,90],"actual":[90,90]}
+[public:tables.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:twelve-pages.pdf] right-all: {"expected":[90,90,90,90,90,90,90,90,90,90,90,90],"actual":[90,90,90,90,90,90,90,90,90,90,90,90]}
+[public:twelve-pages.pdf] save-after-4x: {"error":"Select one or more pages and choose Rotate left or Rotate right."}
+[public:zero-byte.pdf] error: "zero-byte.pdf must be a nonempty PDF no larger than 20 MB."
+[public:uncheck-after-rotate] saved: [0,90,0]
+[public:clear-selection-after-rotate] saved: [0,90,90]
+[public:rotated-stored] right-180: [180,270,0,90]
+[public:rotated-stored] left-90: [270,0,90,180]
+[public:reupload] after-invalid-reupload: {"rows":0,"error":"This file is not a readable PDF. Choose a valid PDF and try again."}
+[app:main] saved: [90,90,90,90,90,90,90,90,90,90,90,90]
+[app:main] export-as: {"filename":"twelve-pages-rotated-jpg-pages.zip","isJpeg":false}
+[app:main] print: {"status":"Print dialog requested (up to 30 pages). Use your browser’s print options to continue.","error":""}
+[mobile-public] layout: {"scrollWidth":390,"innerWidth":390,"bodyScrollWidth":390,"offenders":[]}
+[mobile-app] layout: {"scrollWidth":390,"innerWidth":390,"bodyScrollWidth":390,"offenders":[]}
+[desktop-layout] layout: {"scrollWidth":1440,"innerWidth":1440}

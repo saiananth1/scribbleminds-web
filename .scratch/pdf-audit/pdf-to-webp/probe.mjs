@@ -1,0 +1,31 @@
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE || 'http://127.0.0.1:4361';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push('console: ' + m.text()); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+page.on('requestfailed', (r) => logs.push('reqfail: ' + r.url() + ' ' + (r.failure()?.errorText || '')));
+await page.goto(`${BASE}/app/pdf-to-webp/`);
+await page.waitForSelector('input[type=file][data-wb-file]');
+await page.setInputFiles('input[type=file][data-wb-file]', '.scratch/pdf-edge-corpus/files/one-page.pdf');
+await page.waitForTimeout(1500);
+console.log('maxPages value:', await page.inputValue('input[name=maxPages]'));
+console.log('scale value:', await page.inputValue('input[name=scale]'));
+await page.click('[data-wb-run]');
+await page.waitForFunction(() => {
+  const run = document.querySelector('[data-wb-run]');
+  const err = document.querySelector('[data-wb-error]');
+  const meta = document.querySelector('[data-wb-meta]');
+  return run && !run.disabled && ((err && !err.hidden && err.textContent.trim()) || (meta && !meta.hidden && meta.textContent.trim()) || document.querySelector('[data-wb-actions] a[download]'));
+}, null, { timeout: 120000 });
+console.log('meta:', await page.locator('[data-wb-meta]').innerText());
+console.log('error:', await page.locator('[data-wb-error]').innerText());
+const links = await page.$$eval('[data-wb-actions] a[download]', (as) => as.map((a) => ({ name: a.download, text: a.textContent })));
+console.log('links:', links);
+console.log('imgs:', await page.locator('[data-wb-output] img').count());
+console.log('status:', await page.locator('[data-wb-status]').innerText());
+console.log('logs:', logs);
+await page.screenshot({ path: '.scratch/pdf-audit/pdf-to-webp/probe.png', fullPage: false });
+await browser.close();

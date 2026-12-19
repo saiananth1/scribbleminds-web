@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+import path from 'node:path';
+
+const OUT = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-audit/pdf-change-password';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-change-password/', { waitUntil: 'domcontentloaded' });
+await page.locator('#wb-pdf-change-password-file').setInputFiles(`${OUT}/simple-3p-oldpass.pdf`);
+await page.waitForSelector('form[data-wb-stage="workspace"]');
+const long = 'L'.repeat(130);
+await page.locator('#wb-pdf-change-password-oldPassword').fill('oldpass123');
+await page.locator('#wb-pdf-change-password-newPassword').fill(long);
+await page.locator('[data-wb-run]').click();
+await page.waitForFunction(() => document.querySelector('[data-wb-actions] a[download]'), null, { timeout: 30000 });
+await page.waitForTimeout(500);
+await page.screenshot({ path: path.join(OUT, 'bug-long-password-success.png') });
+console.log('new password length:', long.length);
+console.log('maxlength attr:', await page.locator('#wb-pdf-change-password-newPassword').getAttribute('maxlength'));
+console.log('error:', await page.locator('#wb-error').evaluate(el => el.hidden ? '' : el.textContent.trim()));
+console.log('meta:', await page.locator('[data-wb-meta]').textContent());
+await browser.close();

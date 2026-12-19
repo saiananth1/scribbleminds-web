@@ -1,0 +1,12 @@
+import { webkit, devices } from 'playwright';
+const browser = await webkit.launch();
+const context = await browser.newContext({ ...devices['iPhone 13'] });
+const page = await context.newPage();
+await page.addInitScript(() => { try { sessionStorage.removeItem('preview-zoom:pdf-header-footer'); } catch {} });
+await page.goto('http://127.0.0.1:4361/app/pdf-header-footer/');
+await page.locator('input[type=file]').setInputFiles('.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForTimeout(4000);
+console.log('label:', await page.locator('[data-zoom-label]').innerText());
+console.log('stored:', await page.evaluate(() => { try { return sessionStorage.getItem('preview-zoom:pdf-header-footer'); } catch (e) { return 'THROWS ' + e.message; } }));
+console.log('zoom buttons:', await page.locator('[data-zoom-in]').count());
+await browser.close();

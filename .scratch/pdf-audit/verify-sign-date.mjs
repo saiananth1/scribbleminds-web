@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Los_Angeles' });
+const page = await context.newPage();
+await page.clock.install({ time: new Date('2026-01-15T23:30:00-08:00') });
+await page.goto('http://127.0.0.1:4361/app/sign-pdf/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/one-page.pdf');
+await page.waitForTimeout(2500);
+const body = await page.locator('body').innerText();
+const match = body.match(/Signed (?:by [^ ]+ )?on \d{4}-\d{2}-\d{2}/);
+console.log('label:', match?.[0], '| local date used:', match?.[0]?.includes('2026-01-15'));
+await browser.close();

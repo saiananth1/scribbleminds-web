@@ -1,0 +1,44 @@
+// Export As image download + dropdown Print.
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+const BASE = 'http://127.0.0.1:4361';
+const OUT = new URL('./', import.meta.url).pathname;
+const FIX = '/Users/sai/Documents/Scribbleminds/tests/fixtures/office';
+const MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const browser = await chromium.launch({ channel: 'chrome' });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const page = await context.newPage();
+const pageErrors = [], failedRequests = [];
+page.on('pageerror', (e) => pageErrors.push(String(e)));
+page.on('requestfailed', (r) => failedRequests.push(`${r.method()} ${r.url()} :: ${r.failure()?.errorText}`));
+await page.goto(BASE + '/app/powerpoint-to-pdf/', { waitUntil: 'networkidle' });
+const picker = page.waitForEvent('filechooser');
+await page.getByRole('button', { name: 'Choose PowerPoint', exact: true }).click();
+await (await picker).setFiles({ name: 'deck.pptx', mimeType: MIME, buffer: await readFile(`${FIX}/deck.pptx`) });
+await page.locator('[data-generic-workspace]').waitFor({ state: 'visible' });
+await page.getByRole('button', { name: 'Convert PowerPoint to PDF', exact: true }).click();
+await page.getByRole('link', { name: /Download PDF/ }).waitFor({ state: 'visible', timeout: 420000 });
+
+await page.waitForTimeout(500);
+await page.getByRole('button', { name: 'Export As' }).click();
+await page.waitForTimeout(500);
+console.log('menu open?', await page.getByRole('menuitem', { name: 'Image (.jpg)' }).isVisible().catch(() => false));
+await page.screenshot({ path: `${OUT}shots/result-export-menu-2.png` });
+const jpg = page.getByRole('menuitem', { name: 'Image (.jpg)' });
+const downloading = page.waitForEvent('download', { timeout: 60000 });
+await jpg.click();
+const download = await downloading;
+await download.saveAs(`${OUT}downloads/export-deck.jpg`);
+console.log('export jpg filename:', download.suggestedFilename());
+
+await page.getByRole('button', { name: /Download options/ }).click();
+await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+const printItem = page.getByRole('menuitem', { name: /Print \(up to 30 pages\)/ });
+console.log('dropdown print visible:', await printItem.isVisible());
+await printItem.click();
+await page.waitForTimeout(300);
+console.log('dropdown print called:', await page.evaluate(() => window.__printed));
+console.log('pageErrors:', JSON.stringify(pageErrors));
+console.log('failedRequests:', JSON.stringify(failedRequests));
+await context.close();
+await browser.close();

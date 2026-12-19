@@ -1,0 +1,11 @@
+import { chromium } from '/Users/sai/Documents/Scribbleminds/node_modules/playwright/index.mjs';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await page.goto('http://127.0.0.1:4361/app/pdf-page-counter/', { waitUntil: 'networkidle' });
+await page.locator('input[type=file]').first().setInputFiles('/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForFunction(() => document.querySelector('[data-wb-meta]')?.textContent?.trim());
+await page.waitForTimeout(800);
+console.log(await page.evaluate(() => [...document.querySelectorAll('.preview-zoom-button')].map(b => ({ text: b.textContent.trim(), aria: b.getAttribute('aria-label'), title: b.getAttribute('title'), cls: b.className }))));
+console.log('table textContent:', JSON.stringify(await page.locator('.wb-table').evaluate(el => el.textContent)));
+console.log('table innerText:', JSON.stringify(await page.locator('.wb-table').innerText()));
+await browser.close();

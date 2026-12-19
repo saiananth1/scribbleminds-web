@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+page.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
+await page.goto('http://127.0.0.1:4361/app/extract-pdf-images/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/protected.pdf');
+await page.waitForTimeout(1500);
+const btn = page.getByRole('button', { name: 'Extract JPEGs', exact: true });
+console.log('button count', await btn.count(), 'disabled', await btn.isDisabled().catch(() => 'n/a'));
+await btn.click().catch(e => console.log('click failed', e.message.slice(0, 120)));
+await page.waitForTimeout(5000);
+console.log('alerts:', await page.locator('[role=alert]').allInnerTexts());
+console.log('errors:', await page.locator('[data-error]').allInnerTexts());
+console.log('group errors:', await page.locator('[data-group-error]').allInnerTexts());
+console.log('status:', await page.locator('[data-status]').allInnerTexts());
+console.log('body contains encrypted:', (await page.locator('body').innerText()).includes('encrypted'));
+await page.screenshot({ path: '.scratch/pdf-audit/protected-extract-3.png', fullPage: true });
+await browser.close();

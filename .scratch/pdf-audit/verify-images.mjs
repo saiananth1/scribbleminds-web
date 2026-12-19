@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/images-to-pdf/');
+await page.locator('input[type=file]').first().setInputFiles(['tests/fixtures/image-tools/phone-size.heic']);
+await page.waitForTimeout(2500);
+const badgeHeic = await page.locator('.pdf-scale-badge').count();
+console.log('HEIC badge count:', badgeHeic);
+await page.locator('input[type=file]').first().setInputFiles(['tests/fixtures/image-tools/two-pages.tiff']);
+await page.waitForTimeout(1500);
+await page.locator('[data-run]').first().click();
+await page.locator('a[download]').first().waitFor({ timeout: 120000 });
+console.log('result note:', JSON.stringify(await page.locator('.pdf-result-note').allInnerTexts()));
+await browser.close();

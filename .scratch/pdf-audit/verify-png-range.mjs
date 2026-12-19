@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-to-png/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/sixty-pages.pdf');
+await page.waitForTimeout(2000);
+const pages = page.locator('input[name=pages], input[placeholder*="page" i]').first();
+await pages.fill('1-30').catch(e => console.log('fill failed', e.message.slice(0, 60)));
+await page.locator('[data-run]:visible, [data-wb-run]:visible').first().click().catch(() => {});
+await page.waitForTimeout(6000);
+const err = (await page.locator('[role=alert], .wb-error, [data-wb-error], .pdf-error').allInnerTexts()).join(' ').trim();
+const links = await page.locator('a[download]').count();
+console.log('error:', JSON.stringify(err.slice(0, 100)), '| download links:', links);
+await browser.close();

@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+page.on('pageerror', e => console.log('PAGEERROR', e.message));
+await page.goto('http://127.0.0.1:4361/app/pdf-booklet/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/rotated.pdf');
+await page.waitForTimeout(1500);
+console.log('run buttons:', await page.locator('[data-run], [data-wb-run]').count());
+console.log('visible run:', await page.locator('[data-run]:visible, [data-wb-run]:visible').count());
+console.log('status:', await page.locator('[data-wb-status], [data-status]').allInnerTexts());
+await page.locator('[data-run]:visible, [data-wb-run]:visible').first().click().catch(e => console.log('click', e.message.slice(0, 60)));
+await page.waitForTimeout(4000);
+console.log('links:', await page.locator('a[download]').allInnerTexts());
+console.log('errors:', await page.locator('[role=alert], .wb-error, [data-wb-error]').allInnerTexts());
+await page.screenshot({ path: '.scratch/pdf-audit/booklet-debug.png', fullPage: true });
+await browser.close();

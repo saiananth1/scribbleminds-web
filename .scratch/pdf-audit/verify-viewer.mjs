@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-viewer/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/sixty-pages.pdf');
+await page.waitForTimeout(3000);
+const zoom = page.locator('[data-zoom-in]');
+const box = await zoom.boundingBox();
+console.log('zoom-in in first viewport:', box && box.y >= 0 && box.y < 844, box);
+await zoom.click();
+console.log('zoom label:', await page.locator('[data-zoom]').first().innerText());
+await browser.close();

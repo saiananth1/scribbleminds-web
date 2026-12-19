@@ -1,0 +1,24 @@
+import fs from 'node:fs';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+
+const left = await loadImage(fs.readFileSync('.scratch/pdf-audit/pdf-booklet/rotated-source-p2.png'));
+const right = await loadImage(fs.readFileSync('.scratch/pdf-audit/pdf-booklet/rotated-booklet-sheet2.png'));
+const H = 560;
+const lw = Math.round((left.width / left.height) * H);
+const rw = Math.round((right.width / right.height) * H);
+const W = lw + rw + 60;
+const canvas = createCanvas(W, H + 78);
+const ctx = canvas.getContext('2d');
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(0, 0, W, H + 78);
+ctx.fillStyle = '#111827';
+ctx.font = 'bold 20px sans-serif';
+ctx.fillText('Source rotated.pdf page 2 (/Rotate 90) - preview', 20, 30);
+ctx.fillText('Downloaded booklet sheet 2 - page drawn unrotated', lw + 40, 30);
+ctx.drawImage(left, 20, 60, lw, H);
+ctx.drawImage(right, lw + 40, 60, rw, H);
+ctx.strokeStyle = '#d1d5db';
+ctx.strokeRect(20, 60, lw, H);
+ctx.strokeRect(lw + 40, 60, rw, H);
+fs.writeFileSync('.scratch/pdf-audit/pdf-booklet/bug-rotation-comparison.png', canvas.toBuffer('image/png'));
+console.log('written bug-rotation-comparison.png', W, H + 78);

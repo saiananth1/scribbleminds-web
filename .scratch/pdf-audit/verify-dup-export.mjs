@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-duplicate/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/sixty-pages.pdf');
+await page.waitForTimeout(1500);
+await page.locator('[data-run]:visible, [data-wb-run]:visible').first().click();
+await page.locator('a[download]').first().waitFor({ timeout: 120000 });
+await page.getByRole('button', { name: 'Export As' }).first().click();
+await page.getByRole('menuitem', { name: 'Image (.png)' }).click();
+await page.waitForTimeout(3000);
+console.log('export error:', JSON.stringify((await page.locator('[role=alert], .wb-error, [data-wb-error], .pdf-error').allInnerTexts()).join(' ').trim().slice(0, 150)));
+await browser.close();

@@ -1,0 +1,32 @@
+import { chromium } from 'playwright';
+const BASE = process.env.BASE ?? 'http://127.0.0.1:4361';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+await page.goto(`${BASE}/pdf-tools/pdf-presentation/`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(800);
+await page.setInputFiles('input[data-file]', '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForTimeout(2500);
+await page.evaluate(() => {
+  window.__log = [];
+  document.addEventListener('fullscreenchange', () => window.__log.push('change:' + (document.fullscreenElement?.id || document.fullscreenElement?.tagName || 'null')));
+  document.addEventListener('fullscreenerror', () => window.__log.push('error'));
+  const mk = (id, fn) => {
+    const b = document.createElement('button');
+    b.id = id;
+    b.textContent = id;
+    b.style.cssText = `position:fixed;top:10px;left:${id === 'probe-stage' ? 10 : 160}px;z-index:99999`;
+    b.onclick = () => fn().then(() => window.__log.push(id + ':resolved:' + (document.fullscreenElement?.id || document.fullscreenElement?.tagName || 'null'))).catch(e => window.__log.push(id + ':rejected:' + e.name + ':' + e.message));
+    document.body.append(b);
+  };
+  mk('probe-stage', () => document.querySelector('[data-stage]').requestFullscreen());
+  mk('probe-html', () => document.documentElement.requestFullscreen());
+});
+await page.click('#probe-stage');
+await page.waitForTimeout(700);
+console.log('stage probe:', await page.evaluate(() => ({ log: window.__log, fs: document.fullscreenElement?.id ?? null })));
+await page.click('#probe-html');
+await page.waitForTimeout(700);
+console.log('html probe:', await page.evaluate(() => ({ log: window.__log, fs: document.fullscreenElement?.id ?? document.fullscreenElement?.tagName ?? null })));
+await context.close();
+await browser.close();

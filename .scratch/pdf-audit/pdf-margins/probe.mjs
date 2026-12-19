@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+const logs = [];
+page.on('console', (m) => logs.push(`console[${m.type()}] ${m.text()}`));
+page.on('pageerror', (e) => logs.push(`pageerror ${e.message}`));
+await page.goto('http://127.0.0.1:4361/app/pdf-margins/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForTimeout(800);
+console.log('run button visible:', await page.locator('[data-wb-run]:visible').count());
+await page.locator('[data-wb-run]:visible').first().click();
+await page.locator('a[download]').first().waitFor({ timeout: 30000 });
+console.log('meta:', await page.locator('[data-wb-meta]').first().innerText());
+console.log('link:', await page.locator('a[download]').first().getAttribute('download'), '|', await page.locator('a[download]').first().innerText());
+console.log('status:', await page.locator('[data-wb-status]').first().innerText());
+console.log('error visible:', await page.locator('[data-wb-error]:visible').count());
+console.log('logs:', logs.join('\n'));
+await browser.close();

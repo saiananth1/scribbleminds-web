@@ -1,0 +1,16 @@
+import { chromium } from '@playwright/test';
+import path from 'node:path';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await page.goto('http://127.0.0.1:4361/pdf-tools/scan-to-pdf/');
+await page.locator('input[data-picker]').setInputFiles(['tests/fixtures/image-tools/rgb.jpg','tests/fixtures/image-tools/scene.png']);
+await page.waitForTimeout(300);
+console.log('clear hidden after 2:', await page.locator('[data-clear]').evaluate(el => ({hidden: el.hidden, display: getComputedStyle(el).display, text: el.textContent})));
+await page.locator('input[data-picker]').setInputFiles(Array.from({length:31},(_,i)=>`.scratch/pdf-audit/scan-to-pdf/generated/img-${String(i+1).padStart(2,'0')}.jpg`));
+await page.waitForTimeout(300);
+console.log('error:', await page.locator('[data-error]').textContent());
+console.log('clear hidden after 31:', await page.locator('[data-clear]').evaluate(el => ({hidden: el.hidden, display: getComputedStyle(el).display})));
+console.log('buttons named clear:', await page.getByRole('button', { name: 'Clear selection' }).count());
+console.log('clear bounding:', await page.locator('[data-clear]').boundingBox());
+await page.screenshot({ path: '.scratch/pdf-audit/scan-to-pdf/screenshots/probe2.png', fullPage: true });
+await browser.close();

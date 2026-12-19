@@ -1,0 +1,37 @@
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+const base = process.env.BASE ?? 'http://127.0.0.1:4361';
+const corpus = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files';
+const scratch = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-audit/csv-to-pdf';
+const browser = await chromium.launch({ channel: 'chrome' });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+await page.goto(`${base}/app/csv-to-pdf/`, { waitUntil: 'networkidle' });
+await page.addStyleTag({ content: 'astro-dev-toolbar{display:none!important}' });
+const choose = async (name, path, via = 'Choose CSV') => {
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: via === 'Choose CSV' ? 'Choose CSV' : 'Upload again' }).first().click();
+  await (await picker).setFiles({ name, mimeType: 'text/csv', buffer: await readFile(path) });
+  await page.waitForTimeout(700);
+};
+const convert = async () => {
+  await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
+  const link = page.locator('a[download$=".pdf"]').first();
+  await link.waitFor({ state: 'visible', timeout: 60000 });
+  const [dl] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const path = `${scratch}/downloads/re-${dl.suggestedFilename()}`;
+  await dl.saveAs(path);
+  return path;
+};
+await choose('ragged.csv', `${corpus}/ragged.csv`);
+console.log('first convert:', await convert());
+await choose('bom.csv', `${corpus}/bom.csv`, 'Upload again');
+console.log('after upload again, download links:', await page.locator('a[download$=".pdf"]').count(), 'names:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('a[download]')].map((a) => a.getAttribute('download')))));
+console.log('second convert:', await convert());
+console.log('final download links:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('a[download]')].map((a) => a.getAttribute('download')))));
+console.log('errors:', errors.length ? errors.join(' | ') : 'none');
+await context.close();
+await browser.close();

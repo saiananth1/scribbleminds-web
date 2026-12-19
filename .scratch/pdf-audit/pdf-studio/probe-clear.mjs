@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-studio/');
+await page.locator('input[data-wb-file]').setInputFiles('.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForTimeout(800);
+const info = await page.evaluate(() => [...document.querySelectorAll('[data-wb-clear]')].map(el => ({ text: el.textContent.trim(), visible: !!(el.offsetWidth || el.offsetHeight), cls: el.className })));
+console.log('clear buttons:', info);
+console.log('run visible:', await page.locator('[data-wb-run]').isVisible());
+await page.locator('[data-wb-clear]:visible').first().click().catch(e => console.log('click failed', e.message.split('\n')[0]));
+await page.waitForTimeout(500);
+console.log('after clear file label:', await page.locator('[data-wb-file-label]').innerText().catch(()=>''));
+console.log('after clear run visible:', await page.locator('[data-wb-run]').isVisible().catch(()=>false));
+console.log('after clear fields visible:', await page.locator('[data-wb-field]').evaluateAll(els => els.map(e => e.name + ':' + !!(e.offsetWidth||e.offsetHeight))));
+await browser.close();

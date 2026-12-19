@@ -1,0 +1,23 @@
+import { chromium } from 'playwright';
+
+const BASE = 'http://127.0.0.1:4361';
+const OUT = '.scratch/pdf-audit/pdf-duplicate';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const page = await context.newPage();
+await page.goto(`${BASE}/pdf-tools/pdf-duplicate/`);
+await page.locator('input[type=file]').setInputFiles('.scratch/pdf-edge-corpus/files/sixty-pages.pdf');
+await page.waitForTimeout(300);
+await page.locator('[data-wb-run]').click();
+await page.waitForSelector('[data-wb-meta]:not([hidden])', { timeout: 120000 });
+const sec = page.locator('.editor-secondary-row');
+await sec.getByRole('button', { name: 'Export As', exact: true }).click();
+await page.locator('[data-compress-export-menu]').getByRole('menuitem', { name: 'Image (.png)' }).click();
+await page.waitForFunction(() => /100 pages/.test(document.querySelector('[data-wb-error]')?.textContent ?? ''), null, { timeout: 60000 });
+console.log('Export As:', JSON.stringify(await page.locator('[data-wb-error]').textContent()));
+await page.screenshot({ path: `${OUT}/shots/sixty-pages-export-limit.png`, fullPage: true });
+await sec.getByRole('button', { name: /^Print result/ }).click();
+await page.waitForFunction(() => /100 pages/.test(document.querySelector('[data-wb-error]')?.textContent ?? ''), null, { timeout: 60000 });
+console.log('Print:', JSON.stringify(await page.locator('[data-wb-error]').textContent()));
+await page.screenshot({ path: `${OUT}/shots/sixty-pages-print-limit.png`, fullPage: true });
+await browser.close();

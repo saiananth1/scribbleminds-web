@@ -1,0 +1,22 @@
+import { chromium } from '@playwright/test';
+import path from 'node:path';
+const BASE = 'http://127.0.0.1:4361';
+const CORPUS = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files';
+const browser = await chromium.launch({ headless: true });
+const page = await (await browser.newContext()).newPage();
+await page.goto(BASE + '/app/organize-pdf/');
+const choose = page.getByRole('button', { name: 'Choose PDF', exact: true });
+await choose.waitFor();
+const [chooser] = await Promise.all([page.waitForEvent('filechooser'), choose.click()]);
+await chooser.setFiles(path.join(CORPUS, 'simple-3p.pdf'));
+await page.waitForFunction(() => document.querySelectorAll('[data-list] > li').length === 3, undefined, { timeout: 60000 });
+const info = await page.evaluate(() => {
+  const el = document.querySelector('[data-clear]');
+  if (!el) return { exists: false };
+  const r = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  return { exists: true, hidden: el.hidden, text: el.textContent, display: style.display, visibility: style.visibility, rect: { w: r.width, h: r.height }, inHero: !!el.closest('[data-drop]') };
+});
+console.log(JSON.stringify(info, null, 2));
+console.log('getByRole count:', await page.getByRole('button', { name: 'Clear selection' }).count());
+await browser.close();

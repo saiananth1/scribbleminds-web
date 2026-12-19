@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/markdown-to-pdf/');
+await page.locator('textarea').first().fill('- apples\n- bananas\n  - nested\n1. first numbered');
+await page.locator('[data-wb-run]').click();
+const link = page.locator('[data-wb-actions] a').first();
+await link.waitFor({ timeout: 60000 });
+const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+const bytes = await readFile(await download.path());
+const doc = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: true }).promise;
+const text = (await (await doc.getPage(1)).getTextContent()).items.flatMap(i => 'str' in i ? [i.str] : []).join(' | ');
+console.log('PDF text:', JSON.stringify(text));
+console.log('has bullet:', text.includes('•'));
+await browser.close();

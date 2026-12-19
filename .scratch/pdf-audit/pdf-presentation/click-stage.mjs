@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-presentation/', { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(600);
+await page.setInputFiles('input[data-file]', '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files/twelve-pages.pdf');
+await page.waitForTimeout(2500);
+await page.click('[data-action="fullscreen"]');
+await page.waitForTimeout(800);
+console.log('active after fs:', await page.evaluate(() => document.activeElement?.tagName));
+await page.click('[data-stage]', { position: { x: 400, y: 400 } });
+console.log('active after stage click:', await page.evaluate(() => document.activeElement?.tagName + '#' + document.activeElement?.id));
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(400);
+console.log('scroll after stage click + ArrowRight:', await page.evaluate(() => document.querySelector('[data-stage]').scrollTop));
+await browser.close();

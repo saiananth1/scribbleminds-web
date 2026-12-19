@@ -1,0 +1,57 @@
+- corpus:acroform.pdf ... OK
+- corpus:attachment.pdf ... OK
+- corpus:blank-mixed.pdf ... OK
+- corpus:images.pdf ... FAIL
+  ISSUE issue-1: Corpus PDF images.pdf fails in organize-pdf | expected=opens with 2 page rows and saves a reordered copy actual=order after move down: expected ["Page 2","Page 1","Page 3"], got ["Page 2","Page 1"]
+- corpus:mixed-sizes.pdf ... OK
+- corpus:one-page.pdf ... OK
+- corpus:rotated.pdf ... OK
+- corpus:scanned.pdf ... OK
+- corpus:simple-3p.pdf ... OK
+- corpus:sixty-pages.pdf ... OK
+- corpus:tables.pdf ... FAIL
+  ISSUE issue-2: Corpus PDF tables.pdf fails in organize-pdf | expected=opens with 2 page rows and saves a reordered copy actual=order after move down: expected ["Page 2","Page 1","Page 3"], got ["Page 2","Page 1"]
+- corpus:twelve-pages.pdf ... OK
+- reject:corrupt.pdf ... OK
+- reject:zero-byte.pdf ... OK
+- reject:not-a-pdf.pdf ... FAIL
+  ISSUE issue-3: Invalid file not-a-pdf.pdf is not rejected cleanly | expected=an inline error matching /could not be opened|fresh copy/i and no page rows actual=error text "This file is not a readable PDF. Choose a valid PDF and try again." does not match /could not be opened|fresh copy/i
+- reject:protected.pdf ... OK
+- reject:non-pdf-extension ... OK
+- reject:oversize ... OK
+- interact:buttons-boundaries ... OK
+- interact:drag ... OK
+- interact:drag-last-to-first ... FAIL
+  ISSUE issue-4: Dragging the last page to the first position does not work | expected=order becomes 12,1,2,… actual=order after drag 12→1: expected ["Page 12","Page 1","Page 2"], got ["Page 6","Page 1","Page 2"]
+- interact:keyboard-focus ... OK
+- interact:preview-controls ... FAIL
+  ISSUE issue-5: Preview controls misbehave | expected=Preview opens the drawer on the chosen page; zoom in/out/fit update the zoom; Close hides the drawer actual=current row should be Page 4, got ⠿Page 5PreviewMove upMove down
+- interact:preview-single-page ... OK
+- interact:reset-focus-and-status ... OK
+- interact:clear-and-upload-again ... FAIL
+  ISSUE issue-6: Clear selection / Upload again controls misbehave | expected=Clear empties the page list; Upload again replaces the document actual=locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Clear selection' })[22m
+
+- interact:empty-save-guard ... OK
+- interact:drop-zone ... OK
+- interact:drop-two-pdfs ... OK
+- pages:sixty-move-across-list ... OK
+- layout:desktop ... OK
+- layout:mobile ... OK
+- app:route ... OK
+
+
+==== SUMMARY ====
+passed: 27, issues: 6
+- [high] Corpus PDF images.pdf fails in organize-pdf :: order after move down: expected ["Page 2","Page 1","Page 3"], got ["Page 2","Page 1"]
+- [high] Corpus PDF tables.pdf fails in organize-pdf :: order after move down: expected ["Page 2","Page 1","Page 3"], got ["Page 2","Page 1"]
+- [high] Invalid file not-a-pdf.pdf is not rejected cleanly :: error text "This file is not a readable PDF. Choose a valid PDF and try again." does not match /could not be opened|fresh copy/i
+- [high] Dragging the last page to the first position does not work :: order after drag 12→1: expected ["Page 12","Page 1","Page 2"], got ["Page 6","Page 1","Page 2"]
+- [medium] Preview controls misbehave :: current row should be Page 4, got ⠿Page 5PreviewMove upMove down
+- [medium] Clear selection / Upload again controls misbehave :: locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Clear selection' })[22m
+
+netlog entries: 1
+  interact:drag-last-to-first requestfailed: http://127.0.0.1:4361/tool-previews/organize-pdf-sm.webp net::ERR_ABORTED

@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+await page.goto('http://127.0.0.1:4361/pdf-tools/scan-to-pdf/');
+await page.locator('input[type=file]').first().setInputFiles('tests/fixtures/image-tools/rgb.jpg');
+await page.waitForTimeout(2000);
+const all = page.getByRole('button', { name: 'Clear all' });
+console.log('clear all visible:', await all.isVisible().catch(() => false));
+await all.click();
+await page.waitForTimeout(800);
+console.log('after: workspace active', await page.evaluate(() => document.body.classList.contains('tool-workspace-active')), '| status', await page.locator('[data-status]').first().innerText().catch(() => ''));
+await browser.close();

@@ -1,0 +1,30 @@
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:4321';
+const FIX = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
+page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
+await page.goto(`${BASE}/app/edit-pdf/`);
+await page.waitForSelector('[data-picker]', { state: 'attached' });
+await page.setInputFiles('[data-picker]', `${FIX}/simple-3p.pdf`);
+await page.waitForSelector('[data-workspace]:not([hidden])');
+await page.waitForTimeout(800);
+const overlay = page.locator('[data-overlay]');
+await overlay.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+const log = async (tag) => console.log(tag, await page.evaluate(() => {
+  const a = document.activeElement;
+  const r = a?.getBoundingClientRect?.();
+  return { scrollY: Math.round(scrollY), active: a?.tagName, cls: a?.className?.toString?.().slice(0, 40), y: r ? Math.round(r.y) : null };
+}));
+await log('before');
+const ob = await overlay.boundingBox();
+await page.mouse.click(ob.x + ob.width * 0.2, ob.y + ob.height * 0.2);
+await page.waitForTimeout(400);
+await log('after empty-text click');
+console.log('inline input count', await page.locator('.edit-inline-input').count());
+console.log('inline box', JSON.stringify(await page.locator('.edit-inline-input').boundingBox()));
+await page.screenshot({ path: '/Users/sai/Documents/Scribbleminds/.scratch/pdf-audit/edit-pdf/mobile-inline-debug.png' });
+await browser.close();

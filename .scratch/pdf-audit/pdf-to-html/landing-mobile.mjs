@@ -1,0 +1,22 @@
+import { chromium } from 'playwright';
+
+const base = 'http://127.0.0.1:4361';
+const corpus = '/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push('console: ' + m.text()); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+page.on('requestfailed', (r) => logs.push('requestfailed: ' + r.url() + ' ' + (r.failure()?.errorText ?? '')));
+await page.goto(base + '/pdf-tools/pdf-to-html/', { waitUntil: 'networkidle' });
+await page.locator('input[type="file"]').setInputFiles(corpus + '/simple-3p.pdf');
+await page.getByRole('button', { name: /Convert to HTML/i }).first().waitFor({ state: 'visible', timeout: 20000 });
+await page.getByRole('button', { name: /Convert to HTML/i }).first().click();
+await page.locator('[data-wb-output] pre').waitFor({ state: 'visible', timeout: 30000 });
+const out = await page.locator('[data-wb-output]').innerText();
+console.log('landing mobile conversion ok:', out.includes('Simple page 3'), 'len', out.length);
+const overflow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }));
+console.log('overflow:', JSON.stringify(overflow));
+console.log('logs:', logs.length ? logs.join(' || ') : '(none)');
+await page.screenshot({ path: '.scratch/pdf-audit/pdf-to-html/landing-mobile-result.png' });
+await browser.close();

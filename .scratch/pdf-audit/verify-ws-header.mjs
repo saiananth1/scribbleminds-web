@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-header-footer/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/twelve-pages.pdf');
+await page.getByRole('textbox', { name: 'Header', exact: true }).fill('   ');
+await page.waitForTimeout(800);
+await page.getByRole('button', { name: /Add Header\/Footer/ }).click();
+const link = page.locator('[data-wb-actions] a').first();
+await link.waitFor({ timeout: 60000 });
+const [d] = await Promise.all([page.waitForEvent('download'), link.click()]);
+const doc = await getDocument({ data: new Uint8Array(await readFile(await d.path())), useSystemFonts: true }).promise;
+const text = (await (await doc.getPage(1)).getTextContent()).items.flatMap(i => 'str' in i ? [i.str] : []).join(' ');
+console.log('page 1 text:', JSON.stringify(text));
+console.log('DOC fallback drawn:', text.includes('DOC'));
+await browser.close();

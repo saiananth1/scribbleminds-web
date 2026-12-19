@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-to-pdfa/');
+await page.locator('input[type=file]').first().setInputFiles('.scratch/pdf-edge-corpus/files/simple-3p.pdf');
+await page.waitForTimeout(1200);
+await page.locator('[data-run]:visible, button[type=submit]:visible').first().click().catch(() => {});
+await page.locator('a[download]').first().waitFor({ timeout: 180000 }).catch(() => {});
+const notice = await page.locator('.result-notice').allInnerTexts().catch(() => []);
+const errBox = await page.locator('.form-error[data-visible], [data-error]').allInnerTexts().catch(() => []);
+console.log('result-notice:', JSON.stringify(notice.map(t => t.slice(0, 90))));
+console.log('error box:', JSON.stringify(errBox.map(t => t.slice(0, 90))));
+console.log('download:', await page.locator('a[download]').count());
+await browser.close();

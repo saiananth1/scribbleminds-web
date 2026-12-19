@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-to-jpg/');
+await page.locator('input[data-file]').setInputFiles('/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files/twelve-pages.pdf');
+await page.waitForFunction(() => document.querySelector('[data-run]') && !document.querySelector('[data-run]').disabled);
+await page.locator('[data-run]').click();
+await page.waitForFunction(() => document.querySelector('[data-results]')?.hidden === false, null, { timeout: 120000 });
+const row10 = page.locator('[data-result-list] > li').nth(9);
+await row10.scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await page.screenshot({ path: '/Users/sai/Documents/Scribbleminds/.scratch/pdf-audit/pdf-to-jpg/shots/twelve-scrolled-row10.png' });
+const link10 = row10.locator('a[download]');
+console.log('row10 link:', await link10.getAttribute('download'), 'visible:', await link10.isVisible());
+const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), link10.click()]);
+console.log('download:', dl?.suggestedFilename());
+await browser.close();

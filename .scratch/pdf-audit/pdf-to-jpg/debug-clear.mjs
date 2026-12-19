@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4361/app/pdf-to-jpg/');
+await page.locator('input[data-file]').setInputFiles('/Users/sai/Documents/Scribbleminds/.scratch/pdf-edge-corpus/files/one-page.pdf');
+await page.waitForFunction(() => document.querySelector('[data-selection]')?.hidden === false);
+console.log('selection visible; clear button count=', await page.getByRole('button', { name: 'Clear selection' }).count());
+console.log('clear visible=', await page.getByRole('button', { name: 'Clear selection' }).isVisible());
+await page.getByRole('button', { name: 'Clear selection' }).click();
+console.log('after clear: selection hidden=', await page.locator('[data-selection]').isHidden(), 'run visible=', await page.locator('[data-run]').isVisible(), 'workspace hidden=', await page.locator('[data-generic-workspace]').isHidden());
+await browser.close();

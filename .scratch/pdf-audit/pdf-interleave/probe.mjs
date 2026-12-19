@@ -1,0 +1,40 @@
+// Quick probe for pdf-interleave UI wiring.
+import { chromium } from 'playwright';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CORPUS = path.resolve(HERE, '../../pdf-edge-corpus/files');
+const BASE = 'http://127.0.0.1:4361';
+const fx = (n) => path.join(CORPUS, n);
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+const page = await context.newPage();
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
+page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+page.on('requestfailed', (r) => { if (!r.url().startsWith('data:')) errors.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
+await page.goto(`${BASE}/app/pdf-interleave/`, { waitUntil: 'domcontentloaded' });
+await page.locator('#wb-pdf-interleave-file').waitFor({ state: 'attached' });
+console.log('stage before:', await page.locator('form[data-workbench-tool]').getAttribute('data-wb-stage'));
+await page.locator('#wb-pdf-interleave-file').setInputFiles([fx('simple-3p.pdf'), fx('twelve-pages.pdf')]);
+await page.waitForTimeout(800);
+console.log('stage after:', await page.locator('form[data-workbench-tool]').getAttribute('data-wb-stage'));
+console.log('file label:', await page.locator('[data-wb-file-label]').textContent());
+console.log('tabs:', await page.locator('[data-wb-file-tabs]').textContent());
+console.log('tabs hidden:', await page.locator('[data-wb-file-tabs]').isHidden());
+console.log('preview meta:', await page.locator('[data-generic-meta]').textContent().catch(() => 'n/a'));
+console.log('select value:', await page.locator('#wb-pdf-interleave-startWith').inputValue());
+await page.locator('[data-wb-run]').click();
+await page.locator('[data-wb-actions] a[download]').waitFor({ state: 'visible', timeout: 60000 });
+console.log('status:', await page.locator('[data-wb-status]').textContent());
+console.log('meta:', await page.locator('[data-wb-meta]').textContent());
+console.log('download label:', await page.locator('[data-wb-actions] a[download]').textContent());
+console.log('download filename:', await page.locator('[data-wb-actions] a[download]').getAttribute('download'));
+const actions = await page.locator('[data-wb-actions]').innerText();
+console.log('actions text:', actions);
+console.log('secondary row:', await page.locator('.editor-secondary-row').count() ? await page.locator('.editor-secondary-row').innerText() : 'none');
+console.log('errors:', errors);
+await page.screenshot({ path: path.join(HERE, 'shots/probe-desktop.png'), fullPage: true });
+await browser.close();
