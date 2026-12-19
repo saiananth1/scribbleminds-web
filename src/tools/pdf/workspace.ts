@@ -141,6 +141,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const viewerDimsEl = root.querySelector<HTMLElement>('[data-viewer-dims]');
   const cropMask = root.querySelector<HTMLElement>('[data-crop-mask]');
   const cropShade = root.querySelector<HTMLElement>('[data-crop-shade]');
+  const cropShadeClip = root.querySelector<HTMLElement>('.pdf-crop-shade-clip');
   const sheet = root.querySelector<HTMLElement>('[data-sheet]');
   const cropRadios = root.querySelectorAll<HTMLInputElement>('[data-crop-scope]');
   const cropReset = root.querySelector<HTMLButtonElement>('[data-crop-reset]');
@@ -203,7 +204,33 @@ export function attachPdfWorkspace(root: HTMLElement) {
   let originalUrl: string | undefined;
   let releasePrint: (() => void) | undefined;
   let dragFrom: number | undefined;
-  const preview = !merge ? attachPagePreview(root, updateCurrentPage) : undefined;
+  const preview = !merge ? attachPagePreview(root, {
+    onPage: (index, activeSheet) => {
+      if (cropShadeClip) activeSheet.append(cropShadeClip);
+      if (cropMask) activeSheet.append(cropMask);
+      updateCurrentPage(index);
+    },
+    isLocked: () => job !== undefined,
+  }) : undefined;
+
+  function showPdfPreview(position = 0) {
+    if (!preview || !pdf) return;
+    const opened = pdf;
+    preview.set({
+      length: pages.length,
+      label: (index) => `Page ${pages[index].source}`,
+      size: async (index) => {
+        const entry = pages[index];
+        if (!entry) return undefined;
+        const size = await opened.pageSize(entry.source);
+        const sideways = entry.rotation === 90 || entry.rotation === 270;
+        return sideways ? { width: size.height, height: size.width } : size;
+      },
+      render: (index, scale, signal) => opened.renderPage(pages[index].source, {
+        scale, maxSide: 4000, maxPixels: 16_000_000, signal, rotationDelta: pages[index].rotation,
+      }),
+    }, position);
+  }
   const resetOrder = root.querySelector<HTMLButtonElement>('[data-reset-order]');
 
   function isOriginalOrder() {
@@ -216,7 +243,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     pages.sort((first, second) => first.source - second.source);
     afterChange();
     draw();
-    if (current) preview?.go(pages.indexOf(current));
+    if (current) showPdfPreview(pages.indexOf(current));
     // Focus stays on Reset so keyboard users keep their place.
     resetOrder?.focus();
     status.textContent = 'Page order reset to the original sequence.';
@@ -537,7 +564,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
     else swapInto(pages, from, target);
     afterChange();
     draw();
-    if (current) preview?.go(pages.indexOf(current));
+    if (current) {
+      if (images) showImagePreview(pages.indexOf(current));
+      else showPdfPreview(pages.indexOf(current));
+    }
     if (step && list) {
       const row = list.children[target];
       const preferred = row.querySelector<HTMLButtonElement>(step < 0 ? '[data-move-up]' : '[data-move-down]')!;
@@ -863,8 +893,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
         }
         if (!isStudio) {
           const open = button('Preview', `Preview ${name}`, () => {
-            preview?.go(index);
             if (previewDrawer) previewDrawer.hidden = false;
+            preview?.go(index);
           });
           open.dataset.previewPage = '';
           actions.append(open);
@@ -875,7 +905,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
             entry.rotation = normalizeRotation(entry.rotation + 90);
             afterChange();
             draw();
-            preview?.go(index);
+            showImagePreview(index);
             list?.children[index].querySelector<HTMLButtonElement>('[data-image-rotate]')?.focus();
           });
           rotateImage.dataset.imageRotate = '';
@@ -913,6 +943,14 @@ export function attachPdfWorkspace(root: HTMLElement) {
     preview!.set(pages.length ? {
       length: pages.length,
       label: (position) => files[pages[position].source - 1].name,
+      size: async (position) => {
+        const entry = pages[position];
+        if (!entry) return undefined;
+        const dims = await probeDimensions(files[entry.source - 1]);
+        if (!dims) return undefined;
+        const sideways = entry.rotation === 90 || entry.rotation === 270;
+        return sideways ? { width: dims.height, height: dims.width } : dims;
+      },
       render: async (position, scale, signal) => {
         const { renderImage } = await import('./image-pdf');
         signal.throwIfAborted();
@@ -1084,13 +1122,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
         original.href = originalUrl;
         original.download = files[0].name;
       }
-      preview!.set({
-        length: pages.length,
-        label: (index) => `Page ${pages[index].source}`,
-        render: (index, scale, signal) => opened.renderPage(pages[index].source, {
-          scale, maxSide: 4000, maxPixels: 16_000_000, signal, rotationDelta: pages[index].rotation,
-        }),
-      });
+      showPdfPreview(0);
       status.textContent = `${files[0].name} · ${opened.pageCount} ${opened.pageCount === 1 ? 'page' : 'pages'}`;
       // Small documents reveal their pages immediately; larger ones stay
       // collapsed behind Preview so the list remains the entry point.
@@ -1201,7 +1233,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     for (const page of pages) if (page.checked) page.rotation = normalizeRotation(page.rotation + Number(rotate.dataset.rotate));
     afterChange();
     draw();
-    preview?.go(preview.index);
+    showPdfPreview(preview?.index ?? 0);
     status.textContent = 'Rotation updated. Save rotations to download the PDF.';
   });
   for (const input of marginInputs) input.addEventListener('input', () => {

@@ -61,23 +61,18 @@ test('pdf-viewer test fixture runs through the real controls: navigate, jump, zo
   await page.goto('/pdf-tools/pdf-viewer/');
   await pickExample(page);
 
-  // Opens on page 1 at 100%: one canvas, labelled preview, page field 1 of 3, Previous disabled.
+  // Opens on page 1 at 100%: all 3 pages stacked in continuous vertical flow, no pagination breadcrumbs.
   await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
-  await expect(page.locator('[data-sheet] canvas')).toHaveCount(1);
-  await expect(page.locator('[data-page]')).toHaveValue('1');
-  await expect(page.locator('[data-page-count]')).toHaveText('of 3');
+  await expect(page.locator('[data-stage] [data-page-index]')).toHaveCount(3);
+  await expect(page.locator('.editor-pagination, [data-prev], [data-next], [data-page], [data-page-count]')).toHaveCount(0);
   await expect(page.locator('[data-zoom]')).toHaveText('100%');
-  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Next page' })).toBeEnabled();
   await expect(page.locator('[data-status]')).toContainText('3 pages');
   await expect(page.locator('[data-preview-status]')).toContainText('Page 1 ready.');
 
-  // Next page replaces the canvas (still exactly one canvas) and updates the page label.
-  await page.getByRole('button', { name: 'Next page' }).click();
+  // Natural scrolling / thumbnail click brings page 2 into view without pagination controls.
+  await page.locator('[data-stage] [data-page-index="1"]').scrollIntoViewIfNeeded();
   await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
-  await expect(page.locator('[data-sheet] canvas')).toHaveCount(1);
-  await expect(page.locator('[data-page]')).toHaveValue('2');
-  await expect(page.locator('[data-preview-status]')).toContainText('Page 2 ready.');
+  await expect(page.locator('[data-stage] [data-page-index="1"] canvas')).toHaveCount(1);
 
   // Zoom steps by 25 points, by click and by keyboard activation of the focused button.
   await page.getByRole('button', { name: 'Zoom in' }).click();
@@ -88,13 +83,11 @@ test('pdf-viewer test fixture runs through the real controls: navigate, jump, zo
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-zoom]')).toHaveText('125%');
 
-  // Page-field jump with Enter lands on page 3; zoom carries across the page change; Next disables.
-  await page.locator('[data-page]').fill('3');
-  await page.locator('[data-page]').press('Enter');
+  // Thumbnail click jumps smoothly to page 3; zoom carries across pages.
+  await page.getByRole('button', { name: 'Preview page 3' }).click();
   await expect(page.getByRole('img', { name: 'Preview of page 3' })).toBeVisible();
-  await expect(page.locator('[data-page]')).toHaveValue('3');
+  await expect(page.locator('[data-sheet]')).toHaveAttribute('data-page-index', '2');
   await expect(page.locator('[data-zoom]')).toHaveText('125%');
-  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
 
   // Fit width re-sets the zoom within the 50-500% range (exact value depends on stage width).
   await page.getByRole('button', { name: 'Zoom out' }).click();

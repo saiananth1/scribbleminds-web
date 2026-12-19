@@ -354,3 +354,29 @@ test('clicking the page with an empty text box opens inline editing and keeps th
   const { text } = await readText(edited);
   expect(text[0]).toContain('Direct typed note');
 });
+
+test('multi-page PDFs scroll naturally without pagination controls and accept edits on page 2', async ({ page }) => {
+  await page.goto('/app/edit-pdf/');
+  await pickPdf(page, await twoPagePdf());
+  const sheets = page.locator('[data-stage] [data-page-index]');
+  await expect(sheets).toHaveCount(2);
+  await expect(page.locator('.editor-pagination, [data-prev], [data-next], [data-page], [data-page-count]')).toHaveCount(0);
+
+  // Place a note on page 1, then scroll naturally to page 2 and place a note there too.
+  await page.getByLabel('Text to add').fill('Page one stamp');
+  await sheets.nth(0).locator('.edit-overlay').click({ position: { x: 80, y: 120 } });
+  await sheets.nth(1).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
+  await expect(page.locator('[data-sheet]')).toHaveAttribute('data-page-index', '1');
+  await page.getByLabel('Text to add').fill('Page two stamp');
+  await sheets.nth(1).locator('.edit-overlay').click({ position: { x: 80, y: 120 } });
+
+  await expect(sheets.nth(0).locator('[data-edit-object]')).toHaveCount(1);
+  await expect(sheets.nth(1).locator('[data-edit-object]')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  const edited = await downloadPdf(page);
+  const { text } = await readText(edited);
+  expect(text[0]).toContain('Page one stamp');
+  expect(text[1]).toContain('Page two stamp');
+});

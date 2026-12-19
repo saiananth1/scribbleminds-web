@@ -29,11 +29,6 @@ const copy = tool.copy[locale];
     <div class="converter-workspace-grid">
       <div class="converter-preview edit-preview">
         <PreviewToolbar variant="editor" />
-        <div class="editor-pagination" role="group" aria-label="Page navigation">
-          <button type="button" class="button secondary" data-prev aria-label="Previous page">←</button>
-          <label class="sign-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
-          <button type="button" class="button secondary" data-next aria-label="Next page">→</button>
-        </div>
         <div class="converter-preview-stage edit-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
           <div class="edit-sheet" data-sheet>
             <div class="edit-overlay" data-overlay tabindex="0" role="button" aria-label="Place new item. Press Enter to place the current item at the page centre."></div>
@@ -154,11 +149,6 @@ const copy = tool.copy[locale];
 
 <style>
   .sign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .sign-page { display: inline-flex; align-items: center; gap: 6px; }
-  .sign-page input {
-    inline-size: 3.25rem; padding: 6px; min-block-size: var(--touch); font: inherit;
-    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
-  }
   .sign-field { display: grid; gap: 8px; border: 0; padding: 0; margin: 4px 0 0; min-inline-size: 0; }
   .sign-field[hidden] { display: none; }
   .panel-lead { margin: 0; color: var(--text); font-size: 0.875rem; }
@@ -204,9 +194,10 @@ const copy = tool.copy[locale];
   [data-edit-position] { color: var(--muted); font-size: 0.875rem; }
   .edit-preview, .edit-panel { min-inline-size: 0; }
   .edit-stage { display: block; padding: 12px; }
-  .edit-sheet { position: relative; overflow: hidden; margin-inline: auto; background: var(--canvas); }
-  .edit-sheet :global(canvas) { display: block; inline-size: 100%; }
-  .edit-overlay { position: absolute; inset: 0; touch-action: none; cursor: copy; }
+  .edit-sheet { width: var(--sheet-width); scroll-margin-top: 145px; position: relative; overflow: hidden; margin-inline: auto; background: var(--canvas); box-shadow: 0 1px 4px rgb(5 28 44 / 12%); }
+  .edit-sheet + .edit-sheet { margin-block-start: 16px; }
+  .edit-sheet :global(canvas) { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; z-index: 0; display: block; }
+  .edit-overlay { position: absolute; inset: 0; touch-action: auto; cursor: copy; }
   .edit-overlay:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
   .edit-overlay :global(.edit-object) {
     position: absolute; padding: 0; outline: 1px dashed var(--primary); outline-offset: -1px;

@@ -35,8 +35,9 @@ export function attachRedactPdf(root: HTMLElement) {
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
-  const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
-  const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
+  const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+  let sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
+  let overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
   const pan = root.querySelector<HTMLButtonElement>('[data-pan]');
   const coords = root.querySelector<HTMLFormElement>('[data-coordinate-form]')!;
@@ -75,9 +76,23 @@ export function attachRedactPdf(root: HTMLElement) {
     },
   });
 
-  const preview = attachPagePreview(root, (index) => {
-    cancelDraw();
-    overlay.replaceChildren(...marks.filter(({ page }) => page === index).map(markElement));
+  function paintSheetMarks(targetSheet: HTMLElement, pageIndex: number) {
+    const layer = targetSheet.querySelector<HTMLElement>('.redact-overlay');
+    if (!layer) return;
+    layer.replaceChildren(...marks.filter(({ page }) => page === pageIndex).map(markElement));
+  }
+
+  const preview = attachPagePreview(root, {
+    isLocked: () => Boolean(gesture || busy),
+    onPage: (index, nextSheet) => {
+      cancelDraw();
+      sheet = nextSheet;
+      overlay = nextSheet.querySelector<HTMLElement>('[data-overlay]')!;
+      paintSheetMarks(nextSheet, index);
+    },
+    onPaintSheet: (targetSheet, index) => {
+      paintSheetMarks(targetSheet, index);
+    },
   });
 
   function setBusy(value: boolean) {
@@ -106,7 +121,9 @@ export function attachRedactPdf(root: HTMLElement) {
   }
 
   function updateMarks() {
-    overlay.replaceChildren(...marks.filter(({ page }) => page === preview.index).map(markElement));
+    for (const s of preview.sheets) {
+      paintSheetMarks(s, Number(s.dataset.pageIndex));
+    }
     list.replaceChildren(...marks.map((mark, index) => {
       const item = document.createElement('li');
       const label = document.createElement('span');
@@ -183,7 +200,7 @@ export function attachRedactPdf(root: HTMLElement) {
 
   function drawing(enabled: boolean) {
     cancelDraw();
-    sheet.toggleAttribute('data-drawing', enabled);
+    stage.toggleAttribute('data-drawing', enabled);
     draw.setAttribute('aria-pressed', String(enabled));
     pan?.setAttribute('aria-pressed', String(!enabled));
   }
@@ -238,11 +255,12 @@ export function attachRedactPdf(root: HTMLElement) {
       preview.set({
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,
+        size: (index) => pdf.pageSize(index + 1, true),
         render: (index, scale, request) => pdf.renderPage(index + 1, { scale, maxSide: 4_000, maxPixels: 16_000_000, signal: request }),
       });
       updateMarks();
       drawing(true);
-      root.querySelector<HTMLElement>('[data-title]')?.focus();
+      root.querySelector<HTMLElement>('[data-title]')?.focus({ preventScroll: true });
     } catch (cause) {
       if (!signal.aborted) message.textContent = cause instanceof ToolError ? cause.message : 'This PDF could not be opened.';
     } finally {
@@ -263,8 +281,9 @@ export function attachRedactPdf(root: HTMLElement) {
       width: Math.abs(start.x - end.x), height: Math.abs(start.y - end.y) };
   }
 
-  overlay.addEventListener('pointerdown', (event) => {
+  stage.addEventListener('pointerdown', (event) => {
     if (busy || !event.isPrimary || event.button !== 0 || gesture) return;
+    if (!(event.target instanceof Element) || !event.target.closest('.redact-overlay')) return;
     const origin = point(event);
     event.preventDefault();
     overlay.setPointerCapture(event.pointerId);
@@ -273,18 +292,18 @@ export function attachRedactPdf(root: HTMLElement) {
     overlay.append(draft);
     gesture = { pointer: event.pointerId, origin, draft };
   });
-  overlay.addEventListener('pointermove', (event) => {
+  stage.addEventListener('pointermove', (event) => {
     if (gesture?.pointer !== event.pointerId) return;
     positionMark(gesture.draft, regionBetween(gesture.origin, point(event)));
   });
-  overlay.addEventListener('pointerup', (event) => {
+  stage.addEventListener('pointerup', (event) => {
     if (gesture?.pointer !== event.pointerId) return;
     const region = regionBetween(gesture.origin, point(event));
     cancelDraw();
     addMark(region);
   });
-  overlay.addEventListener('pointercancel', cancelDraw);
-  overlay.addEventListener('lostpointercapture', cancelDraw);
+  stage.addEventListener('pointercancel', cancelDraw);
+  stage.addEventListener('lostpointercapture', cancelDraw);
   draw.addEventListener('click', () => drawing(true));
   pan?.addEventListener('click', () => drawing(false));
   coords.addEventListener('submit', (event) => {

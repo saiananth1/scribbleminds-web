@@ -56,9 +56,9 @@ test('a guest copies one redaction box to every page', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Copy area 1 to every page' }).click();
   await expect(page.getByText('3 areas marked')).toBeVisible();
-  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.locator('[data-stage] [data-page-index="1"]').scrollIntoViewIfNeeded();
   await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
-  await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(1);
+  await expect(page.locator('[data-stage] [data-page-index="1"] .redact-mark')).toHaveCount(1);
 });
 
 test('a guest sees a verification readout and downloads text-free pages', async ({ page }) => {

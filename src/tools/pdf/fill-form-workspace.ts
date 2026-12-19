@@ -219,7 +219,7 @@ export function attachFillForm(root: HTMLElement) {
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');
       void renderFilePreview(preview, meta, [file], locale);
-      root.querySelector<HTMLElement>('[data-title]')?.focus();
+      root.querySelector<HTMLElement>('[data-title]')?.focus({ preventScroll: true });
     } catch (cause) {
       if (!signal.aborted) {
         (workspace.hidden ? pickError : error).textContent = cause instanceof ToolError ? cause.message : 'This form could not be opened. Try another PDF.';

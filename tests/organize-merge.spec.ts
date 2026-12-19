@@ -136,7 +136,7 @@ test('organize preview navigation keeps the matching row in view', async ({ page
       return original.apply(this, args);
     };
   });
-  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('button', { name: 'Preview page 2' }).click();
   await expect(page.locator('[data-list] > li[data-current]')).toContainText('Page 2');
   const scrolled = await page.evaluate(() => (window as unknown as { __scrolled: string[] }).__scrolled);
   expect(scrolled.some((text) => text.includes('Page 2'))).toBe(true);

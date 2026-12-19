@@ -57,18 +57,19 @@ test('a typed signature can be placed on a chosen page with a live preview befor
   });
   await pickPdf(page, await threePagePdf());
   await expect(page.locator('[data-workspace]')).toBeVisible();
-  await expect(page.getByText('of 3', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-stage] [data-page-index]')).toHaveCount(3);
+  await expect(page.locator('.editor-pagination, [data-prev], [data-next], [data-page], [data-page-count]')).toHaveCount(0);
   await expect(page.locator('[data-sheet] canvas')).toBeVisible();
 
-  // Navigate to the first page and place the signature by clicking the preview.
-  await page.getByLabel('Page number', { exact: true }).fill('1');
-  await page.getByLabel('Page number', { exact: true }).press('Enter');
-  await expect(page.getByText('Page 1 ready.')).toBeVisible();
+  // Scroll naturally to the first page and place the signature by clicking page 1 directly.
+  const page1Sheet = page.locator('[data-stage] [data-page-index="0"]');
+  await page1Sheet.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
   await page.getByLabel('Full name', { exact: true }).fill('Amelia Reyes');
   await expect(page.locator('[data-name-count]')).toHaveText('12/80');
   await page.getByLabel('Handwritten').check();
   await page.getByLabel('Signing blue').check();
-  await page.locator('[data-overlay]').click({ position: { x: 60, y: 80 } });
+  await page1Sheet.locator('.sign-overlay').click({ position: { x: 60, y: 80 } });
   const chip = page.locator('[data-sig-chip]');
   await expect(chip).toBeVisible();
   await expect(chip).toContainText('Amelia Reyes');
@@ -244,13 +245,13 @@ test('multiple signatures can be placed across pages and exported together', asy
   await expect(page.locator('[data-placed-signatures]')).toContainText('Amelia Reyes · page 3');
   await expect(page.locator('[data-pinned-sig]')).toHaveCount(1);
 
-  // Switch to page 1 and place a second signer without date line.
-  await page.getByLabel('Page number', { exact: true }).fill('1');
-  await page.getByLabel('Page number', { exact: true }).press('Enter');
-  await expect(page.getByText('Page 1 ready.')).toBeVisible();
+  // Scroll naturally to page 1 and place a second signer without date line.
+  const page1Sheet = page.locator('[data-stage] [data-page-index="0"]');
+  await page1Sheet.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
   await page.getByLabel('Full name', { exact: true }).fill('Jordan Lee');
   await page.getByLabel('Include date line', { exact: true }).uncheck();
-  await page.locator('[data-overlay]').click({ position: { x: 80, y: 120 } });
+  await page1Sheet.locator('.sign-overlay').click({ position: { x: 80, y: 120 } });
   await page.getByRole('button', { name: 'Add signature to page', exact: true }).click();
   await expect(page.locator('[data-placed-signatures] li')).toHaveCount(2);
 

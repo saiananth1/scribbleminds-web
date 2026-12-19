@@ -68,7 +68,8 @@ export function attachEditPdf(root: HTMLElement) {
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
-  const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
+  const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+  let overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const position = root.querySelector<HTMLElement>('[data-edit-position]')!;
   const objectsList = root.querySelector<HTMLUListElement>('[data-objects]')!;
   const textInput = root.querySelector<HTMLInputElement>('[data-text]')!;
@@ -112,9 +113,24 @@ export function attachEditPdf(root: HTMLElement) {
   let resizing: { pointer: number; originX: number; originY: number; width: number; height: number } | undefined;
   const dimsCache = new Map<number, { width: number; height: number }>();
 
-  const preview = attachPagePreview(root, () => {
-    void ensureDims(preview.index).then(renderOverlay);
-    announce();
+  const preview = attachPagePreview(root, {
+    onPage: (index, sheet) => {
+      overlay = sheet.querySelector<HTMLElement>('[data-overlay]')!;
+      sheet.append(resizeHandle);
+      if (selected()?.page !== index) {
+        selectedId = undefined;
+        renderAllOverlays();
+      }
+      void ensureDims(index).then(() => renderOverlay(index, overlay));
+      positionResizeHandle();
+      announce();
+    },
+    onPaintSheet: (sheet, index) => {
+      const layer = sheet.querySelector<HTMLElement>('.edit-overlay');
+      if (!layer) return;
+      void ensureDims(index).then(() => renderOverlay(index, layer));
+    },
+    isLocked: () => Boolean(drag || resizing || busy || overlay.querySelector('.edit-inline-input')),
   });
 
   const selectedKind = () => kindInputs.find((input) => input.checked)?.value as Kind ?? 'text';
@@ -174,15 +190,16 @@ export function attachEditPdf(root: HTMLElement) {
     else position.textContent = `No items yet on page ${preview.index + 1} of ${current.pdf.pageCount}.`;
   }
 
-  function renderOverlay() {
-    const dims = dimsCache.get(preview.index);
+  function renderOverlay(pageIndex = preview.index, layer = overlay) {
+    if (layer === overlay && layer.querySelector('.edit-inline-input')) return;
+    const dims = dimsCache.get(pageIndex);
     if (!dims) {
-      resizeHandle.hidden = true;
-      return overlay.replaceChildren();
+      if (layer === overlay) resizeHandle.hidden = true;
+      return layer.replaceChildren();
     }
-    const hadFocus = overlay.contains(document.activeElement);
-    overlay.replaceChildren(...objects
-      .filter((object) => object.page === preview.index)
+    const hadFocus = layer.contains(document.activeElement);
+    layer.replaceChildren(...objects
+      .filter((object) => object.page === pageIndex)
       .map((object) => {
         const text = object.text.trim() || 'Type text…';
         const layout = object.kind === 'text' ? editTextLayout(dims, text, fonts[object.font], object.size) : undefined;
@@ -255,7 +272,7 @@ export function attachEditPdf(root: HTMLElement) {
         node.addEventListener('focus', () => {
           if (selectedId !== object.id) {
             selectedId = object.id;
-            renderOverlay();
+            renderAllOverlays();
             renderList();
             syncControls();
             announce();
@@ -263,12 +280,21 @@ export function attachEditPdf(root: HTMLElement) {
         });
         return node;
       }));
-    positionResizeHandle();
-    // Re-rendering replaces chip nodes, so hand focus back to the selected
-    // item when focus was inside the overlay (arrow-key moving and resizing
-    // stay on the keyboard without re-tabbing after every step).
-    if (hadFocus && selectedId) {
-      overlay.querySelector<HTMLElement>(`[data-edit-object="${selectedId}"]`)?.focus({ preventScroll: true });
+    if (layer === overlay) {
+      positionResizeHandle();
+      // Re-rendering replaces chip nodes, so hand focus back to the selected
+      // item when focus was inside the overlay (arrow-key moving and resizing
+      // stay on the keyboard without re-tabbing after every step).
+      if (hadFocus && selectedId) {
+        layer.querySelector<HTMLElement>(`[data-edit-object="${selectedId}"]`)?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function renderAllOverlays() {
+    for (const sheet of preview.sheets) {
+      const layer = sheet.querySelector<HTMLElement>('.edit-overlay');
+      if (layer) renderOverlay(Number(sheet.dataset.pageIndex), layer);
     }
   }
 
@@ -329,7 +355,7 @@ export function attachEditPdf(root: HTMLElement) {
   }
 
   function refresh() {
-    renderOverlay();
+    renderAllOverlays();
     renderList();
     announce();
     clearResult();
@@ -595,14 +621,16 @@ export function attachEditPdf(root: HTMLElement) {
   // A captured drag can end with a click on the overlay. Only a press on
   // the blank sheet should place a new object.
   let pressedPaper = false;
-  overlay.addEventListener('pointerdown', event => { pressedPaper = event.target === overlay; }, true);
-  overlay.addEventListener('click', (event) => {
+  stage.addEventListener('pointerdown', (event) => {
+    pressedPaper = event.target instanceof Element && event.target.classList.contains('edit-overlay');
+  }, true);
+  stage.addEventListener('click', (event) => {
     if (event.detail && !pressedPaper) return;
     if (busy || !current || event.target !== overlay) return;
     const point = overlayPoint(event);
     placeAt(point.left, point.top);
   });
-  overlay.addEventListener('keydown', (event) => {
+  stage.addEventListener('keydown', (event) => {
     if (busy || !current) return;
     if ((event.key === 'Enter' || event.key === ' ') && event.target === overlay) {
       event.preventDefault();
@@ -612,9 +640,9 @@ export function attachEditPdf(root: HTMLElement) {
       placeAt(0.35 + nudge, 0.4 + nudge);
     }
   });
-  overlay.addEventListener('pointermove', onObjectMove);
-  overlay.addEventListener('pointerup', onObjectUp);
-  overlay.addEventListener('pointercancel', () => { drag = undefined; });
+  stage.addEventListener('pointermove', onObjectMove);
+  stage.addEventListener('pointerup', onObjectUp);
+  stage.addEventListener('pointercancel', () => { drag = undefined; });
 
   resizeHandle.addEventListener('pointerdown', (event) => {
     const object = selected();
@@ -807,6 +835,10 @@ export function attachEditPdf(root: HTMLElement) {
       preview.set({
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,
+        size: async (index) => {
+          await ensureDims(index);
+          return dimsCache.get(index);
+        },
         render: (index, scale, request) =>
           pdf.renderPage(index + 1, { scale, maxSide: 4_000, maxPixels: 16_000_000, signal: request }),
       });

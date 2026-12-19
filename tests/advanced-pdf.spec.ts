@@ -350,9 +350,9 @@ test('a guest redacts visible areas and downloads a PDF without source objects',
 
   await expect(page.getByText('1 area marked')).toBeVisible();
   await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.locator('[data-stage] [data-page-index="1"]').scrollIntoViewIfNeeded();
   await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
-  await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(0);
+  await expect(page.locator('[data-stage] [data-page-index="1"] .redact-mark')).toHaveCount(0);
   await page.getByRole('button', { name: 'Apply redactions' }).click();
   const bytes = await downloadPdf(page);
   const output = getDocument({ data: new Uint8Array(bytes) });

@@ -30,11 +30,6 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
     <div class="converter-workspace-grid">
       <div class="converter-preview redact-preview">
         <PreviewToolbar variant="editor" />
-        <div class="editor-pagination" role="group" aria-label="Page navigation">
-          <button type="button" class="button secondary" data-prev aria-label="Previous page">←</button>
-          <label class="redact-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
-          <button type="button" class="button secondary" data-next aria-label="Next page">→</button>
-        </div>
         <div class="converter-preview-stage redact-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
           <div class="redact-sheet" data-sheet>
             <div class="redact-overlay" data-overlay aria-hidden="true"></div>
@@ -94,17 +89,17 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
 <style>
   .redact-preview, .redact-panel { min-inline-size: 0; }
   .redact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .redact-panel h2, .redact-page { display: flex; align-items: center; gap: 6px; }
-  .redact-page input, .redact-coordinates input {
+  .redact-panel h2 { display: flex; align-items: center; gap: 6px; }
+  .redact-coordinates input {
     inline-size: 100%; padding: 6px 8px; min-block-size: var(--touch); font: inherit;
     border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--canvas); color: var(--ink);
   }
-  .redact-page input { inline-size: 3.25rem; }
   .redact-stage { display: block; padding: 12px; }
-  .redact-sheet { position: relative; margin-inline: auto; background: var(--canvas); }
-  .redact-sheet :global(canvas) { display: block; inline-size: 100%; }
+  .redact-sheet { width: var(--sheet-width); scroll-margin-top: 145px; position: relative; overflow: hidden; margin-inline: auto; background: var(--canvas); box-shadow: 0 1px 4px rgb(5 28 44 / 12%); }
+  .redact-sheet + .redact-sheet { margin-block-start: 16px; }
+  .redact-sheet :global(canvas) { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; z-index: 0; display: block; }
   .redact-overlay { position: absolute; inset: 0; pointer-events: none; }
-  .redact-sheet[data-drawing]:has(canvas) .redact-overlay { pointer-events: auto; touch-action: none; cursor: crosshair; }
+  .redact-stage[data-drawing] .redact-sheet:has(canvas) .redact-overlay { pointer-events: auto; touch-action: none; cursor: crosshair; }
   .redact-overlay :global(.redact-mark) { position: absolute; background: black; }
   .redact-overlay :global(.redact-draft) { background: rgb(0 0 0 / 60%); outline: 1px solid var(--primary); }
   .redact-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }

@@ -765,7 +765,7 @@ test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and 
     expect(floatingBottom).toBeLessThanOrEqual(viewportHeight);
   }
 
-  const sheet = page.locator('.pdf-stage .pdf-sheet');
+  const sheet = page.locator('.pdf-stage [data-sheet]');
   const initialHeight = (await sheet.boundingBox())!.height;
   for (let step = 0; step < 4; step++) await page.locator('[data-zoom-in]').click();
   await expect(page.locator('[data-zoom]')).toHaveText('200%');

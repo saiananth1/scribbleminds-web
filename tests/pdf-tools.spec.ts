@@ -68,7 +68,7 @@ test('a guest navigates a PDF and prints the complete document', async ({ page, 
   await page.goto('/pdf-tools/pdf-viewer/');
   await pick(page, 'Choose PDF', [await sourcePdf('preview.pdf', ['First', 'Second'])]);
   await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.locator('[data-stage] [data-page-index="1"]').scrollIntoViewIfNeeded();
   await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect(page.getByText('125%', { exact: true })).toBeVisible();

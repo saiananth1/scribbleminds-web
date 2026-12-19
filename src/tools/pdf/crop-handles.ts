@@ -90,7 +90,7 @@ export function attachCropHandles({ sheet, mask, marginInputs, onChange, onBefor
     const target = event.target as HTMLElement | null;
     if (target?.dataset.cropHandle && target instanceof HTMLButtonElement && event.pointerType === 'mouse' && event.button !== 0) return;
     const handle = (target?.dataset.cropHandle as Handle | undefined) ?? 'move';
-    const rect = sheet.getBoundingClientRect();
+    const rect = (mask.parentElement ?? sheet).getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     // Let keyboard focus land on handles without starting a drag.
     if (event.target instanceof HTMLButtonElement && document.activeElement !== event.target) {

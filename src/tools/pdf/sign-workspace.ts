@@ -46,7 +46,8 @@ export function attachSignPdf(root: HTMLElement) {
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
-  const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
+  const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+  let overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const position = root.querySelector<HTMLElement>('[data-sig-position]')!;
   const title = root.querySelector<HTMLElement>('[data-title]')!;
   const name = root.querySelector<HTMLInputElement>('[data-name]')!;
@@ -87,18 +88,65 @@ export function attachSignPdf(root: HTMLElement) {
   let busy = false;
   let drag: { pointer: number; originX: number; originY: number; width: number; height: number } | undefined;
 
+  const dimsCache = new Map<number, PageSize>();
   let dims: PageSize | undefined;
-  const preview = attachPagePreview(root, (index) => {
-    const source = current;
-    if (!source) return;
-    if (pinned.length) activeDirty = true;
-    void source.pdf.pageSize(index + 1, true).then(box => {
-      if (source !== current || preview.index !== index) return;
-      dims = box;
-      renderChip();
+
+  function renderPinnedOnSheet(sheet: HTMLElement, pageIndex: number) {
+    const layer = sheet.querySelector<HTMLElement>('.sign-overlay');
+    if (!layer) return;
+    for (const stale of layer.querySelectorAll('.sign-pinned')) stale.remove();
+    const boxDims = dimsCache.get(pageIndex);
+    if (!boxDims) return;
+    const chip = layer.querySelector<HTMLElement>('.sign-chip');
+    for (const entry of pinned) {
+      if (entry.page !== pageIndex) continue;
+      const placed = document.createElement('div');
+      placed.className = 'sign-pinned';
+      placed.dataset.pinnedSig = entry.id;
+      placed.setAttribute('aria-hidden', 'true');
+      renderSignatureNode(placed, boxDims, {
+        mode: entry.mode,
+        text: entry.name || 'Your signature',
+        drawing: entry.drawing,
+        aspect: entry.aspect,
+        style: entry.style,
+        color: entry.color,
+        anchor: { x: entry.x, y: entry.y, scale: entry.scale },
+        includeDate: entry.includeDate,
+      });
+      if (chip) layer.insertBefore(placed, chip);
+      else layer.append(placed);
+    }
+  }
+
+  const preview = attachPagePreview(root, {
+    scrollSpy: false,
+    isLocked: () => Boolean(drag || busy),
+    onPage: (index, sheet) => {
+      overlay.querySelector('.sign-chip')?.remove();
+      overlay = sheet.querySelector<HTMLElement>('[data-overlay]')!;
+      const source = current;
+      if (!source) return;
+      if (pinned.length) activeDirty = true;
+      const cached = dimsCache.get(index);
+      if (cached) {
+        dims = cached;
+        renderChip();
+        announce();
+        return;
+      }
+      void source.pdf.pageSize(index + 1, true).then(box => {
+        dimsCache.set(index, box);
+        if (source !== current || preview.index !== index) return;
+        dims = box;
+        renderChip();
+        announce();
+      }).catch(() => { /* The preview reports page loading errors. */ });
       announce();
-    }).catch(() => { /* The preview reports page loading errors. */ });
-    announce();
+    },
+    onPaintSheet: (sheet, index) => {
+      renderPinnedOnSheet(sheet, index);
+    },
   });
 
   const selected = (inputs: HTMLInputElement[], fallback: string) =>
@@ -123,7 +171,7 @@ export function attachSignPdf(root: HTMLElement) {
       return;
     }
     if (!activeDirty && pinned.length) {
-      position.textContent = `${pinned.length} ${pinned.length === 1 ? 'signature' : 'signatures'} placed. Click the page or switch pages to add another.`;
+      position.textContent = `${pinned.length} ${pinned.length === 1 ? 'signature' : 'signatures'} placed. Click any page to add another.`;
       return;
     }
     const vertical = zoneName(placement.y, 'top', 'middle', 'bottom');
@@ -228,6 +276,13 @@ export function attachSignPdf(root: HTMLElement) {
     if (!current || !dims) {
       overlay.replaceChildren();
       return;
+    }
+    for (const sheet of preview.sheets) {
+      const idx = Number(sheet.dataset.pageIndex);
+      if (idx !== preview.index) {
+        sheet.querySelector('.sign-chip')?.remove();
+        renderPinnedOnSheet(sheet, idx);
+      }
     }
     for (const stale of overlay.querySelectorAll('.sign-pinned')) stale.remove();
     let chip = overlay.querySelector<HTMLElement>('.sign-chip');
@@ -398,6 +453,7 @@ export function attachSignPdf(root: HTMLElement) {
     drag = undefined;
     if (current) void current.pdf.close().catch(() => {});
     current = undefined;
+    dimsCache.clear();
     dims = undefined;
     placement = { x: 0.08, y: 0.72, scale: 1 };
     pinned = [];
@@ -465,8 +521,10 @@ export function attachSignPdf(root: HTMLElement) {
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');
       const last = pdf.pageCount - 1;
+      dimsCache.clear();
       const box = await pdf.pageSize(pdf.pageCount, true);
       if (signal.aborted) return;
+      dimsCache.set(last, box);
       dims = box;
       placement = {
         x: clampPlacement(40 / Math.max(80, box.width)),
@@ -476,6 +534,13 @@ export function attachSignPdf(root: HTMLElement) {
       preview.set({
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,
+        size: async (index) => {
+          const cached = dimsCache.get(index);
+          if (cached) return cached;
+          const b = await pdf.pageSize(index + 1, true);
+          dimsCache.set(index, b);
+          return b;
+        },
         render: (index, scale, request) =>
           pdf.renderPage(index + 1, { scale, maxSide: 4_000, maxPixels: 16_000_000, signal: request }),
       }, last);
@@ -592,7 +657,7 @@ export function attachSignPdf(root: HTMLElement) {
   pad.addEventListener('pointerup', endStroke);
   pad.addEventListener('pointercancel', () => { pen = undefined; });
 
-  overlay.addEventListener('click', (event) => {
+  stage.addEventListener('click', (event) => {
     if (busy || !current || event.target !== overlay) return;
     const point = overlayPoint(event);
     activeDirty = true;
@@ -600,9 +665,9 @@ export function attachSignPdf(root: HTMLElement) {
     renderChip();
     announce();
   });
-  overlay.addEventListener('pointermove', onChipMove);
-  overlay.addEventListener('pointerup', onChipUp);
-  overlay.addEventListener('pointercancel', () => { drag = undefined; });
+  stage.addEventListener('pointermove', onChipMove);
+  stage.addEventListener('pointerup', onChipUp);
+  stage.addEventListener('pointercancel', () => { drag = undefined; });
 
   name.addEventListener('input', () => {
     counter.textContent = `${name.value.length}/80`;
@@ -661,7 +726,7 @@ export function attachSignPdf(root: HTMLElement) {
     activeDirty = false;
     clearResult();
     error.textContent = '';
-    status.textContent = `Signature added to page ${snapshot.page + 1} (${pinned.length} placed). Click the page or switch pages to add another.`;
+    status.textContent = `Signature added to page ${snapshot.page + 1} (${pinned.length} placed). Click any page to add another.`;
     renderChip();
   });
 

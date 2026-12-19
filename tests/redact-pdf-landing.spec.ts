@@ -105,11 +105,12 @@ test('redact-pdf browser export evidence: marked text is not in the file, every 
   await expect(page.getByText('1 area marked', { exact: true })).toBeVisible();
   await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(1);
 
-  // Previewing page 2 (unmarked) before applying.
-  await page.getByRole('button', { name: 'Next page' }).click();
+  // Scroll naturally to page 2 (unmarked) before applying.
+  await expect(page.locator('.editor-pagination, [data-prev], [data-next], [data-page], [data-page-count]')).toHaveCount(0);
+  await page.locator('[data-stage] [data-page-index="1"]').scrollIntoViewIfNeeded();
   await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
-  await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(page.locator('[data-stage] [data-page-index="1"] .redact-mark')).toHaveCount(0);
+  await page.locator('[data-stage] [data-page-index="0"]').scrollIntoViewIfNeeded();
   await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
 
   // Exporting.
