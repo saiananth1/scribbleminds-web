@@ -45,6 +45,12 @@ async function extractPdfTextPages(file: File): Promise<string[]> {
   }
 }
 
+/** Today's calendar date in the user's timezone (ISO yyyy-mm-dd), not UTC. */
+function localDateString(date = new Date()) {
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+}
+
 export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, values, files): Promise<WorkbenchOutput> => {
   const extra = await processPdfExtras(slug, values, files);
   if (extra) return extra;
@@ -247,7 +253,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     const boldFont = !stamps || stamps.some(stamp => stamp.bold) ? await doc.embedFont(StandardFonts.HelveticaBold) : undefined;
     const regularFont = stamps?.some(stamp => !stamp.bold) ? await doc.embedFont(StandardFonts.Helvetica) : undefined;
     let stamped = 0;
-    const prefix = stampLabelText(values.text || (slug === 'pdf-add-date' ? new Date().toISOString().slice(0, 10) : 'DOC'));
+    const prefix = stampLabelText(values.text || (slug === 'pdf-add-date' ? localDateString() : 'DOC'));
     doc.getPages().forEach((page, idx) => {
       if (settings && !settings.includesPage(idx + 1)) return;
       stamped++;
