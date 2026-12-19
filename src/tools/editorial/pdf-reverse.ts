@@ -36,7 +36,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
       faqs: [
         {
           question: 'What happens to a single-page PDF?',
-          answer: 'Reversing one page returns the same page, and the download still carries a -reversed.pdf name. The tool is meant for multi-page files.',
+          answer: 'Reversing one page returns the same page, and the download still carries a -reverse.pdf name. The tool is meant for multi-page files.',
         },
         {
           question: 'Do bookmarks or form fields survive reversing?',

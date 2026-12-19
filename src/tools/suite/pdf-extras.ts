@@ -122,6 +122,8 @@ export async function processPdfExtras(
 
   if (slug === 'pdf-restrict') {
     requireFile();
+    const input = await loadPdfDoc(file!);
+    if (input.isEncrypted) throw new Error('This PDF is password-protected. Unlock it first, then try again.');
     const password = String(values.password || '');
     const bytes = (await file!.arrayBuffer()) as ArrayBuffer;
     const permissions = {
@@ -135,7 +137,7 @@ export async function processPdfExtras(
     };
     const out = await runQpdfStandalone({ operation: 'restrict', bytes, password, permissions });
     return {
-      meta: `Permissions restricted (print ${permissions.print}, modify ${permissions.modify}, copy ${permissions.extract ? 'allowed' : 'blocked'}). Open password protects the file.`,
+      meta: `Permissions restricted (print ${permissions.print}, modify ${permissions.modify}, copy ${permissions.extract ? 'allowed' : 'blocked'}).${password ? ' Open password protects the file.' : ' The file opens without a password.'}`,
       downloads: [{ filename: `${file!.name.replace(/\.pdf$/i, '')}-restricted.pdf`, blob: new Blob([out], { type: 'application/pdf' }) }],
     };
   }
@@ -595,22 +597,38 @@ export async function processPdfExtras(
       a4: [595, 842], a5: [420, 595], a3: [842, 1191], letter: [612, 792], legal: [612, 1008],
     };
     if (slug === 'pdf-resize') {
+      if (doc.isEncrypted) throw new Error('This PDF is password-protected. Unlock it first, then try again.');
       const name = String(values.paper || 'a4');
       const [pw, ph] = papers[name] ?? papers.a4;
+      // Flatten fields first so their values stay visible after embedding.
+      let fieldCount = 0;
+      try { fieldCount = doc.getForm().getFields().length; if (fieldCount) doc.getForm().flatten(); } catch { /* no form */ }
       for (const page of doc.getPages()) {
-        const embedded = await outDoc.embedPage(page);
-        const landscape = embedded.width > embedded.height;
+        const embedded = page.node.Contents() ? await outDoc.embedPage(page) : undefined;
+        if (!embedded) { outDoc.addPage([pw, ph]); continue; }
+        // /Rotate is a clockwise display rotation; drawPage rotates counter-clockwise.
+        const rotation = (360 - (((page.getRotation().angle % 360) + 360) % 360)) % 360;
+        const sideways = rotation === 90 || rotation === 270;
+        const dispW = sideways ? embedded.height : embedded.width;
+        const dispH = sideways ? embedded.width : embedded.height;
+        const landscape = dispW > dispH;
         const targetW = landscape ? ph : pw;
         const targetH = landscape ? pw : ph;
         const sheet = outDoc.addPage([targetW, targetH]);
-        const scale = Math.min(targetW / embedded.width, targetH / embedded.height);
+        const scale = Math.min(targetW / dispW, targetH / dispH);
         const w = embedded.width * scale;
         const h = embedded.height * scale;
-        sheet.drawPage(embedded, { x: (targetW - w) / 2, y: (targetH - h) / 2, width: w, height: h });
+        const boxW = sideways ? h : w;
+        const boxH = sideways ? w : h;
+        const boxX = (targetW - boxW) / 2;
+        const boxY = (targetH - boxH) / 2;
+        const x = rotation === 90 || rotation === 180 ? boxX + boxW : boxX;
+        const y = rotation === 180 || rotation === 270 ? boxY + boxH : boxY;
+        sheet.drawPage(embedded, { x, y, width: w, height: h, rotate: pdfDegrees(rotation) });
       }
       const out = await outDoc.save();
       return {
-        meta: `Resized ${resultCount(doc.getPageCount(), 'page')} to ${name.toUpperCase()} (content scaled to fit, centered).`,
+        meta: `Resized ${resultCount(doc.getPageCount(), 'page')} to ${name.toUpperCase()} (content scaled to fit, centered).${fieldCount ? ' Form fields were flattened.' : ''}`,
         downloads: [{ filename: `${stem}-resized.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
       };
     }
