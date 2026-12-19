@@ -116,6 +116,27 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
   let stage: WorkbenchStage = appMode ? (form.dataset.wbStage === 'app-empty' ? 'app-empty' : 'workspace') : 'landing';
   let selectedFiles: File[] = [];
+  const needsPair = config.slug === 'pdf-compare' || config.slug === 'pdf-interleave';
+  const autoInspect = ['pdf-page-counter', 'pdf-word-counter', 'pdf-page-dimensions'].includes(config.slug);
+  const addSecond = document.createElement('button');
+  if (needsPair && fileInput) {
+    addSecond.type = 'button';
+    addSecond.className = 'button secondary wb-add-second';
+    addSecond.textContent = 'Add second PDF';
+    addSecond.hidden = true;
+    runBtn.parentElement!.before(addSecond);
+    const second = document.createElement('input');
+    second.type = 'file';
+    second.accept = '.pdf,application/pdf';
+    addSecond.addEventListener('click', () => {
+      second.value = '';
+      second.click();
+    });
+    second.addEventListener('change', () => {
+      const file = second.files?.[0];
+      if (file && selectedFiles.length === 1) selectFiles([selectedFiles[0], file]);
+    });
+  }
   let objectUrls: string[] = [];
   let timer = 0;
   let running = false;
@@ -370,6 +391,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
   };
 
   const execute = async (silent = false) => {
+    if (needsPair && selectedFiles.length !== 2) return;
     if (stage !== 'workspace') return;
     if (running) {
       rerunQueued = true;
@@ -389,6 +411,9 @@ export function mountWorkbench(form: HTMLFormElement): void {
       const result = await processor(config.slug, collectValues(), selectedFiles);
       if (currentId !== runId || versionAtStart !== editVersion) return;
       renderOutput(result);
+      if (autoInspect && window.matchMedia('(max-width: 899px)').matches) {
+        pdfResultHost?.scrollIntoView({ block: 'start' });
+      }
       if (pdfPreview && result.downloads?.length) {
         setStatus('');
         const resultBlock = form.querySelector<HTMLElement>('.wb-pdf-result');
@@ -425,12 +450,13 @@ export function mountWorkbench(form: HTMLFormElement): void {
         const emptyRequired = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-wb-field][required]')]
           .find((el) => !el.value.trim());
         emptyRequired?.focus();
+        if (pdfTool && !emptyRequired) errorEl.scrollIntoView({ block: 'center' });
       } else {
         setStatus('');
       }
     } finally {
       running = false;
-      runBtn.disabled = false;
+      runBtn.disabled = needsPair && selectedFiles.length !== 2;
       if (rerunQueued) {
         const nextSilent = queuedSilent;
         rerunQueued = false;
@@ -455,7 +481,18 @@ export function mountWorkbench(form: HTMLFormElement): void {
   };
 
   const selectFiles = (files: File[]) => {
+    if (needsPair && files.length > 2) {
+      const message = 'Choose exactly two PDFs.';
+      if (stage !== 'workspace' && fileLabel) fileLabel.textContent = message;
+      else showError(message);
+      if (fileInput) fileInput.value = '';
+      return;
+    }
     selectedFiles = files;
+    if (needsPair) {
+      addSecond.hidden = files.length !== 1;
+      runBtn.disabled = running || files.length !== 2;
+    }
     updateFileSelection(files);
     if (pdfPreview) invalidateResult();
     if (!files.length) return;
@@ -520,7 +557,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
       showPreviewAt(0);
     }
     // A newly chosen file should surface its error (encrypted, corrupt, limits).
-    if (config.liveRun) scheduleRun(entering ? 0 : 60, false);
+    if (config.liveRun || autoInspect) scheduleRun(entering ? 0 : 60, false);
     else setStatus('');
   };
 
@@ -646,6 +683,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     lastValuesKey = JSON.stringify(collectValues());
     invalidateOutput();
     selectedFiles = [];
+    addSecond.hidden = true;
     updateFileSelection([]);
     if (pdfPreview) releaseFilePreview(pdfPreview);
     if (fileTabs) {

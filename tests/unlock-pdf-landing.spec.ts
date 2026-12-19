@@ -84,7 +84,7 @@ test('existing synthetic protected fixture: wrong password downloads nothing, kn
 
   await page.goto('/pdf-tools/unlock-pdf/');
   await pickPdf(page, FIXTURE);
-  await expect(page.getByText('Preview unavailable. You can still process this file.')).toBeVisible();
+  await expect(page.getByText('Preview unavailable. Check that the PDF is readable or password-protected.')).toBeVisible();
   const input = page.getByLabel('PDF password', { exact: true });
 
   await input.fill('wrong-password');

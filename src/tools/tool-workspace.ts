@@ -379,7 +379,7 @@ export async function renderFilePreview(
     } catch {
       if (!alive()) return;
       delete pages.dataset.pageCount;
-      paintPlaceholder(pages, files, 'Preview unavailable. You can still process this file.');
+      paintPlaceholder(pages, files, 'Preview unavailable. Check that the PDF is readable or password-protected.');
     }
     return;
   }

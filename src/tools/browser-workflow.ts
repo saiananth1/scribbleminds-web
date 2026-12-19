@@ -423,7 +423,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     splitBreaks.replaceChildren();
     splitBreaksNote.hidden = true;
     if (!splitPageCount) {
-      splitBreaksNote.textContent = 'Preview unavailable. You can still process this file.';
+      splitBreaksNote.textContent = 'Preview unavailable. Check that the PDF is readable or password-protected.';
       splitBreaksNote.hidden = false;
       return;
     }

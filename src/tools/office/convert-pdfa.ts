@@ -100,6 +100,13 @@ async function loadEngine(): Promise<WorkerBrowserConverter> {
 // results first and never destroy mid-page: the singleton lives for the page
 // lifetime and the browser terminates the worker on navigation/close.
 export async function convertPdfToPdfA(job: ToolJob, groupId: string): Promise<Uint8Array> {
+  // Avoid concurrent LibreOffice jobs in tabs sharing this origin.
+  if (!navigator.locks) return convertArchive(job, groupId);
+  announce('Waiting for the PDF/A converter…');
+  return navigator.locks.request('scribbleminds-pdfa', { signal: job.signal }, () => convertArchive(job, groupId));
+}
+
+async function convertArchive(job: ToolJob, groupId: string): Promise<Uint8Array> {
   const [file] = job.files[groupId] ?? [];
   if (!file) throw new ToolError(job.messages.missing ?? 'Choose a file to continue.');
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -122,9 +129,17 @@ export async function convertPdfToPdfA(job: ToolJob, groupId: string): Promise<U
   let output: Uint8Array;
   try {
     // LibreOffice requires the profile under `pdf`, otherwise it silently exports an ordinary PDF.
-    output = (await converter.convert(bytes, {
+    let timer: number | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => {
+        engine = undefined;
+        void converter.destroy().catch(() => {});
+        reject(new ToolError('Conversion timed out. Close other conversion tabs and try again.'));
+      }, 90_000);
+    });
+    output = (await Promise.race([timeout, converter.convert(bytes, {
       outputFormat: 'pdf', inputFormat: 'pdf', pdf: { pdfaLevel: PDFA_PROFILE },
-    }, file.name)).data;
+    }, file.name)]).finally(() => window.clearTimeout(timer))).data;
     if (validatePdfA2bStructure(output).length) throw new ToolError(job.messages.conformance);
     job.signal.throwIfAborted();
     const archive = await PDFDocument.load(output, { updateMetadata: false, throwOnInvalidObject: true });

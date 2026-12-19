@@ -1480,3 +1480,39 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 .edit-item-actions .button:enabled:hover { background: var(--canvas); }
 .pdf-results [data-downloads]:has(> li:only-child) { border: 0; padding: 0; margin-block: 12px; }
 .pdf-results [data-downloads] > li:only-child :is(.pdf-actions, a) { inline-size: 100%; }
+
+/* Reserve the mobile action area even when the preview is taller than the screen. */
+@media (max-width: 899px) and (min-height: 420px) {
+  :is([data-pres-workspace], [data-pdf-workspace], [data-pdf-flow], [data-wb-category="pdf"][data-wb-stage="workspace"]) {
+    --pdf-action-space: calc(76px + env(safe-area-inset-bottom));
+  }
+  :is([data-pres-workspace]:not([hidden]), [data-pdf-workspace] [data-controls]:not([hidden]), [data-pdf-flow] .converter-workspace:not([hidden]), [data-wb-category="pdf"][data-wb-stage="workspace"]) {
+    padding-block-end: var(--pdf-action-space);
+  }
+  :is([data-pdf-workspace], [data-pdf-flow], [data-wb-category="pdf"]) :is(button, input, textarea, select, a) {
+    scroll-margin-block-end: var(--pdf-action-space);
+  }
+  [data-pres-workspace] .pres-fullscreen-btn,
+  [data-wb-category="pdf"] .wb-add-second:not([hidden]),
+  :is([data-pdf-workspace], [data-pdf-flow]) [data-run]:not([data-converted]),
+  [data-wb-category="pdf"][data-wb-stage="workspace"]:not([data-wb-slug="pdf-header-footer"]):not(:has([data-wb-actions] a, [data-wb-output]:not(:empty))) [data-wb-run]:enabled {
+    position: fixed;
+    z-index: 12;
+    inset-inline: 16px;
+    inset-block-end: calc(10px + env(safe-area-inset-bottom));
+    inline-size: calc(100% - 32px) !important;
+    min-block-size: 48px;
+    margin: 0;
+    box-shadow: 0 0 0 8px var(--canvas);
+  }
+}
+
+@media (max-width: 899px) {
+  [data-wb-slug="pdf-header-footer"] .wb-submit-row {
+    position: sticky;
+    inset-block-end: 0;
+    background: var(--canvas);
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+    z-index: 3;
+  }
+}
