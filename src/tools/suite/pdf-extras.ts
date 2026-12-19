@@ -514,7 +514,7 @@ export async function processPdfExtras(
   }
 
   if (slug === 'pdf-compare') {
-    if (files.length < 2) throw new Error('Choose two PDFs to compare.');
+    if (files.length !== 2) throw new Error('Choose two PDFs to compare.');
     const a = await extractPdfTextPages(files[0]);
     const b = await extractPdfTextPages(files[1]);
     const rows: string[][] = [['Page', `A words`, `B words`, 'Similarity', 'Status']];
@@ -528,7 +528,8 @@ export async function processPdfExtras(
       const inter = [...setA].filter((w) => setB.has(w)).length;
       const union = new Set([...setA, ...setB]).size || 1;
       const sim = Math.round((inter / union) * 100);
-      const status = ta === tb ? 'same text' : i >= a.length ? 'only in B' : i >= b.length ? 'only in A' : 'different text';
+      // Missing pages are reported as such even when blank, before text equality.
+      const status = i >= a.length ? 'only in B' : i >= b.length ? 'only in A' : ta === tb ? 'same text' : 'different text';
       if (status !== 'same text') changed += 1;
       rows.push([String(i + 1), String(ta ? ta.split(/\s+/).length : 0), String(tb ? tb.split(/\s+/).length : 0), `${sim}%`, status]);
     }
