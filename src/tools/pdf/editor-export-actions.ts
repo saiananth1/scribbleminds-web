@@ -231,7 +231,7 @@ export function attachEditorExportActions(deps: EditorExportActionsDeps): Editor
       link.remove();
       deps.status.textContent = `Exported ${artifacts.length} ${label} images as a ZIP file.`;
     } catch (cause) {
-      deps.error.textContent = cause instanceof ToolError && /30 pages/.test(cause.message)
+      deps.error.textContent = cause instanceof ToolError && /(30|100) pages/.test(cause.message)
         ? 'This PDF has more than 30 pages. Export As supports up to 30 pages.'
         : cause instanceof ToolError
           ? cause.message
