@@ -170,7 +170,7 @@ export function attachEditorExportActions(deps: EditorExportActionsDeps): Editor
     deps.status.textContent = 'Preparing print preview…';
     try {
       const { openLocalPdf } = await import('./local-pdf');
-      const doc = await openLocalPdf(new File([blob], filename, { type: 'application/pdf' }));
+      const doc = await openLocalPdf(new File([blob], filename, { type: 'application/pdf' }), { maxPages: pdfLimits.printPages });
       try {
         const { printPdf } = await import('./print-pdf');
         const controller = new AbortController();
@@ -180,7 +180,9 @@ export function attachEditorExportActions(deps: EditorExportActionsDeps): Editor
       }
       deps.status.textContent = `Print dialog requested (up to ${pdfLimits.printPages} pages). Use your browser’s print options to continue.`;
     } catch (cause) {
-      deps.error.textContent = cause instanceof ToolError ? cause.message : 'The file could not be printed. Try downloading it instead.';
+      deps.error.textContent = cause instanceof ToolError && /30 pages/.test(cause.message)
+        ? 'Browser printing supports up to 30 pages. Download the original or split it into smaller PDFs to print.'
+        : cause instanceof ToolError ? cause.message : 'The file could not be printed. Try downloading it instead.';
       deps.status.textContent = '';
     }
   }

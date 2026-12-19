@@ -170,6 +170,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
   }
 
   if (slug === 'pdf-reverse' || slug === 'pdf-duplicate' || slug === 'pdf-extract-odd-even') {
+    if (doc.isEncrypted) throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
     const outDoc = await PDFDocument.create();
     const indices = doc.getPageIndices();
     const picked = slug === 'pdf-reverse'
@@ -221,7 +222,8 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
         const pageEmb = embedded[idx];
         if (!pageEmb) continue;
         const source = doc.getPage(idx);
-        const rotation = ((source.getRotation().angle % 360) + 360) % 360;
+        // /Rotate is a clockwise display rotation; drawPage rotates counter-clockwise.
+        const rotation = (360 - (((source.getRotation().angle % 360) + 360) % 360)) % 360;
         const sideways = rotation === 90 || rotation === 270;
         const effectiveW = sideways ? pageEmb.height : pageEmb.width;
         const effectiveH = sideways ? pageEmb.width : pageEmb.height;

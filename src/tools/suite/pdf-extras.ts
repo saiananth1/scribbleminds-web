@@ -61,9 +61,10 @@ function parsePageRanges(text: string, total: number): number[] {
     if (!t) continue;
     const range = /^(\d+)\s*-\s*(\d+)$/.exec(t);
     if (range) {
-      const a = Number(range[1]);
-      const b = Number(range[2]);
-      for (let i = Math.min(a, b); i <= Math.max(a, b); i += 1) if (i >= 1 && i <= total) out.add(i - 1);
+      // Clamp to the document so huge ranges stay instant.
+      const lo = Math.max(1, Math.min(Number(range[1]), Number(range[2])));
+      const hi = Math.min(total, Math.max(Number(range[1]), Number(range[2])));
+      for (let i = lo; i <= hi; i += 1) out.add(i - 1);
     } else if (/^\d+$/.test(t)) {
       const n = Number(t);
       if (n >= 1 && n <= total) out.add(n - 1);
@@ -463,6 +464,7 @@ export async function processPdfExtras(
 
   if (slug === 'pdf-delete-blank') {
     const doc = await loadPdfDoc(file);
+    if (doc.isEncrypted) throw new Error('This PDF is password-protected. Unlock it first, then try again.');
     const mode = String(values.mode || 'blank');
     let indices: number[];
     if (mode === 'ranges') {
@@ -613,10 +615,19 @@ export async function processPdfExtras(
       };
     }
     const marginPt = (Math.max(0, Math.min(50, num('margin', 10))) * 72) / 25.4;
-    for (const page of doc.getPages()) {
-      const embedded = await outDoc.embedPage(page);
-      const sheet = outDoc.addPage([embedded.width + marginPt * 2, embedded.height + marginPt * 2]);
-      sheet.drawPage(embedded, { x: marginPt, y: marginPt, width: embedded.width, height: embedded.height });
+    if (doc.isEncrypted) throw new Error('This PDF is password-protected. Unlock it first, then try again.');
+    // Grow each page box by the margin instead of re-embedding the content:
+    // that keeps rotation, form fields, annotations and blank pages intact.
+    const copied = await outDoc.copyPages(doc, doc.getPageIndices());
+    const name = PDFName.of;
+    for (const page of copied) {
+      outDoc.addPage(page);
+      const box = page.getMediaBox();
+      page.setMediaBox(box.x - marginPt, box.y - marginPt, box.width + marginPt * 2, box.height + marginPt * 2);
+      if (page.node.has(name('CropBox'))) {
+        const crop = page.getCropBox();
+        page.setCropBox(crop.x - marginPt, crop.y - marginPt, crop.width + marginPt * 2, crop.height + marginPt * 2);
+      }
     }
     const out = await outDoc.save();
     return {
@@ -626,9 +637,12 @@ export async function processPdfExtras(
   }
 
   if (slug === 'pdf-interleave') {
-    if (files.length < 2) throw new Error('Choose two PDFs: the front/back scans to interleave.');
+    if (files.length !== 2) throw new Error('Choose two PDFs: the front/back scans to interleave.');
     const firstDoc = await loadPdfDoc(files[0]);
     const secondDoc = await loadPdfDoc(files[1]);
+    if (firstDoc.isEncrypted || secondDoc.isEncrypted) {
+      throw new Error('This PDF is password-protected. Unlock it first, then try again.');
+    }
     const startWithSecond = String(values.startWith || 'first') === 'second';
     const outDoc = await PDFDocument.create();
     const firstPages = firstDoc.getPages();

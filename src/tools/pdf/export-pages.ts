@@ -7,7 +7,7 @@ import { addResult, pdfStem } from './pdf-files';
 
 export async function exportPages({ files, fields, signal, onDispose }: ToolJob, format: 'jpg' | 'png') {
   const file = files.pdf[0];
-  const pdf = await openLocalPdf(file, { signal });
+  const pdf = await openLocalPdf(file, { signal, maxPages: pdfLimits.exports });
   onDispose(() => { void pdf.close().catch(() => {}); });
   try {
     const raw = String(fields.pages ?? '').trim();
