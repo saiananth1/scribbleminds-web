@@ -1,7 +1,7 @@
 import { resultCount } from '../result-summary';
 import { beginVisiblePage } from '../pdf/edit-pdf';
 import { headerFooterSettings, headerFooterPositions, headerFooterStampLayout, stampLabelText, textUnits, wrapText } from '../pdf/page-layout';
-import { PDFDocument, StandardFonts, degrees, popGraphicsState, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFRef, StandardFonts, degrees, popGraphicsState, rgb } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { processPdfExtras } from './pdf-extras';
@@ -156,13 +156,21 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
   }
 
   if (slug === 'pdf-remove-metadata') {
+    if (doc.isEncrypted) throw new Error('This PDF is password-protected. Unlock it first, then try again.');
     doc.setTitle('');
     doc.setAuthor('');
     doc.setSubject('');
     doc.setKeywords([]);
     doc.setCreator('');
     doc.setProducer('');
-    const out = await doc.save({ useObjectStreams: true });
+    // Clear the XMP packet too: viewers often prefer it over the Info dictionary.
+    const metadataRef = doc.catalog.get(PDFName.of('Metadata'));
+    if (metadataRef instanceof PDFRef) {
+      // Overwrite the stream so its bytes cannot survive as an orphaned object.
+      doc.context.assign(metadataRef, doc.context.stream(new Uint8Array(0)));
+    }
+    doc.catalog.delete(PDFName.of('Metadata'));
+    const out = await doc.save({ useObjectStreams: true, updateMetadata: false });
     return {
       meta: `Metadata removed (${resultCount(count, 'page')}, ${(out.byteLength / 1024).toFixed(1)} KB).`,
       downloads: [{ filename: `${stem}-clean.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
