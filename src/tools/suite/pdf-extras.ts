@@ -185,15 +185,25 @@ export async function processPdfExtras(
   if (slug === 'pdf-page-counter' || slug === 'pdf-page-dimensions') {
     const doc = await loadPdfDoc(file);
     const pages = doc.getPages();
+    if (!pages.length) throw new Error('This PDF has no pages.');
+    // Visible size: the CropBox, swapped for quarter-turn display rotations.
+    const visible = (p: (typeof pages)[number]) => {
+      const box = p.getCropBox();
+      const angle = ((p.getRotation().angle % 360) + 360) % 360;
+      const sideways = angle === 90 || angle === 270;
+      return { width: sideways ? box.height : box.width, height: sideways ? box.width : box.height };
+    };
     if (slug === 'pdf-page-counter') {
+      const sizes = pages.map(visible);
       return {
         meta: `${resultCount(pages.length, 'page')}.`,
         rows: [
           ['Metric', 'Count'],
           ['Pages', String(pages.length)],
-          ['Portrait', String(pages.filter((p) => { const s = p.getSize(); return s.height >= s.width; }).length)],
-          ['Landscape', String(pages.filter((p) => { const s = p.getSize(); return s.width > s.height; }).length)],
+          ['Portrait', String(sizes.filter((s) => s.height >= s.width).length)],
+          ['Landscape', String(sizes.filter((s) => s.width > s.height).length)],
           ['First page size', `${paperName(...Object.values(pages[0].getSize()) as [number, number])}`],
+          ...sizes.map((s, i) => [`Page ${i + 1}`, `${paperName(s.width, s.height)} · ${s.width > s.height ? 'landscape' : 'portrait'}`]),
         ],
       };
     }
