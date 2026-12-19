@@ -199,8 +199,13 @@ export async function processPdfExtras(
     }
     const rows: string[][] = [['Page', 'Width (pt)', 'Height (pt)', 'Width (mm)', 'Height (mm)', 'Paper', 'Orientation', 'Rotation']];
     pages.forEach((p, i) => {
-      const { width, height } = p.getSize();
-      rows.push([String(i + 1), width.toFixed(1), height.toFixed(1), ((width * 25.4) / 72).toFixed(1), ((height * 25.4) / 72).toFixed(1), paperName(width, height), width > height ? 'landscape' : 'portrait', `${p.getRotation().angle}°`]);
+      // Visible size: the CropBox, swapped for quarter-turn display rotations.
+      const box = p.getCropBox();
+      const angle = ((p.getRotation().angle % 360) + 360) % 360;
+      const sideways = angle === 90 || angle === 270;
+      const width = sideways ? box.height : box.width;
+      const height = sideways ? box.width : box.height;
+      rows.push([String(i + 1), width.toFixed(1), height.toFixed(1), ((width * 25.4) / 72).toFixed(1), ((height * 25.4) / 72).toFixed(1), paperName(width, height), width > height ? 'landscape' : 'portrait', `${angle}°`]);
     });
     return { meta: `Dimensions for ${resultCount(pages.length, 'page')}`, rows };
   }
