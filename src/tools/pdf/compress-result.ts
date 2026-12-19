@@ -170,6 +170,8 @@ export interface CompressContinueOptions {
   primary?: readonly ContinueTarget[];
   /** Extra targets revealed by "Show more". Defaults to remaining compressContinueTargets. */
   more?: readonly ContinueTarget[];
+  /** Tool slug to omit so a result never links back to the tool that produced it. */
+  exclude?: string;
 }
 
 /**
@@ -184,8 +186,9 @@ export function renderCompressContinue(
   isApp: boolean,
   options: CompressContinueOptions = {},
 ): void {
-  const primary = options.primary ?? compressContinuePrimary;
-  const more = options.more ?? compressContinueTargets.slice(compressContinuePrimary.length);
+  const keep = (list: readonly ContinueTarget[]) => options.exclude ? list.filter((target) => target.slug !== options.exclude) : list;
+  const primary = keep(options.primary ?? compressContinuePrimary);
+  const more = keep(options.more ?? compressContinueTargets.slice(compressContinuePrimary.length));
   const nav = options.nav ?? document.createElement('nav');
   if (options.nav) {
     nav.replaceChildren();
@@ -386,7 +389,7 @@ export function renderStandardResult(
 
   // Same follow-up pattern as Compress PDF: glyph tiles + Show more/less.
   // Navigates without carrying file bytes, matching the rest of the app.
-  renderCompressContinue(row, deps.isApp);
+  renderCompressContinue(row, deps.isApp, { exclude: 'compress-pdf' });
 
   async function printOutput() {
     if (deps.isBusy()) return;
@@ -632,7 +635,7 @@ export function renderCompressResult(
   secondaryRow.append(exportWrap, icons);
   row.append(secondaryRow);
 
-  renderCompressContinue(row, deps.isApp);
+  renderCompressContinue(row, deps.isApp, { exclude: 'compress-pdf' });
 
   async function printOutput() {
     if (deps.isBusy()) return;

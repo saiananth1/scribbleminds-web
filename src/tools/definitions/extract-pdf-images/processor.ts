@@ -13,7 +13,12 @@ function jpegBytes(stream: PDFRawStream) {
   const bits = dict.lookup(PDFName.of('BitsPerComponent'));
   if (!(bits instanceof PDFNumber) || bits.asNumber() !== 8 || ['Decode', 'DecodeParms', 'Mask', 'SMask', 'ImageMask'].some((key) => dict.has(PDFName.of(key)))) return;
   const bytes = stream.getContents();
-  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 && bytes.at(-2) === 255 && bytes.at(-1) === 217) return bytes;
+  if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) return;
+  // Some producers pad the stream after the EOI marker; keep everything up to it.
+  let end = bytes.length;
+  while (end > 2 && !(bytes[end - 2] === 255 && bytes[end - 1] === 217)) end -= 1;
+  if (end <= 2) return;
+  return bytes.subarray(0, end);
 }
 
 export const process: ToolProcessor = async ({ files, signal }) => {

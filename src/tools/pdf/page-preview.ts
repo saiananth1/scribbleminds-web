@@ -8,7 +8,8 @@ export interface PreviewSource {
 }
 
 export interface PagePreviewOptions {
-  onPage?: (index: number, sheet: HTMLElement) => void;
+  /** `reason` is 'scroll' when the reader scrolled the document and 'explicit' for clicks, buttons and zoom. */
+  onPage?: (index: number, sheet: HTMLElement, reason: 'explicit' | 'scroll') => void;
   onPaintSheet?: (sheet: HTMLElement, index: number) => void;
   isLocked?: () => boolean;
   scrollSpy?: boolean;
@@ -118,7 +119,7 @@ export function attachPagePreview(
     }
   }, { rootMargin: '500px 0px' });
 
-  function select(i: number) {
+  function select(i: number, reason: 'explicit' | 'scroll' = 'explicit') {
     const sheet = sheets[i];
     if (!sheet || !source) return;
     const old = sheets[index];
@@ -132,7 +133,7 @@ export function attachPagePreview(
       const layer = sheet.querySelector<HTMLElement>(`.${overlayClass}`);
       if (layer) layer.dataset.overlay = '';
     }
-    options.onPage?.(i, sheet);
+    options.onPage?.(i, sheet, reason);
     if (old && old !== sheet) {
       options.onPaintSheet?.(old, Number(old.dataset.pageIndex));
       const rect = old.getBoundingClientRect();
@@ -188,7 +189,7 @@ export function attachPagePreview(
       for (const sheet of sheets) {
         const rect = sheet.getBoundingClientRect();
         if (rect.top <= line && rect.bottom >= line) {
-          if (sheet !== sheets[index]) select(Number(sheet.dataset.pageIndex));
+          if (sheet !== sheets[index]) select(Number(sheet.dataset.pageIndex), 'scroll');
           break;
         }
       }

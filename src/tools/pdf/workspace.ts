@@ -205,10 +205,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
   let releasePrint: (() => void) | undefined;
   let dragFrom: number | undefined;
   const preview = !merge ? attachPagePreview(root, {
-    onPage: (index, activeSheet) => {
+    onPage: (index, activeSheet, reason) => {
       if (cropShadeClip) activeSheet.append(cropShadeClip);
       if (cropMask) activeSheet.append(cropMask);
-      updateCurrentPage(index);
+      updateCurrentPage(index, reason !== 'scroll');
     },
     isLocked: () => job !== undefined,
   }) : undefined;
@@ -331,7 +331,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   function showResults(artifacts: readonly ToolResult[]) {
     lastArtifacts = artifacts.map((artifact) => ({ ...artifact }));
     const multi = artifacts.length > 1;
-    for (const { blob, filename } of artifacts) {
+    for (const { blob, filename, note, notice } of artifacts) {
       const url = URL.createObjectURL(blob);
       urls.add(url);
       const link = document.createElement('a');
@@ -348,7 +348,19 @@ export function attachPdfWorkspace(root: HTMLElement) {
       actions.append(link);
       link.title = filename;
       if (multi) row.append(label);
+      if (note) {
+        const noteLine = document.createElement('span');
+        noteLine.className = 'pdf-result-note';
+        noteLine.textContent = note;
+        row.append(noteLine);
+      }
       row.append(actions);
+      if (notice) {
+        const callout = document.createElement('p');
+        callout.className = 'pdf-result-notice';
+        callout.textContent = notice;
+        row.append(callout);
+      }
       downloads.append(row);
     }
     const single = artifacts.length === 1 ? artifacts[0] : undefined;
@@ -497,7 +509,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     }
   }
 
-  function updateCurrentPage(index: number) {
+  function updateCurrentPage(index: number, revealRow = true) {
     const rows = Array.from(list?.children ?? []);
     for (const [position, row] of rows.entries()) {
       row.toggleAttribute('data-current', position === index);
@@ -507,10 +519,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
         else previewButton.removeAttribute('aria-current');
       }
     }
-    // Keep the list tracking the canvas without moving focus: stepping the
-    // preview (Previous/Next/page number/Preview button) scrolls the matching
-    // row into view inside the scrollable list only.
-    (rows[index] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
+    // Keep the list tracking the canvas without moving focus. Only explicit
+    // navigation (clicking a page, Preview page N, zoom) reveals the row:
+    // doing it while the reader scrolls the document would scroll the window
+    // back and fight them.
+    const activeRow = rows[index] as HTMLElement | undefined;
+    if (revealRow) activeRow?.scrollIntoView?.({ block: 'nearest' });
     if (viewer && viewerInfo && pdf && files[0]) {
       viewerInfo.hidden = false;
       if (viewerFileEl) viewerFileEl.textContent = files[0].name;
@@ -1149,6 +1163,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
     if (!job) picker.click();
   });
   resetOrder?.addEventListener('click', resetToOriginalOrder);
+  function resetOutputMode() {
+    const combined = root.querySelector<HTMLInputElement>('[data-output-mode] input[value="combined"]');
+    if (!combined) return;
+    combined.checked = true;
+    separateOutput = false;
+  }
   document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
     if (job) {
       job.abort();
@@ -1159,6 +1179,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     if (orientation) orientation.value = 'portrait';
     if (fitMargin) fitMargin.value = 'none';
     for (const input of marginInputs) input.value = '0';
+    resetOutputMode();
     clear.click();
     status.textContent = '';
   });
@@ -1199,6 +1220,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     if (orientation) orientation.value = 'portrait';
     if (fitMargin) fitMargin.value = 'none';
     for (const input of marginInputs) input.value = '0';
+    resetOutputMode();
     files = [];
     clearDocument();
     clearResults();

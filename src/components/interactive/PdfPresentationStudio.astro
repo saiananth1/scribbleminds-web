@@ -20,27 +20,20 @@ const slug = tool.slug;
   <div class="converter-workspace-grid pres-workspace" data-pres-workspace hidden>
     <div class="converter-preview pres-preview">
       <div class="preview-toolbar pres-toolbar">
-        <span class="pres-toolbar-badge" data-toolbar-counter></span>
         <p class="converter-preview-meta" data-pres-filename></p>
         <button type="button" class="button secondary workspace-upload-again" data-upload-again aria-label="Upload again" title="Upload again">
           <Icon name="upload" size={16} />
           <span>Upload again</span>
         </button>
       </div>
-      <div data-stage role="group" aria-label="Presentation slides" class="studio-stage pres-stage" tabindex="0">
-        <div data-slide class="studio-slide"></div>
-      </div>
+      <div data-stage role="region" aria-label="Presentation slides" class="studio-stage pres-stage" tabindex="0"></div>
     </div>
     <aside class="converter-panel pres-panel" data-controls>
       <h3><Icon name="settings" size={22} />Settings</h3>
       <div class="pres-controls-body">
         <p data-counter aria-live="polite" class="pres-counter"></p>
-        <div class="pres-nav-pair">
-          <button type="button" class="button secondary" data-action="prev">← Previous</button>
-          <button type="button" class="button secondary" data-action="next">Next →</button>
-        </div>
         <button type="button" class="button primary pres-fullscreen-btn" data-action="fullscreen">Present Fullscreen</button>
-        <p class="pres-hint">Use arrow keys or Space to advance slides, Home or End to jump, and Esc to exit fullscreen.</p>
+        <p class="pres-hint">Scroll to browse every slide. In fullscreen, arrow keys or Space scroll, Home and End jump, and Esc exits.</p>
         <p class="studio-status pres-status" data-status role="status" aria-live="polite"></p>
       </div>
     </aside>
@@ -58,49 +51,88 @@ const slug = tool.slug;
     const dropStatusEl = root.querySelector<HTMLElement>('[data-drop-status]');
     const workspaceEl = root.querySelector<HTMLElement>('[data-pres-workspace]');
     const stageEl = root.querySelector<HTMLElement>('[data-stage]');
-    const slideEl = root.querySelector<HTMLElement>('[data-slide]');
     const counterEl = root.querySelector<HTMLElement>('[data-counter]');
-    const toolbarCounterEl = root.querySelector<HTMLElement>('[data-toolbar-counter]');
     const filenameEl = root.querySelector<HTMLElement>('[data-pres-filename]');
     const statusEl = root.querySelector<HTMLElement>('[data-status]');
-    const prevBtn = root.querySelector<HTMLButtonElement>('[data-action="prev"]');
-    const nextBtn = root.querySelector<HTMLButtonElement>('[data-action="next"]');
     const uploadAgainBtn = root.querySelector<HTMLButtonElement>('[data-upload-again]');
     let session: LocalPdf | null = null;
-    let current = 1;
-    let rendered: RenderedPdfPage | null = null;
-    let loading = false;
+    const renderedPages = new Map<HTMLElement, RenderedPdfPage>();
+    let observer: IntersectionObserver | null = null;
     const setStatus = (t: string) => {
       if (statusEl) statusEl.textContent = t;
       if (dropStatusEl) dropStatusEl.textContent = workspaceEl?.hidden ? t : '';
     };
     const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-    const showPage = async (page: number) => {
-      if (!session || !stageEl || !slideEl || loading) return;
-      loading = true;
+    const unloadSlide = (figure: HTMLElement) => {
+      const output = renderedPages.get(figure);
+      if (!output) return;
+      output.release();
+      renderedPages.delete(figure);
+      figure.replaceChildren();
+      delete figure.dataset.rendered;
+    };
+    const releaseSlides = () => {
+      observer?.disconnect();
+      observer = null;
+      for (const figure of [...renderedPages.keys()]) unloadSlide(figure);
+      stageEl?.replaceChildren();
+    };
+    const renderSlide = async (figure: HTMLElement, number: number) => {
+      if (!session || !stageEl) return;
+      const target = session;
       try {
-        current = Math.max(1, Math.min(session.pageCount, page));
-        rendered?.release();
-        const size = await session.pageSize(current);
+        const size = await target.pageSize(number);
         const stageW = stageEl.clientWidth || window.innerWidth;
         const scale = Math.min(2.5, Math.max(0.5, (stageW - 48) / size.width));
-        rendered = await session.renderPage(current, { scale, maxSide: 2600, maxPixels: 20_000_000 });
-        slideEl.replaceChildren(rendered.canvas);
-        const label = `Slide ${current} / ${session.pageCount}`;
-        if (counterEl) counterEl.textContent = label;
-        if (toolbarCounterEl) toolbarCounterEl.textContent = label;
-        if (prevBtn) prevBtn.disabled = current <= 1;
-        if (nextBtn) nextBtn.disabled = current >= session.pageCount;
+        const output = await target.renderPage(number, { scale, maxSide: 2600, maxPixels: 20_000_000 });
+        if (session !== target || !figure.isConnected) {
+          output.release();
+          return;
+        }
+        figure.replaceChildren(output.canvas);
+        figure.dataset.rendered = '';
+        renderedPages.set(figure, output);
       } catch (e) {
-        setStatus(`Could not render page: ${errText(e)}`);
-      } finally { loading = false; }
+        if (session === target) {
+          figure.dataset.failed = '';
+          figure.textContent = `Could not render slide ${number}: ${errText(e)}`;
+        }
+      }
+    };
+    const buildSlides = () => {
+      if (!session || !stageEl) return;
+      releaseSlides();
+      const total = session.pageCount;
+      const figures = Array.from({ length: total }, (_, index) => {
+        const number = index + 1;
+        const figure = document.createElement('figure');
+        figure.className = 'pres-slide-figure';
+        figure.dataset.slideNumber = String(number);
+        figure.setAttribute('aria-label', `Slide ${number} of ${total}`);
+        return figure;
+      });
+      stageEl.append(...figures);
+      observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const figure = entry.target as HTMLElement;
+          if (entry.isIntersecting) {
+            if (!figure.dataset.rendered && !figure.dataset.pending) {
+              figure.dataset.pending = '';
+              void renderSlide(figure, Number(figure.dataset.slideNumber))
+                .finally(() => delete figure.dataset.pending);
+            }
+          } else if (figure.dataset.rendered) {
+            unloadSlide(figure);
+          }
+        }
+      }, { rootMargin: '600px 0px' });
+      for (const figure of figures) observer.observe(figure);
     };
     const loadFile = async (file: File | undefined) => {
       if (!file || !stageEl || !workspaceEl) return;
       setStatus(`Opening ${file.name}…`);
       try {
-        rendered?.release();
-        rendered = null;
+        releaseSlides();
         await session?.close().catch(() => {});
         session = await openLocalPdf(file, { maxPages: 500 });
         if (dropEl) dropEl.hidden = true;
@@ -111,8 +143,9 @@ const slug = tool.slug;
           filenameEl.textContent = file.name;
           filenameEl.title = file.name;
         }
-        await showPage(1);
-        setStatus(`Presenting ${file.name} (${session.pageCount} slides). Press “Present Fullscreen”, then use arrow keys.`);
+        buildSlides();
+        if (counterEl) counterEl.textContent = `${session.pageCount} slide${session.pageCount === 1 ? '' : 's'}`;
+        setStatus(`Presenting ${file.name} (${session.pageCount} slides). Scroll to browse, or press “Present Fullscreen”.`);
       } catch (e) {
         setStatus(`Could not open that PDF: ${errText(e)}`);
       }
@@ -129,33 +162,35 @@ const slug = tool.slug;
     });
     dropEl?.addEventListener('dragleave', () => dropEl.classList.remove('is-dragging'));
     dropEl?.addEventListener('drop', (e: DragEvent) => { e.preventDefault(); dropEl.classList.remove('is-dragging'); void loadFile(e.dataTransfer?.files?.[0]); });
-    prevBtn?.addEventListener('click', () => { void showPage(current - 1); });
-    nextBtn?.addEventListener('click', () => { void showPage(current + 1); });
     root.querySelector('[data-action="fullscreen"]')?.addEventListener('click', async () => {
       if (!stageEl) return;
-      try { await stageEl.requestFullscreen(); await showPage(current); }
+      try { await stageEl.requestFullscreen(); }
       catch (e) { setStatus(`Fullscreen unavailable: ${errText(e)}`); }
     });
-    document.addEventListener('fullscreenchange', () => { if (session) void showPage(current); });
     root.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (!session || (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest('input, button'))) return;
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); void showPage(current + 1); }
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); void showPage(current - 1); }
-      if (e.key === 'Home') void showPage(1);
-      if (e.key === 'End') void showPage(session.pageCount);
+      if (!session || !stageEl || !document.fullscreenElement) return;
+      if (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest('input, button')) return;
+      const step = stageEl.clientHeight * 0.9;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        stageEl.scrollBy({ top: step });
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        stageEl.scrollBy({ top: -step });
+      }
+      if (e.key === 'Home') { e.preventDefault(); stageEl.scrollTo({ top: 0 }); }
+      if (e.key === 'End') { e.preventDefault(); stageEl.scrollTo({ top: stageEl.scrollHeight }); }
     });
-    window.addEventListener('pagehide', () => { rendered?.release(); void session?.close().catch(() => {}); }, { once: true });
+    window.addEventListener('pagehide', () => { releaseSlides(); void session?.close().catch(() => {}); }, { once: true });
     document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
-      rendered?.release();
-      rendered = null;
+      releaseSlides();
       void session?.close().catch(() => {});
       session = null;
-      slideEl?.replaceChildren();
       if (workspaceEl) workspaceEl.hidden = true;
       if (fileInput) fileInput.value = '';
       if (dropEl) dropEl.hidden = false;
       if (counterEl) counterEl.textContent = '';
-      if (toolbarCounterEl) toolbarCounterEl.textContent = '';
       if (filenameEl) { filenameEl.textContent = ''; filenameEl.title = ''; }
       setStatus('');
       document.body.classList.add('tool-workspace-active', 'app-empty');
@@ -182,23 +217,39 @@ const slug = tool.slug;
   }
   .pres-toolbar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
   }
-  .pres-toolbar-badge {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
   .pres-stage {
     display: grid;
-    place-items: center;
+    gap: 16px;
+    align-content: start;
+    justify-items: center;
     margin: 16px;
+    padding: 0;
     min-block-size: clamp(22rem, 64svh, 46rem);
     border-radius: var(--radius-card);
+    overflow: auto;
+  }
+  .pres-slide-figure {
+    display: grid;
+    justify-items: center;
+    inline-size: 100%;
+    margin: 0;
+  }
+  .pres-slide-figure canvas {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
+    background: white;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  }
+  .pres-stage:fullscreen {
+    margin: 0;
+    padding: 24px;
+    border-radius: 0;
+    background: var(--deep-blue);
   }
   .pres-controls-body {
     display: grid;
@@ -211,15 +262,6 @@ const slug = tool.slug;
     font-weight: 600;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
-  }
-  .pres-nav-pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .pres-nav-pair .button {
-    inline-size: 100%;
-    min-block-size: var(--touch);
   }
   .pres-fullscreen-btn {
     inline-size: 100%;

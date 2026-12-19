@@ -121,7 +121,11 @@ export const en = {
     clear: 'Clear selection',
     minFiles: (count: number) => `Choose ${count === 1 ? 'a file' : `at least ${count} files`} to continue.`,
     maxFiles: (count: number) => `Choose at most ${count} ${count === 1 ? 'file' : 'files'}.`,
-    wrongType: (file: string, format: string) => `“${file}” is not a supported file type. Choose ${format}.`,
+    wrongType: (file: string, format: string) => {
+      const sentence = format.replace(/\s*\.\s*$/, '');
+      const softened = /^[A-Z][a-z]/.test(sentence) ? sentence[0].toLowerCase() + sentence.slice(1) : sentence;
+      return `“${file}” is not a supported file type. Choose ${softened}.`;
+    },
     empty: (file: string) => `“${file}” is empty. Choose a file that contains data.`,
     fileTooLarge: (file: string, limit: string) => `“${file}” exceeds ${limit}. Choose a smaller file.`,
     totalTooLarge: (limit: string) => `The files together exceed ${limit}. Choose fewer or smaller files.`,

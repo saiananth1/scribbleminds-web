@@ -12,7 +12,10 @@ export async function loadEditablePdf(file: File, signal: AbortSignal) {
   try {
     pdf = await PDFDocument.load(data, { updateMetadata: false, throwOnInvalidObject: true });
   } catch (error) {
-    if (error instanceof EncryptedPDFError) {
+    // pdf-lib's ES5-style subclassing throws a plain Error, so instanceof fails.
+    const encrypted = error instanceof EncryptedPDFError
+      || (error instanceof Error && /is encrypted/i.test(error.message));
+    if (encrypted) {
       throw new ToolError('This PDF is encrypted. Choose an unlocked copy and try again.');
     }
     throw new ToolError('This PDF could not be read. Try saving a fresh copy in your PDF reader.');

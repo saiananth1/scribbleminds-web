@@ -718,16 +718,16 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       continueNav.classList.remove('compress-continue');
       continueNav.hidden = true;
     } else if (ready) {
-      const targets = continueTargetsFor(lastOutputs);
+      const targets = continueTargetsFor(lastOutputs).filter((target) => target.slug !== config.slug);
       const isImageOutput = Boolean(lastOutputs[0]?.blob.type.startsWith('image/'));
       const primarySlugs = new Set(targets.map((target) => target.slug));
       const more = isImageOutput
         ? []
-        : compressContinueTargets.filter((target) => !primarySlugs.has(target.slug));
-      renderCompressContinue(result, isApp, { nav: continueNav, primary: targets, more });
+        : compressContinueTargets.filter((target) => !primarySlugs.has(target.slug) && target.slug !== config.slug);
+      renderCompressContinue(result, isApp, { nav: continueNav, primary: targets, more, exclude: config.slug });
       continueNav.hidden = false;
     } else {
-      const targets = continueTargetsFor(lastOutputs);
+      const targets = continueTargetsFor(lastOutputs).filter((target) => target.slug !== config.slug);
       continueNav.classList.remove('compress-continue');
       continueNav.replaceChildren();
       const heading = document.createElement('p');

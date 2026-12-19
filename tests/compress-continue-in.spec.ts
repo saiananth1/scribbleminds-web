@@ -26,7 +26,6 @@ async function runBasic(page: Page, name = 'input.pdf') {
 
 const FIRST_FIVE = ['Merge', 'PDF Converter', 'Sign', 'Rotate', 'Split'] as const;
 const EXPANDED_REST = [
-  'Compress',
   'Protect',
   'Unlock',
   'Flatten',
@@ -91,7 +90,7 @@ test('upload from the landing page opens the app and the continue list expands',
   expect(toggleBox?.height).toBeGreaterThanOrEqual(44);
   await toggle.click();
   await expect(nav.getByRole('button', { name: /Show less/ })).toBeVisible();
-  await expect(nav.locator('li a')).toHaveCount(21);
+  await expect(nav.locator('li a')).toHaveCount(20);
   for (const label of [...FIRST_FIVE, ...EXPANDED_REST]) {
     await expect(nav.locator('li a', { hasText: label }).first()).toBeVisible();
   }
@@ -108,7 +107,7 @@ test('upload from the landing page opens the app and the continue list expands',
   await runBasic(page, 'again.pdf');
   const navAgain = page.locator('[data-compress-continue]');
   await navAgain.getByRole('button', { name: /Show more/ }).click();
-  await expect(navAgain.locator('li a')).toHaveCount(21);
+  await expect(navAgain.locator('li a')).toHaveCount(20);
   await navAgain.getByRole('button', { name: /Show less/ }).click();
   await expect(navAgain.locator('li a')).toHaveCount(5);
 });
@@ -125,7 +124,7 @@ test('app route continue list navigates to app tool pages', async ({ page }) => 
     expect(href).toMatch(/^\/app\/.+\/$/);
   }
   await nav.getByRole('button', { name: /Show more/ }).click();
-  await expect(nav.locator('li a')).toHaveCount(21);
+  await expect(nav.locator('li a')).toHaveCount(20);
   const signHref = await nav.locator('li a', { hasText: 'Sign' }).first().getAttribute('href');
   expect(signHref).toBe('/app/sign-pdf/');
 });
@@ -140,7 +139,7 @@ test('continue list stays narrow-friendly and keyboard operable', async ({ page 
   const toggle = nav.getByRole('button', { name: /Show more/ });
   await toggle.focus();
   await page.keyboard.press('Enter');
-  await expect(nav.locator('li a')).toHaveCount(21);
+  await expect(nav.locator('li a')).toHaveCount(20);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await nav.locator('li a').first().focus();
   await expect(nav.locator('li a').first()).toBeFocused();
