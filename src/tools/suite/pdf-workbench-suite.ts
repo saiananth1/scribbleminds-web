@@ -58,7 +58,8 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
     let y = 788;
 
     const addLine = (line: string, font: typeof regular, size: number, indent = 48) => {
-      const safe = line.replace(/[^\x20-\x7e]/g, ' ');
+      // Keep the bullet: Helvetica uses WinAnsi, which encodes U+2022.
+      const safe = line.replace(/[^\x20-\x7e•]/g, ' ');
       const chunks = wrapText(safe, 595 - indent * 2, size,
         font === bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica);
       for (const part of chunks) {

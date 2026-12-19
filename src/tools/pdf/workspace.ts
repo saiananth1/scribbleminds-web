@@ -1034,18 +1034,60 @@ export function attachPdfWorkspace(root: HTMLElement) {
 
   const scaleBadges = new WeakMap<File, boolean>();
   const probeCache = new WeakMap<File, Promise<{ width: number; height: number } | undefined>>();
+  const jpegCache = new WeakMap<File, Promise<{ file: File; note?: string }>>();
+
+  /** Convert a still image to JPEG once, shared by the size probe and the export. */
+  function stillToJpeg(file: File, signal: AbortSignal) {
+    const cached = jpegCache.get(file);
+    if (cached) return cached;
+    const task = (async () => {
+      const { imageProcessor } = await import('../image/process-image');
+      const { imageMessages } = await import('../image/image-tool');
+      const from = formatFor(file);
+      if (!from) throw new ToolError(`${file.name} must be a nonempty still image (JPEG, PNG, BMP, GIF, WebP, HEIC, or TIFF) no larger than 10 MB.`);
+      const convert = imageProcessor({ from, to: 'jpg' });
+      const release: Array<() => void> = [];
+      try {
+        const [converted] = await convert({
+          files: { image: [file] }, fields: {}, messages: imageMessages, signal,
+          onDispose: (releaseFn) => { release.push(releaseFn); },
+        });
+        return {
+          file: new File([converted.blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }),
+          note: converted.note ? `${file.name}: ${converted.note}` : undefined,
+        };
+      } finally {
+        for (const dispose of release) {
+          try { dispose(); } catch { /* ignore cleanup failures */ }
+        }
+      }
+    })();
+    jpegCache.set(file, task);
+    task.catch(() => jpegCache.delete(file));
+    return task;
+  }
 
   function probeDimensions(file: File) {
     const cached = probeCache.get(file);
     if (cached) return cached;
     const task = (async () => {
-      try {
-        const bitmap = await createImageBitmap(file);
+      const probe = async (blob: Blob) => {
+        const bitmap = await createImageBitmap(blob);
         const size = { width: bitmap.width, height: bitmap.height };
         bitmap.close();
         return size;
+      };
+      try {
+        return await probe(file);
       } catch {
-        return undefined;
+        // HEIC and TIFF do not decode in every browser; measure the JPEG the export uses.
+        if (isDirectImage(file) || !(extendedName.test(file.name) || extendedType.has(file.type))) return undefined;
+        try {
+          const { file: jpeg } = await stillToJpeg(file, new AbortController().signal);
+          return await probe(jpeg);
+        } catch {
+          return undefined;
+        }
       }
     })();
     probeCache.set(file, task);
@@ -1322,35 +1364,24 @@ export function attachPdfWorkspace(root: HTMLElement) {
 
   async function prepareImages(staged: readonly File[], signal: AbortSignal, progress: (page: number) => void) {
     const prepared: File[] = [];
-    const { imageProcessor } = await import('../image/process-image');
-    const { imageMessages } = await import('../image/image-tool');
+    const notes: string[] = [];
     for (const [index, file] of staged.entries()) {
       signal.throwIfAborted();
       if (isDirectImage(file)) {
         prepared.push(file);
         continue;
       }
-      const from = formatFor(file);
-      if (!from) throw new ToolError(`${file.name} must be a nonempty still image (JPEG, PNG, BMP, GIF, WebP, HEIC, or TIFF) no larger than 10 MB.`);
       progress(index + 1);
-      const convert = imageProcessor({ from, to: 'jpg' });
-      const release: Array<() => void> = [];
       try {
-        const [converted] = await convert({
-          files: { image: [file] }, fields: {}, messages: imageMessages, signal,
-          onDispose: (releaseFn) => { release.push(releaseFn); },
-        });
-        prepared.push(new File([converted.blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+        const converted = await stillToJpeg(file, signal);
+        if (converted.note) notes.push(converted.note);
+        prepared.push(converted.file);
       } catch (cause) {
         if (signal.aborted) throw signal.reason;
         throw cause instanceof ToolError ? cause : new ToolError(`${file.name} could not be read as a still image. Convert it to JPEG first.`);
-      } finally {
-        for (const dispose of release) {
-          try { dispose(); } catch { /* ignore cleanup failures */ }
-        }
       }
     }
-    return prepared;
+    return { prepared, notes };
   }
 
   run.addEventListener('click', async () => {
@@ -1375,7 +1406,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
       let artifacts: readonly ToolResult[];
       if (mode === 'images' || mode === 'scan') {
         const { imagesToPdf } = await import('./image-pdf');
-        const prepared = await prepareImages(
+        const { prepared, notes } = await prepareImages(
           pages.map(({ source }) => files[source - 1]),
           current.signal,
           (page) => { status.textContent = `Preparing image ${page} of ${pages.length}…`; },
@@ -1390,6 +1421,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
             orientation: (orientation?.value as PageOrientation | undefined) ?? 'portrait',
           },
         );
+        if (notes.length) {
+          artifacts = artifacts.map((artifact, index) => index === 0
+            ? { ...artifact, note: [artifact.note, ...notes].filter(Boolean).join(' ') }
+            : artifact);
+        }
       } else if (mode === 'merge') {
         const { mergePdfs } = await import('./edit-pdf');
         artifacts = await mergePdfs(files, current.signal);

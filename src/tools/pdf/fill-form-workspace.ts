@@ -8,16 +8,23 @@ import { checkPageCount, pdfStem } from './pdf-files';
 
 const maximumFileBytes = 10 * 1024 * 1024;
 
-function selectField(options: string[], value: string) {
+function selectField(options: readonly { value: string; label: string }[], value: string) {
   const input = document.createElement('select');
   input.add(new Option('Choose an option', ''));
-  for (const option of options) input.add(new Option(option, option));
+  const seen = new Set<string>();
+  for (const option of options) {
+    if (seen.has(option.value)) continue;
+    seen.add(option.value);
+    input.add(new Option(option.label, option.value));
+  }
+  // Keep an authored value that is missing from the option list instead of losing it.
+  if (value && !seen.has(value)) input.add(new Option(value, value));
   input.value = value;
   return input;
 }
 
 async function formControls(pdf: PDFDocument) {
-  const { PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFString, PDFTextField } = await import('pdf-lib');
+  const { PDFArray, PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFString, PDFTextField } = await import('pdf-lib');
   const acroForm = pdf.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
   if (!acroForm || acroForm.has(PDFName.of('XFA'))) {
     throw new ToolError('Choose a PDF with standard interactive form fields.');
@@ -56,6 +63,31 @@ async function formControls(pdf: PDFDocument) {
     return undefined;
   }
 
+  /**
+   * /Opt entries can be [export display] pairs. The select shows display text
+   * but must save export values; pdf-lib's getOptions() only returns display.
+   */
+  function dropdownOptions(field: { acroField: { dict: PDFDict }; getOptions(): string[] }): { value: string; label: string }[] {
+    const options: { value: string; label: string }[] = [];
+    const opt = field.acroField.dict.lookup(PDFName.of('Opt'));
+    const textOf = (object: unknown) => object instanceof PDFString || object instanceof PDFHexString ? object.decodeText() : '';
+    if (opt instanceof PDFArray) {
+      for (let index = 0; index < opt.size(); index += 1) {
+        const entry = opt.lookup(index);
+        if (entry instanceof PDFArray) {
+          const exported = textOf(entry.lookup(0));
+          const shown = entry.size() > 1 ? textOf(entry.lookup(1)) || exported : exported;
+          options.push({ value: exported, label: shown });
+        } else {
+          const text = textOf(entry);
+          if (text) options.push({ value: text, label: text });
+        }
+      }
+    }
+    if (options.length) return options;
+    return field.getOptions().map(option => ({ value: option, label: option }));
+  }
+
   for (const field of pdf.getForm().getFields()) {
     const name = field.getName();
     if (field.isReadOnly()) {
@@ -91,16 +123,25 @@ async function formControls(pdf: PDFDocument) {
           else field.uncheck();
         }
       };
-    } else if ((field instanceof PDFDropdown && !field.isMultiselect()) || field instanceof PDFRadioGroup) {
-      const current = field.getSelected();
-      const select = selectField(field.getOptions(), Array.isArray(current) ? current[0] ?? '' : current ?? '');
+    } else if (field instanceof PDFDropdown && !field.isMultiselect()) {
+      const current = field.getSelected()[0] ?? '';
+      const select = selectField(dropdownOptions(field), current);
       input = select;
       apply = () => {
-        const value = field.getSelected();
-        if ((Array.isArray(value) ? value[0] ?? '' : value ?? '') !== select.value) {
-          if (select.value) field.select(select.value);
-          else field.clear();
-        }
+        const value = field.getSelected()[0] ?? '';
+        if (value === select.value) return;
+        if (select.value) field.select(select.value);
+        else field.clear();
+      };
+    } else if (field instanceof PDFRadioGroup) {
+      const current = field.getSelected() ?? '';
+      const select = selectField(field.getOptions().map(option => ({ value: option, label: option })), current);
+      input = select;
+      apply = () => {
+        const value = field.getSelected() ?? '';
+        if (value === select.value) return;
+        if (select.value) field.select(select.value);
+        else field.clear();
       };
     } else {
       skipped.push({ name, reason: 'unsupported control type' });

@@ -208,9 +208,8 @@ test('markdown-to-pdf fixture cases replay through the real controls: PDF header
       expect(note45At).toBe(page1.length);
     }
     if (expected.name === 'list-items-and-numbered-lines') {
-      // The prepended bullet is sanitised to a space: items carry two
-      // leading spaces at the list indent and no bullet glyph is drawn.
-      expect(parsed.texts[0]).toBe('  apples');
+      // Bullets are drawn at the list indent; numbered lines stay literal.
+      expect(parsed.texts[0]).toBe('• apples');
       expect(parsed.texts[4]).toBe('1. first numbered');
     }
     if (expected.name === 'unicode-sanitised-to-spaces') {

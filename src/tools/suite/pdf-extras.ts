@@ -1,5 +1,5 @@
 import { resultCount } from '../result-summary';
-import { degrees as pdfDegrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString } from 'pdf-lib';
+import { degrees as pdfDegrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { openLocalPdf } from '../pdf/local-pdf';
@@ -400,6 +400,21 @@ export async function processPdfExtras(
     const doc = await loadPdfDoc(file);
     const downloads: { filename: string; blob: Blob }[] = [];
     const rows: string[][] = [['Attachment', 'Size']];
+    /** Embedded files are usually Flate-compressed; decode them for the saved copy. */
+    const embeddedBytes = async (stream: PDFRawStream) => {
+      const data = stream.getContents();
+      const filter = stream.dict.lookup(PDFName.of('Filter'));
+      const codec = filter instanceof PDFArray && filter.size() === 1 ? filter.lookup(0) : filter;
+      if (codec !== PDFName.of('FlateDecode')) return data;
+      try {
+        const inflated = await new Response(
+          new Blob([new Uint8Array(data)]).stream().pipeThrough(new DecompressionStream('deflate')),
+        ).arrayBuffer();
+        return new Uint8Array(inflated);
+      } catch {
+        return data;
+      }
+    };
     try {
       const names = doc.catalog.lookup(PDFName.of('Names')) as PDFDict | undefined;
       const embedded = names?.lookup(PDFName.of('EmbeddedFiles')) as PDFDict | undefined;
@@ -407,13 +422,14 @@ export async function processPdfExtras(
       if (namesArr) {
         for (let i = 0; i + 1 < namesArr.size(); i += 2) {
           const nameObj = namesArr.lookup(i);
-          const displayName = nameObj instanceof PDFString ? nameObj.decodeText() : `attachment-${downloads.length + 1}`;
+          const displayName = nameObj instanceof PDFString || nameObj instanceof PDFHexString
+            ? nameObj.decodeText() : `attachment-${downloads.length + 1}`;
           const spec = doc.context.lookup(namesArr.get(i + 1)) as PDFDict | undefined;
           const ef = spec?.lookup(PDFName.of('EF')) as PDFDict | undefined;
           const streamRef = ef?.lookup(PDFName.of('F')) ?? ef?.lookup(PDFName.of('UF'));
           const stream = streamRef ? doc.context.lookup(streamRef) : undefined;
           if (stream instanceof PDFRawStream) {
-            const data = stream.getContents();
+            const data = await embeddedBytes(stream);
             downloads.push({ filename: displayName.replace(/[\\/:*?"<>|]/g, '_'), blob: new Blob([new Uint8Array(data)]) });
             rows.push([displayName, `${data.length.toLocaleString()} bytes`]);
           } else {

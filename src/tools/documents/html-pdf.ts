@@ -24,9 +24,12 @@ function extractText(root: Element): string {
       return;
     }
     const block = blockTags.has(element.tagName.toLowerCase());
+    const cell = element.tagName === 'TD' || element.tagName === 'TH';
     if (block && out && !out.endsWith('\n')) out += '\n';
     for (const child of Array.from(element.childNodes)) walk(child);
     if (block && !out.endsWith('\n')) out += '\n';
+    // Keep adjacent table cells from running together in the PDF text.
+    else if (cell && !out.endsWith(' ')) out += ' ';
   };
   walk(root);
   return out;
