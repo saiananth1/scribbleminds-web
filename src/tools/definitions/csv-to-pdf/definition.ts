@@ -7,7 +7,7 @@ const base = documentDefinition(
   ['.csv'],
   'Turn a CSV spreadsheet into a printable PDF table in your browser.',
   ['Use a comma-separated UTF-8 file. Large tables need more browser memory.'],
-  { characters: 'A cell contains an unsupported character or line break. Check for emoji and multiline values.' },
+  { characters: 'A cell contains an unsupported character. Check for emoji.' },
 );
 
 export default defineTool({
@@ -82,7 +82,7 @@ export default defineTool({
           {
             question: 'Which character sets and spreadsheet formats are supported?',
             answer:
-              'Use a comma-separated UTF-8 CSV. The converter supports international currency symbols, accented Latin text, Cyrillic and Arabic. Some scripts, emoji and line breaks inside cells are unsupported.',
+              'Use a comma-separated UTF-8 CSV. The converter supports international currency symbols, accented Latin text, Cyrillic and Arabic. Some scripts and emoji are unsupported; line breaks inside cells print as spaces.',
           },
           {
             question: 'Does Scribbleminds upload my CSV data to the cloud?',

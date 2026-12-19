@@ -178,6 +178,9 @@ for (const [slug, selector] of [['edit-pdf', '[data-edit-object]'], ['pdf-annota
   test(`${slug} keeps a dragged and resized rectangle on the sheet`, async ({ page }) => {
     await openTool(page, slug);
     await expect(page.locator('[data-sheet] canvas')).toBeVisible({ timeout: 15000 });
+    if (await page.locator('details[data-shapes]').count()) {
+      await page.locator('details[data-shapes] summary').click();
+    }
     await page.locator('input[data-kind][value="rect"]').check();
     const overlay = page.locator('[data-overlay]');
     await overlay.press('Enter');

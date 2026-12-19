@@ -133,7 +133,7 @@ test('test fixture runs through the real controls: default, custom and empty lab
   expectStamps(await readPlaced(emptied.bytes), 'DOC');
 });
 
-test('pdf-header-footer previews and exports an optional footer on every page', async ({ page }) => {
+test('pdf-header-footer previews and exports an optional footer on every page', async ({ page, isMobile }) => {
   await page.goto('/app/pdf-header-footer/');
   await page.locator('input[type=file]').setInputFiles(exampleInput);
   const header = page.getByRole('textbox', { name: 'Header', exact: true });
@@ -147,9 +147,9 @@ test('pdf-header-footer previews and exports an optional footer on every page', 
   await expect(footerStamps).toHaveText(Array(3).fill('Internal review copy'));
   await expect(footerStamps.first()).toHaveAttribute('x', '48');
   await expect(footerStamps.first()).toHaveAttribute('y', '764');
-  await expect(page.locator('[data-zoom-label]')).toHaveText('200%');
+  await expect(page.locator('[data-zoom-label]')).toHaveText(isMobile ? '100%' : '200%');
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(page.locator('[data-zoom-label]')).toHaveText('250%');
+  await expect(page.locator('[data-zoom-label]')).toHaveText(isMobile ? '125%' : '250%');
   await expect(footerStamps).toHaveText(Array(3).fill('Internal review copy'));
   const combined = await readPlaced((await runAndDownload(page)).bytes);
   expectStamps(combined, 'CONFIDENTIAL');

@@ -111,11 +111,14 @@ function parsePdf(bytes: Buffer) {
     });
   }
   const hexRe = /<([0-9A-Fa-f\s]+)>\s*Tj/g;
+  // pdf-lib writes standard-font text in WinAnsi; map 0x80-0x9F to its glyphs.
+  const winAnsi = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
   while ((m = hexRe.exec(text)) !== null) {
     const hex = (m[1] ?? '').replace(/\s+/g, '');
     found.push({
       index: m.index,
-      value: Buffer.from(hex.length % 2 ? `${hex}0` : hex, 'hex').toString('latin1'),
+      value: Buffer.from(hex.length % 2 ? `${hex}0` : hex, 'hex').toString('latin1')
+        .replace(/[\x80-\x9f]/g, (c) => winAnsi[c.charCodeAt(0) - 0x80]),
     });
   }
   found.sort((a, b) => a.index - b.index);

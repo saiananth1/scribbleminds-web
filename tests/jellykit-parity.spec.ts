@@ -82,7 +82,7 @@ test('new interactive studios mount and respond', async ({ page }) => {
   await page.locator('[data-studio-launch]').click();
   await page.locator('[data-pad]').click();
   await page.keyboard.press('a');
-  await expect(page.locator('[data-readout]')).toHaveText('a');
+  await expect(page.locator('[data-key]')).toHaveText('a');
 
   await page.goto('/utilities-tools/stopwatch/');
   await page.locator('[data-studio-launch]').click();

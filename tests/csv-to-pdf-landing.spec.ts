@@ -126,15 +126,17 @@ test('csv-to-pdf test fixture runs through the real controls: quoted commas, wra
   await page.goto('/pdf-tools/csv-to-pdf/');
   await chooseCsv(page, 'emoji.csv', Buffer.from('name,note\nAna,ok 🚀\n', 'utf-8'));
   await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('A cell contains an unsupported character or line break. Check for emoji and multiline values.', { timeout: 60000 });
+  await expect(page.getByRole('alert')).toHaveText('A cell contains an unsupported character. Check for emoji.', { timeout: 60000 });
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 
-  // Quoted line break: parses as one cell, then refused as unsupported character.
+  // Quoted line break: parses as one cell and renders on one line.
   await page.goto('/pdf-tools/csv-to-pdf/');
   await chooseCsv(page, 'break.csv', Buffer.from('"line1\nline2",x\ny,z\n', 'utf-8'));
-  await page.getByRole('button', { name: 'Convert CSV to PDF', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('A cell contains an unsupported character or line break. Check for emoji and multiline values.', { timeout: 60000 });
-  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
+  const brk = await convertAndDownload(page, 'break.pdf');
+  const brkRead = await pdfjsRead(brk);
+  expect(brkRead.pages[0].text).toContain('line1 line2');
+  expect(brkRead.pages[0].text).toContain('y');
+  expect(brkRead.pages[0].text).toContain('z');
 
   // One upload crosses the previous byte, row, cell and page caps.
   await page.goto('/app/csv-to-pdf/');

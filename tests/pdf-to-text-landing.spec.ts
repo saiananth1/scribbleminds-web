@@ -128,12 +128,12 @@ test('test fixture runs through the real controls: exact text download, refusals
   await expect(page.locator('[data-wb-error]')).toHaveText('The PDF file is empty, i.e. its size is zero bytes.');
   await expect(page.locator('[data-wb-actions] a')).toHaveCount(0);
 
-  // Encrypted PDF: no password field exists, so PDF.js refuses it verbatim.
+  // Encrypted PDF: no password field exists, so the tool explains the lock.
   await page.goto('/pdf-tools/pdf-to-text/');
   await page.locator('input[type=file]').setInputFiles(protectedPdf);
   await page.locator('[data-wb-run]').click();
   await expect(page.locator('[data-wb-error]')).toBeVisible();
-  await expect(page.locator('[data-wb-error]')).toHaveText('No password given');
+  await expect(page.locator('[data-wb-error]')).toHaveText('This PDF is password-protected. Unlock it first, then try again.');
   await expect(page.locator('[data-wb-actions] a')).toHaveCount(0);
 
   // App route starts on the clean picker screen until a PDF is chosen.

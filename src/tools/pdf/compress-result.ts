@@ -389,7 +389,7 @@ export function renderStandardResult(
 
   // Same follow-up pattern as Compress PDF: glyph tiles + Show more/less.
   // Navigates without carrying file bytes, matching the rest of the app.
-  renderCompressContinue(row, deps.isApp, { exclude: 'compress-pdf' });
+  renderCompressContinue(row, deps.isApp);
 
   async function printOutput() {
     if (deps.isBusy()) return;

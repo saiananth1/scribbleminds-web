@@ -83,7 +83,18 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
       }
     };
 
+    let inFence = false;
     for (const rawLine of raw.replace(/\r\n/g, '\n').split('\n')) {
+      // Fenced code stays literal: no heading or list formatting inside.
+      if (/^\s*(```|~~~)/.test(rawLine)) {
+        inFence = !inFence;
+        addLine(rawLine, regular, 11);
+        continue;
+      }
+      if (inFence) {
+        addLine(rawLine, regular, 11);
+        continue;
+      }
       const h = /^(#{1,3})\s+(.+)$/.exec(rawLine);
       if (h) {
         y -= 6;

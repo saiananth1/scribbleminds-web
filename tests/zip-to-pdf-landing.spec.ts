@@ -103,9 +103,10 @@ test('zip-to-pdf test fixture runs through the real controls: separate PDFs in a
   await page.locator('input[type=file]').setInputFiles(sampleZip);
   await page.getByRole('button', { name: 'Convert ZIP to PDFs', exact: true }).click();
 
-  // Three RTFs and readme.txt convert; the fixture's malformed scan.png stub is skipped cleanly.
+  // Three RTFs and readme.txt convert; the fixture's malformed scan.png stub is skipped
+  // cleanly with a neutral notice (not the error box).
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(4, { timeout: 270_000 });
-  await expect(page.locator('[data-generic-workspace] [data-error]')).toContainText(
+  await expect(page.locator('[data-generic-workspace] .result-notice')).toContainText(
     'Skipped “scan.png”: it could not be converted.',
   );
 
