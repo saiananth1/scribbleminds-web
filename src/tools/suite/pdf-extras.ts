@@ -225,7 +225,21 @@ export async function processPdfExtras(
     const bytes = new Uint8Array(await file.arrayBuffer());
     const raw = new TextDecoder('latin1').decode(bytes);
     const catalogKeys = doc.catalog.entries().map(([k]) => k.toString().replace(/^\//, ''));
-    const fonts = [...new Set(raw.match(/\/BaseFont\s*\/([^\s/<>\[\]]+)/g) ?? [])].map((s) => s.replace('/BaseFont', '').trim());
+    // Font dictionaries often live in object streams, so read them from page
+    // resources first and only fall back to a raw scan.
+    const fontNames = new Set<string>();
+    for (const page of doc.getPages()) {
+      const resources = page.node.lookup(PDFName.of('Resources'));
+      const fontDict = resources instanceof PDFDict ? resources.lookup(PDFName.of('Font')) : undefined;
+      if (!(fontDict instanceof PDFDict)) continue;
+      for (const [, ref] of fontDict.entries()) {
+        const descriptor = doc.context.lookup(ref);
+        const baseFont = descriptor instanceof PDFDict ? descriptor.lookup(PDFName.of('BaseFont')) : undefined;
+        if (baseFont instanceof PDFName) fontNames.add(baseFont.decodeText().replace(/^[A-Z]{6}\+/, ''));
+      }
+    }
+    for (const match of raw.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)) fontNames.add(match[1].replace(/^[A-Z]{6}\+/, ''));
+    const fonts = [...fontNames];
     const annotTypes = [...new Set(raw.match(/\/Subtype\s*\/([A-Za-z]+)/g) ?? [])].map((s) => s.replace('/Subtype', '').trim());
     let attachmentCount = 0;
     try {
