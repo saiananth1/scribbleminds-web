@@ -1,3 +1,4 @@
+import { extractPageText } from './page-text';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PageViewport } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -110,7 +111,7 @@ export async function openLocalPdf(file: Blob, options: { signal?: AbortSignal; 
         try {
           const content = await page.getTextContent();
           signal?.throwIfAborted();
-          return content.items.flatMap((item) => ('str' in item ? [item.str] : [])).join(' ');
+          return extractPageText(content.items);
         } finally {
           page.cleanup();
         }

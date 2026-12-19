@@ -1,3 +1,4 @@
+import { extractPageText } from '../pdf/page-text';
 import { resultCount } from '../result-summary';
 import { beginVisiblePage } from '../pdf/edit-pdf';
 import { headerFooterSettings, headerFooterPositions, headerFooterStampLayout, stampLabelText, textUnits, wrapText } from '../pdf/page-layout';
@@ -37,12 +38,7 @@ async function extractPdfTextPages(file: File): Promise<string[]> {
     const pages: string[] = [];
     for (let i = 1; i <= doc.numPages; i += 1) {
       const content = await (await doc.getPage(i)).getTextContent();
-      const text = content.items
-        .map((item) => ('str' in item ? item.str : ''))
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      pages.push(text);
+      pages.push(extractPageText(content.items));
     }
     return pages;
   } finally {
@@ -186,7 +182,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
       doc.context.assign(metadataRef, doc.context.stream(new Uint8Array(0)));
     }
     doc.catalog.delete(PDFName.of('Metadata'));
-    const out = await doc.save({ useObjectStreams: true, updateMetadata: false });
+    const out = await doc.save({ useObjectStreams: true });
     return {
       meta: `Metadata removed (${resultCount(count, 'page')}, ${(out.byteLength / 1024).toFixed(1)} KB).`,
       downloads: [{ filename: `${stem}-clean.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],

@@ -4,7 +4,12 @@ Routes: `/pdf-tools/html-to-pdf/`, `/app/html-to-pdf/`
 Server: http://127.0.0.1:4361 (shared, never restarted)
 Viewports: 1440x1000, 390x844
 
-## Bugs
+## Follow-up verification
+
+- Item 2. The original Arabic-only sample and a mixed English and Arabic line now extract in reading order. The writer keeps Arabic words together through font changes and applies the font’s positioning data. The regression tests cover vowel marks, punctuation, both digit styles and wrapping inside the page margins.
+- Item 4. The extra spaces came from joining PDF.js items with an unconditional space. The app and audit harness now preserve word boundaries across font changes. The HTML to PDF to Text regression checks Vietnamese words, currency amounts and paragraph boundaries.
+
+## Original findings
 
 1. Table cells run together in the output PDF (major).
    Fixture: `fixtures/rich-western.html`

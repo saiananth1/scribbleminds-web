@@ -1,3 +1,4 @@
+import { extractPageText } from '../pdf/page-text';
 import { resultCount } from '../result-summary';
 import { degrees as pdfDegrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString } from 'pdf-lib';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -46,7 +47,7 @@ async function extractPdfTextPages(file: File): Promise<string[]> {
     const pages: string[] = [];
     for (let i = 1; i <= doc.numPages; i += 1) {
       const content = await (await doc.getPage(i)).getTextContent();
-      pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' ').replace(/\s+/g, ' ').trim());
+      pages.push(extractPageText(content.items));
     }
     return pages;
   } finally {

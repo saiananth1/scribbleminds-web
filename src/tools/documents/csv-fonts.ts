@@ -14,7 +14,7 @@ import thai from './fonts/noto-sans-thai-thai-400-normal.ttf?url';
 import { DocumentError } from './text-pdf';
 
 function fontUrl(ch: string) {
-  if (/\p{Script=Arabic}/u.test(ch)) return arabic;
+  if (/\p{Script_Extensions=Arabic}/u.test(ch)) return arabic;
   if (/\p{Script=Cyrillic}/u.test(ch)) return cyrillic;
   if (/\p{Script=Bengali}/u.test(ch)) return bengali;
   if (/\p{Script=Khmer}/u.test(ch)) return khmer;
@@ -29,14 +29,17 @@ function fontUrl(ch: string) {
 export async function csvFonts(document: PDFDocument, missing: Set<string>, signal: AbortSignal) {
   document.registerFontkit(fontkit);
   const fonts = new Map<string, PDFFont>();
+  let amiri: { font: PDFFont; bytes: Uint8Array } | undefined;
   const urls = new Set(Array.from(missing, fontUrl));
   await Promise.all(Array.from(urls, async url => {
     const response = await fetch(url, { signal });
     if (!response.ok) throw new DocumentError('characters');
+    const bytes = new Uint8Array(await response.arrayBuffer());
     const font = await document.embedFont(
-      await response.arrayBuffer(),
+      bytes,
       url === vietnamese ? { subset: true, features: { ccmp: false } } : { subset: true },
     );
+    if (url === arabic) amiri = { font, bytes };
     const supported = new Set(font.getCharacterSet());
     for (const ch of missing) {
       if (fontUrl(ch) !== url) continue;
@@ -44,5 +47,5 @@ export async function csvFonts(document: PDFDocument, missing: Set<string>, sign
       fonts.set(ch, font);
     }
   }));
-  return fonts;
+  return { fonts, amiri };
 }

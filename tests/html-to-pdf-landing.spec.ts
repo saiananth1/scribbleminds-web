@@ -32,7 +32,7 @@ async function pdfPages(bytes: Buffer) {
       const viewport = page.getViewport({ scale: 1 });
       sizes.push([viewport.width, viewport.height]);
       const content = await page.getTextContent();
-      pages.push(content.items.flatMap((item) => ('str' in item && item.str.trim() ? [item.str] : [])).join(' '));
+      pages.push(content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : '') : '').join(''));
     }
     return { pages, sizes };
   } finally {
@@ -111,12 +111,54 @@ test('html-to-pdf converts multilingual Unicode text and currency symbols to sea
   await page.getByRole('button', { name: 'Convert HTML to PDF', exact: true }).click();
   const pages = await pdfPages(await downloadPdf(page, 'multilingual.pdf'));
   expect(pages.pages).toHaveLength(1);
-  const compact = pages.pages[0].replace(/\s+/g, '');
-  expect(compact).toContain('GlobalSummary');
-  for (const token of tokens) {
-    expect(compact).toContain(token.replace(/\s+/g, ''));
+  expect(pages.pages[0]).toContain('Global Summary');
+  expect(pages.pages[0]).toContain(tokens.join(' · '));
+  expect(pages.pages[0]).not.toMatch(/[\u0000-\u0009\u000b-\u001f\ufffd]/);
+});
+
+test('Arabic stays searchable and reads right to left inside a Latin line', async ({ page }) => {
+  await page.goto('/app/html-to-pdf/');
+  const lines = ['Hello مرحبا بالعالم world 123', 'مرحبا بالعالم', 'مرحبا، كيف الحال؟', 'مرحبا ١٢٣ بالعالم', 'مَرْحَبًا'];
+  await choose(page, 'arabic.html', lines.map(line => `<p>${line}</p>`).join(''));
+  await page.getByRole('button', { name: 'Convert HTML to PDF', exact: true }).click();
+  const { pages } = await pdfPages(await downloadPdf(page, 'arabic.pdf'));
+  expect(pages).toEqual([lines.join('\n')]);
+});
+
+test('Arabic wrapping keeps long words inside the page without dropping letters', async ({ page }) => {
+  await page.goto('/app/html-to-pdf/');
+  const text = 'سلام'.repeat(160);
+  await choose(page, 'long.html', `<p>${text}</p>`);
+  await page.getByRole('button', { name: 'Convert HTML to PDF', exact: true }).click();
+  const buffer = await downloadPdf(page, 'long.pdf');
+  const task = getDocument({ data: new Uint8Array(buffer), useSystemFonts: true });
+  try {
+    const pdf = await task.promise;
+    const content = await (await pdf.getPage(1)).getTextContent();
+    const runs = content.items.filter(item => 'str' in item).filter(item => item.str);
+    expect(runs.length).toBeGreaterThan(1);
+    expect(runs.map(item => item.str).join('')).toBe(text);
+    for (const item of runs) {
+      expect(item.transform[4]).toBeGreaterThanOrEqual(36);
+      expect(item.transform[4] + item.width).toBeLessThanOrEqual(612 - 36);
+    }
+  } finally {
+    await task.destroy();
   }
-  expect(compact).not.toMatch(/[\u0000-\u001f\ufffd]/);
+});
+
+test('PDF to Text preserves words across font changes and separates paragraphs', async ({ page }) => {
+  await page.goto('/app/html-to-pdf/');
+  const text = 'Tiếng Việt · Bình Định · ₹1,250 · ₺420';
+  const arabic = 'السَّلَامُ عَلَيْكُمْ';
+  const lines = [text, 'العربية', arabic, 'مرحبا 123 بالعالم', 'مرحبا 123', 'Next line'];
+  await choose(page, 'spacing.html', lines.map(line => `<p>${line}</p>`).join(''));
+  await page.getByRole('button', { name: 'Convert HTML to PDF', exact: true }).click();
+  const buffer = await downloadPdf(page, 'spacing.pdf');
+  await page.goto('/app/pdf-to-text/');
+  await page.locator('input[type=file]').setInputFiles({ name: 'spacing.pdf', mimeType: 'application/pdf', buffer });
+  await page.locator('[data-wb-run]').click();
+  await expect(page.locator('[data-wb-output] .wb-pre')).toHaveText(`--- Page 1 ---\n${lines.join(' ')}`);
 });
 
 test('app workspace for html-to-pdf stays noindex and carries no landing guide', async ({ page }) => {

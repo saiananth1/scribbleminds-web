@@ -52,9 +52,9 @@ export async function csvPdf(text: string, signal: AbortSignal) {
       if (!supported.has(ch.codePointAt(0)!)) missing.add(ch);
     }
   }
-  const fallback = missing.size
+  const { fonts: fallback } = missing.size
     ? await (await import('./csv-fonts')).csvFonts(document, missing, signal)
-    : new Map<string, PDFFont>();
+    : { fonts: new Map<string, PDFFont>() };
   const columnsPerPage = 12;
   const linesPerPage = Math.floor((792 - 2 * margin) / rowHeight);
   let lastYield = performance.now();

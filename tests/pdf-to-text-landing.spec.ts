@@ -28,7 +28,7 @@ const EXPECTED_FULL = '--- Page 1 ---\nAlpha first line Alpha second line Hello 
 const EXPECTED_META = 'Extracted 20 words from 3 pages.';
 
 /** Same calls and joining as the processor: getTextContent per page, items
- * mapped to str ('' when absent), joined with ' ', whitespace collapsed. */
+ * joined without extra spaces except at line endings, whitespace collapsed. */
 async function extractPages(bytes: Uint8Array) {
   const task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true, stopAtErrors: true });
   try {
@@ -37,8 +37,8 @@ async function extractPages(bytes: Uint8Array) {
     for (let i = 1; i <= doc.numPages; i += 1) {
       const content = await (await doc.getPage(i)).getTextContent();
       pages.push(content.items
-        .map((item) => ('str' in item ? item.str : ''))
-        .join(' ')
+        .map((item) => ('str' in item ? item.str + (item.hasEOL ? ' ' : '') : ''))
+        .join('')
         .replace(/\s+/g, ' ')
         .trim());
     }

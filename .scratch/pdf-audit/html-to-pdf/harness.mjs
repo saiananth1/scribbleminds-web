@@ -115,7 +115,7 @@ export async function verifyPdf(filePath) {
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const page = await pdf.getPage(index);
     const content = await page.getTextContent();
-    pages.push(content.items.flatMap((item) => ('str' in item && item.str ? [item.str] : [])).join(' '));
+    pages.push(content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? ' ' : '') : '').join(''));
   }
   await task.destroy();
   return { pageCount: doc.getPageCount(), sizes, pages, text: pages.join('\n') };
