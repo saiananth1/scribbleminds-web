@@ -235,6 +235,7 @@ export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, va
   }
 
   if (slug === 'pdf-bates' || slug === 'pdf-header-footer' || slug === 'pdf-add-date') {
+    if (doc.isEncrypted) throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
     const bates = slug === 'pdf-bates';
     const settings = slug === 'pdf-header-footer' ? headerFooterSettings(values, count) : undefined;
     if (settings?.pageError) throw new Error(settings.pageError);

@@ -71,7 +71,7 @@ export default defineTool({
           },
           {
             question: 'Can I preview a page before deciding where to move it?',
-            answer: 'Yes. Select Preview next to any page row—or use Previous page, Next page, and the page number box—to render that page at 50% to 500% zoom in the workspace preview.',
+            answer: 'Yes. Select Preview next to any page row to open that page in the workspace preview at 50% to 500% zoom.',
           },
           {
             question: 'Does Reorder PDF Pages send my document to a server?',

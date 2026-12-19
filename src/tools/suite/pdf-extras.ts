@@ -353,8 +353,10 @@ export async function processPdfExtras(
         if (first instanceof PDFName) bump(first.decodeText());
       }
     };
+    let loaded: PDFDocument | undefined;
     try {
       const doc = await loadPdfDoc(file);
+      loaded = doc;
       for (const page of doc.getPages()) {
         const pageAnnots = page.node.lookup(PDFName.of('Annots'));
         if (pageAnnots instanceof PDFArray) annots += pageAnnots.size();
@@ -377,6 +379,10 @@ export async function processPdfExtras(
     } catch { /* fall through to raw scan */ }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const raw = new TextDecoder('latin1').decode(bytes);
+    // A file that will not load and carries no color markers is not a readable PDF.
+    if (!loaded && (!raw.startsWith('%PDF') || !counts.size)) {
+      throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
+    }
     for (const m of raw.matchAll(/\/ColorSpace\s*(?:\/([A-Za-z]+)|\[([^\]]+)\])/g)) {
       const key = (m[1] ?? m[2] ?? '').trim().split(/\s+/)[0].replace(/^\//, '');
       if (key && !counts.has(key)) counts.set(key, 1);
@@ -388,6 +394,7 @@ export async function processPdfExtras(
     const rawAnnots = (raw.match(/\/Subtype\s*\/(\w+)/g) ?? []).length;
     const totalMarkers = Math.max(annots, rawAnnots);
     const rows: string[][] = [['Color space', 'Occurrences'], ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, String(v)])];
+    if (loaded?.isEncrypted) rows.push(['Note', 'This PDF is encrypted; color spaces inside encrypted streams may be missed.']);
     return {
       meta: counts.size
         ? `${resultCount(counts.size, 'color space')} detected · ${resultCount(totalMarkers, 'annotation / subtype marker')}.`
